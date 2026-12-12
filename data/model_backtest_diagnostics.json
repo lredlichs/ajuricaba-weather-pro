@@ -1,19 +1,609 @@
 {
-  "generated_utc": "2026-12-12T16:16:39.749040+00:00",
+  "generated_utc": "2026-12-12T16:22:33.374924+00:00",
   "station": "B843",
-  "observation_sources": [],
-  "observation_issues": [
-    "2026-04-17 a 2026-05-16: Expecting value: line 1 column 1 (char 0)",
-    "2026-05-17 a 2026-06-15: Expecting value: line 1 column 1 (char 0)",
-    "INMET ZIP 2026: ('Connection broken: IncompleteRead(42795008 bytes read, 47466879 more expected)', IncompleteRead(42795008 bytes read, 47466879 more expected))"
+  "observation_sources": [
+    "INMET ZIP 2026 (extração parcial)"
   ],
-  "observation_rows": 0,
+  "observation_issues": [],
+  "observation_rows": 4324,
   "observations": {
-    "temperature_2m": 0,
-    "precipitation": 0,
-    "relative_humidity_2m": 0,
-    "wind_speed_10m": 0,
-    "wind_gusts_10m": 0
+    "temperature_2m": 4313,
+    "precipitation": 4044,
+    "relative_humidity_2m": 4314,
+    "wind_speed_10m": 3174,
+    "wind_gusts_10m": 3171
   },
-  "state": "Sem observações; nenhum ranking novo"
+  "archive_batches": [
+    {
+      "start": "2026-04-17",
+      "end": "2026-05-07",
+      "models": {
+        "ecmwf_ifs": {
+          "valid": 7071,
+          "errors": [],
+          "cache": false
+        },
+        "ecmwf_aifs025_single": {
+          "valid": 7110,
+          "errors": [],
+          "cache": false
+        },
+        "ncep_gfs_global": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 4343,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 6399,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 3024,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 4920,
+          "errors": [],
+          "cache": false
+        }
+      }
+    },
+    {
+      "start": "2026-05-08",
+      "end": "2026-05-28",
+      "models": {
+        "ecmwf_aifs025_single": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ecmwf_ifs": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ncep_gfs_global": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 4132,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 3024,
+          "errors": [],
+          "cache": false
+        }
+      }
+    },
+    {
+      "start": "2026-05-29",
+      "end": "2026-06-18",
+      "models": {
+        "ecmwf_aifs025_single": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ecmwf_ifs": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ncep_gfs_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "icon_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "cmc_gem_gdps": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "cma_grapes_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "jma_gsm": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "meteofrance_arpege_world": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        }
+      }
+    },
+    {
+      "start": "2026-06-19",
+      "end": "2026-07-09",
+      "models": {
+        "ecmwf_aifs025_single": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ecmwf_ifs": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ncep_gfs_global": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 9984,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 3024,
+          "errors": [],
+          "cache": false
+        }
+      }
+    },
+    {
+      "start": "2026-07-10",
+      "end": "2026-07-30",
+      "models": {
+        "ecmwf_aifs025_single": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ecmwf_ifs": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ncep_gfs_global": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 3024,
+          "errors": [],
+          "cache": false
+        }
+      }
+    },
+    {
+      "start": "2026-07-31",
+      "end": "2026-08-20",
+      "models": {
+        "ecmwf_ifs": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ecmwf_aifs025_single": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "ncep_gfs_global": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "cma_grapes_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "meteofrance_arpege_world": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        }
+      }
+    },
+    {
+      "start": "2026-08-21",
+      "end": "2026-09-10",
+      "models": {
+        "ncep_gfs_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ecmwf_ifs": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ecmwf_aifs025_single": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "cmc_gem_gdps": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "icon_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "cma_grapes_global": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "meteofrance_arpege_world": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        }
+      }
+    },
+    {
+      "start": "2026-09-11",
+      "end": "2026-10-01",
+      "models": {
+        "ncep_gfs_global": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "ecmwf_ifs": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ecmwf_aifs025_single": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        }
+      }
+    },
+    {
+      "start": "2026-10-02",
+      "end": "2026-10-22",
+      "models": {
+        "ecmwf_ifs": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "ncep_gfs_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ecmwf_aifs025_single": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        }
+      }
+    },
+    {
+      "start": "2026-10-23",
+      "end": "2026-11-12",
+      "models": {
+        "ncep_gfs_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ecmwf_aifs025_single": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "ecmwf_ifs": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        },
+        "cmc_gem_gdps": {
+          "valid": 10080,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 7560,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 8064,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 5040,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        }
+      }
+    },
+    {
+      "start": "2026-11-13",
+      "end": "2026-11-30",
+      "models": {
+        "ecmwf_ifs": {
+          "valid": 6912,
+          "errors": [],
+          "cache": false
+        },
+        "ncep_gfs_global": {
+          "valid": 8640,
+          "errors": [],
+          "cache": false
+        },
+        "icon_global": {
+          "valid": 6480,
+          "errors": [],
+          "cache": false
+        },
+        "cmc_gem_gdps": {
+          "valid": 8640,
+          "errors": [],
+          "cache": false
+        },
+        "jma_gsm": {
+          "valid": 6912,
+          "errors": [],
+          "cache": false
+        },
+        "ukmo_global_deterministic_10km": {
+          "valid": 6480,
+          "errors": [],
+          "cache": false
+        },
+        "cma_grapes_global": {
+          "valid": 4320,
+          "errors": [],
+          "cache": false
+        },
+        "meteofrance_arpege_world": {
+          "valid": 4320,
+          "errors": [],
+          "cache": false
+        },
+        "ecmwf_aifs025_single": {
+          "valid": 0,
+          "errors": [
+            "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+          ]
+        }
+      }
+    }
+  ],
+  "state": "Concluído"
 }
