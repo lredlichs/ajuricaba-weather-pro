@@ -3,7 +3,8 @@ import numpy as np
 from html import escape
 import pandas as pd
 import streamlit as st
-from engine import MODELS, VARIABLES, TZ, LAT, LON, ELEV, collect_models, forecast
+from engine import VARIABLES, TZ, LAT, LON, ELEV
+from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from collect import read_json, frame_payload
 from sky import collect_sky
 
@@ -204,10 +205,11 @@ def html(body):
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def live(calibration):
-    models, errors = collect_models()
+    models, errors = collect_operational_models()
     issued = pd.Timestamp.now(tz="UTC")
     out, matrix = forecast(models, calibration, issued)
     return {"generated_utc": issued.isoformat(), "models": list(models),
+            "policy_version": POLICY_VERSION, "specialist_usage": specialist_usage(out),
             "forecast": {v: frame_payload(d) for v, d in out.items()},
             "comparison": {v: frame_payload(d) for v, d in matrix.items()},
             "live_errors": errors, "calibration_generated_utc": calibration.get("generated_utc")}
@@ -221,7 +223,7 @@ cal = read_json(DATA / "calibration.json")
 diag = read_json(DATA / "diagnostics.json")
 payload = read_json(DATA / "latest.json")
 now = pd.Timestamp.now(tz="UTC")
-if not usable(payload) or now - pd.Timestamp(payload["generated_utc"]) > 8 * H:
+if not usable(payload) or payload.get("policy_version") != POLICY_VERSION or now - pd.Timestamp(payload["generated_utc"]) > 8 * H:
     with st.spinner("Consultando os modelos meteorológicos..."):
         try:
             fresh = live(cal)
@@ -316,7 +318,7 @@ def period_symbol(first,stop):
 cloud_now,day_now = sky_interval(start,1)
 kind,label = sky_kind(r24.iloc[0],r24.iloc[0],cloud_now,day_now)
 icon = symbol(kind,label)
-rm24 = matrix["precipitation"].reindex(r24.index)
+rm24 = matrix["precipitation"].reindex(index=r24.index,columns=list(BASE_MODELS))
 totals24 = rm24.sum(min_count=24).dropna()
 family_totals = {}
 for m,total in totals24.items():
@@ -331,19 +333,15 @@ if len(totals24) >= 2:
     rmin,rmax = totals24.min(),totals24.max()
     cls = "wx-range wx-warn" if agree_label == "Baixa" else "wx-range"
     range_html = (f'<div class="{cls}">{agree_html}'
-                  f'<span title="Menor e maior acumulado bruto individual; não é intervalo de confiança">Faixa dos modelos: '
+                  f'<span title="Menor e maior acumulado bruto individual; não é intervalo de confiança">Faixa das fontes de chuva: '
                   f'<strong>{fmt(rmin,"",1)}–{fmt(rmax," mm",1)}</strong></span></div>')
 else:
     range_html = f'<div class="wx-range">{agree_html}<span>Faixa indisponível</span></div>'
-trial = read_json(DATA/"prospective_status.json")
-trial_ids = {"ukmo_global_deterministic_10km","jma_gsm"}
-trial_count = len(trial_ids.intersection(trial.get("models",[])))
-trial_tip = "UKMO e JMA em avaliação prospectiva, sem influência na previsão principal."
-if trial.get("generated_utc"):
-    trial_tip += f" Última coleta experimental: {localtime(trial['generated_utc'])}; {trial_count}/2 modelos disponíveis nessa coleta."
-active_count = len(payload.get("models",[]))
-source_html = (f'<div class="wx-source-line"><span class="wx-count">{active_count} ativos</span>'
-               f'<span class="wx-count wx-trial" title="{escape(trial_tip)}">2 em teste</span></div>')
+active_count = len(set(payload.get("models",[])).intersection(MODELS))
+policy_live = payload.get("policy_version")==POLICY_VERSION
+policy_tip = "UKMO: temperatura, umidade e rajadas; JMA: vento. Uso seletivo por antecedência, baseado no backtest; chuva mantém as fontes originais. Validação prospectiva em andamento."
+source_html = (f'<div class="wx-source-line"><span class="wx-count">{active_count}/7 fontes coletadas</span>'
+               f'<span class="wx-count wx-trial" title="{escape(policy_tip)}">{"Uso seletivo" if policy_live else "Coleta anterior"}</span></div>')
 
 metrics = [("💧","Chuva em 24h",fmt(rain24," mm",1)),("◉","Umidade",fmt(u24.iloc[0],"%")),
            ("↝","Vento",fmt(w24.iloc[0]," km/h")),("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
@@ -452,7 +450,7 @@ with summary:
             st.write("Nenhuma hora com chuva estimada de pelo menos 0,2 mm. Chuva localizada não está descartada.")
     else:
         st.info("Cobertura insuficiente para estimar o acumulado das próximas 24h.")
-    rm = matrix["precipitation"].reindex(r24.index)
+    rm = matrix["precipitation"].reindex(index=r24.index,columns=list(BASE_MODELS))
     totals = rm.sum(min_count=24).dropna()
     if len(totals) >= 2:
         st.write(f"Acumulados dos modelos: **{fmt(totals.min(),' mm',1)} a {fmt(totals.max(),' mm',1)}**. É uma faixa de divergência, não um intervalo de confiança.")
@@ -460,6 +458,13 @@ with summary:
         st.warning("Rajadas elevadas previstas. Consulte os avisos oficiais. Ainda não há previsão específica de tempestades severas.")
     method = column(R,"status").reindex(r24.index)
     st.caption(f"Horas de chuva com ajuste histórico: {int(method.eq('Ajuste histórico').sum())}/24.")
+    if payload.get("policy_version")==POLICY_VERSION:
+        st.caption("Sete fontes coletadas. UKMO e JMA incorporados provisoriamente por variável e prazo; precipitação mantém a configuração original.")
+        usage = payload.get("specialist_usage",{})
+        used = [{"Variável":VARIABLES.get(v,v),"Modelo":MODELS.get(m,(m,))[0],"Horas de contribuição":n}
+                for v,models in usage.items() for m,n in models.items()]
+        if used:
+            st.dataframe(pd.DataFrame(used),hide_index=True,use_container_width=True)
     st.info("A previsão é experimental. Ajustes históricos não garantem desempenho futuro; divergência entre modelos não equivale a probabilidade.")
 
 with hourly:
@@ -494,7 +499,7 @@ with compare:
             st.dataframe(comp,use_container_width=True)
     else:
         st.info("Sem comparação disponível.")
-    st.caption("Ausências não são preenchidas com zeros. Modelos podem ser correlacionados.")
+    st.caption("As sete fontes são exibidas para comparação; o consenso usa fontes selecionadas por variável e antecedência. UKMO e JMA não alteram a chuva operacional. Ausências não são preenchidas com zeros. Modelos podem ser correlacionados.")
 
 with audit:
     st.write("**Estação de referência:** INMET B843 — Ajuricaba/RS")
@@ -536,7 +541,7 @@ with audit:
     research = read_json(DATA/"model_backtest.json")
     research_diag = read_json(DATA/"model_backtest_diagnostics.json")
     if research.get("groups"):
-        st.caption("Estudo retrospectivo independente. Nenhuma fonte ou peso da previsão operacional é alterado automaticamente.")
+        st.caption("Estudo retrospectivo independente. Inclusões seletivas de UKMO e JMA são provisórias; nenhuma fonte ou peso é alterado automaticamente pelos testes.")
         st.write("**Coleta do estudo:**",localtime(research.get("generated_utc")))
         lead_r = st.selectbox("Antecedência do estudo",[1,3,5,7],format_func=lambda n:f"{n} dia(s)",key="research_lead")
         var_r = st.selectbox("Variável do estudo",list(VARIABLES),format_func=VARIABLES.get,key="research_var")
@@ -597,7 +602,7 @@ with audit:
     st.markdown("[Execuções do backtest no GitHub](https://github.com/lredlichs/ajuricaba-weather-pro/actions/workflows/model-backtest.yml)")
     st.divider()
     st.subheader("Validação prospectiva · UKMO e JMA")
-    st.caption("Previsões arquivadas antes de cada evento, sem alterar os cinco modelos do painel. Comparações com o consenso bruto das famílias originais, não com a previsão calibrada.")
+    st.caption("Previsões arquivadas antes de cada evento. UKMO e JMA têm uso operacional provisório e seletivo; o estudo mantém o consenso bruto das cinco fontes originais como referência fixa, não a previsão calibrada.")
     live_trial=read_json(DATA/"prospective_status.json")
     forward=read_json(DATA/"prospective_report.json")
     if live_trial:
