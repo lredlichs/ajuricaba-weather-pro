@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/weather.yml'
       - 'engine.py'
+      - 'operational.py'
       - 'collect.py'
       - 'tests/**'
       - 'requirements.txt'
@@ -42,11 +43,11 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Check Python
         run: |
-          python -m compileall -q engine.py collect.py app.py tests
+          python -m compileall -q engine.py operational.py collect.py app.py tests
           python -m unittest discover -s tests -v
       - name: Collect and diagnose
         env:
-          RECALIBRATE: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.recalibrate) || github.event.schedule == '37 5 * * 0' }}
+          RECALIBRATE: ${{ (github.event_name == 'workflow_dispatch' && inputs.recalibrate) || github.event.schedule == '37 5 * * 0' }}
         run: |
           if [ "$RECALIBRATE" = "true" ]; then
             python collect.py --calibrate
