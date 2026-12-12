@@ -529,6 +529,52 @@ with audit:
         with st.expander("Diagnóstico do backtest ampliado"):
             st.json(research_diag)
     st.markdown("[Execuções do backtest no GitHub](https://github.com/lredlichs/ajuricaba-weather-pro/actions/workflows/model-backtest.yml)")
+    st.divider()
+    st.subheader("Validação prospectiva · UKMO e JMA")
+    st.caption("Previsões arquivadas antes de cada evento, sem alterar os cinco modelos do painel. Comparações com o consenso bruto das famílias originais, não com a previsão calibrada.")
+    live_trial=read_json(DATA/"prospective_status.json")
+    forward=read_json(DATA/"prospective_report.json")
+    if live_trial:
+        m1,m2,m3=st.columns(3)
+        m1.metric("Modelos na última coleta",f"{len(live_trial.get('models',[]))}/7")
+        m2.metric("Coletas arquivadas",live_trial.get("snapshot_count",0))
+        m3.metric("Estado",live_trial.get("state","—"))
+        st.caption(f"Última coleta: {localtime(live_trial.get('generated_utc'))}")
+        with st.expander("Cobertura e falhas da última coleta experimental"):
+            if live_trial.get("coverage"):
+                st.dataframe(pd.DataFrame.from_dict(live_trial["coverage"],orient="index").rename(columns=VARIABLES),use_container_width=True)
+            st.json(live_trial.get("errors",{}))
+    else:
+        st.info("Aguardando o primeiro arquivo de previsão experimental.")
+    if forward.get("groups"):
+        st.write("**Última observação disponível para avaliação:**",localtime(forward["observation_last"]) if forward.get("observation_last") else "Ainda indisponível")
+        st.caption(f"Relatório: {localtime(forward.get('generated_utc'))} · {forward.get('snapshot_count',0)} coletas avaliadas.")
+        selected_var=st.selectbox("Variável prospectiva",list(VARIABLES),format_func=VARIABLES.get,key="forward_var")
+        rows=[]
+        for g in forward["groups"]:
+            if g["variable"]!=selected_var:
+                continue
+            m=g["metrics"]
+            ci=m.get("delta_mae_ci95")
+            rows.append({"Estratégia":g["label"],"Prazo (dias)":g["lead_days"],
+                         "Amostra comum":g["matched"],"Elegíveis":g["eligible"],
+                         "MAE base":m["baseline"].get("MAE"),"MAE alternativa":m["candidate"].get("MAE"),
+                         "Ganho (%)":m.get("improvement_pct"),
+                         "IC95% ΔMAE":f"{ci[0]:.3f} a {ci[1]:.3f}" if ci else "—",
+                         "Resultado":g["signal"]})
+        if rows:
+            st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+        if selected_var=="precipitation":
+            st.caption("Acumulados de dias locais completos, calculados com uma única coleta por dia e antecedência. Prazo contado até o fim do dia. Não combina rodadas para completar lacunas.")
+        else:
+            st.caption("Erro horário nas mesmas horas observadas. Prazo aproximado de 1, 3, 5 ou 7 dias desde a coleta, com tolerância de 3 horas.")
+        st.caption("Critérios mínimos: 30 dias completos para chuva, ou 500 horas em pelo menos 30 dias para outras variáveis; cobertura comum ≥50%, pelo menos seis blocos semanais para o intervalo de erro. Chuva forte também exige amostra de eventos. Nenhuma alteração automática.")
+        if forward.get("observation_issues"):
+            with st.expander("Limitações da coleta de observações"):
+                st.json(forward["observation_issues"])
+    else:
+        st.info("Ainda não há relatório prospectivo. É necessário observar os eventos após arquivar as previsões.")
+    st.markdown("[Execuções da validação prospectiva](https://github.com/lredlichs/ajuricaba-weather-pro/actions/workflows/prospective.yml)")
     with st.expander("Diagnóstico das fontes"):
         st.json(diag)
         if payload.get("live_errors"):
