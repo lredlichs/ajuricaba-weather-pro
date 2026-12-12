@@ -4,13 +4,14 @@ import argparse
 import io
 import json
 import os
+import time
 from pathlib import Path
 import unicodedata
 import zipfile
 import numpy as np
 import pandas as pd
 import requests
-from engine import (MODELS, VARIABLES, LEADS, LAT, LON, ELEV, collect_models,
+from engine import (MODELS, VARIABLES, LEADS, LAT, LON, ELEV, collect_models, fetch_model,
                     forecast, calibrate, fetch_inmet, quality_control, parse_inmet)
 
 DATA = Path("data")
@@ -136,11 +137,35 @@ def run_calibration(now, local_csv=None):
     # Small batches avoid oversized queries; use exact lead times, never reanalysis as truth.
     cur = begin
     while cur <= last:
-        stop = min(cur + pd.Timedelta(days=59), last)
-        data, errors = collect_models(str(cur.date()), str(stop.date()))
+        stop = min(cur + pd.Timedelta(days=29), last)
+        start_s, end_s = str(cur.date()), str(stop.date())
+        data, errors = collect_models(start_s, end_s)
+        first_errors = dict(errors)
+        recovered = []
+        # Retry only failed models with a transient transport/server error.
+        # Serial retries avoid increasing simultaneous pressure on the free endpoint.
+        for model in MODELS:
+            if model in data:
+                continue
+            error = str(errors.get(model, "")).lower()
+            if not any(k in error for k in ("timeout", "timed out", "connection", "502", "503", "504")):
+                continue
+            time.sleep(2)
+            try:
+                df, warnings = fetch_model(model, start_s, end_s)
+                if not df.dropna(how="all").empty:
+                    data[model] = df
+                    recovered.append(model)
+                    if warnings:
+                        errors[model] = "; ".join(warnings)
+                    else:
+                        errors.pop(model, None)
+            except Exception as e:
+                errors[model] = str(e)
         for m, df in data.items():
             parts[m].append(df)
-        archive_issues.append({"start": str(cur.date()), "end": str(stop.date()), "errors": errors,
+        archive_issues.append({"start": start_s, "end": end_s, "errors": errors,
+                               "initial_errors": first_errors, "recovered": recovered,
                                "available": list(data)})
         if not data and len(archive_issues) >= 2 and not any(parts.values()):
             break
