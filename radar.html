@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#14243a;color:#edf6ff}
+*{box-sizing:border-box}body{margin:0}a{color:#89ddf6}button,select,input{font:inherit}button,select{border:1px solid #38566b;background:#20354c;border-radius:7px;color:#edf6ff;padding:7px 10px;cursor:pointer}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible{outline:2px solid #65d7f6}
+.shell{border:1px solid #304860;border-radius:12px;overflow:hidden;background:#132337}
+.top{display:flex;justify-content:space-between;align-items:center;gap:5px 10px;flex-wrap:wrap;padding:9px 12px}
+.title{font-weight:650;font-size:14px}.sub,.note{font-size:11px;color:#a9bfd4}.status{font-size:12px;font-weight:600;color:#ffd27d}
+.status.good{color:#91e0cb}.status.bad{color:#ffac91}
+#map{height:410px;width:100%;background:#101e30;z-index:0}
+.leaflet-container{background:#1d2e3e;font-family:system-ui,sans-serif}
+.leaflet-tooltip.city{border:1px solid #305675;background:#14243a;color:#edf6ff;font-weight:650}
+.leaflet-control-attribution{font-size:9px!important}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:7px 9px;padding:8px 12px}
+#timeline{flex:1;min-width:90px;accent-color:#65d7f6}
+#frame{font-weight:600;font-size:12px;color:#b6e7fa}
+.extra{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px;padding:0 12px 7px;font-size:12px;color:#c7d9e9}
+.extra label{display:inline-flex;align-items:center;gap:4px}
+.extra input{accent-color:#65d7f6;vertical-align:middle;max-width:90px}
+.note{padding:0 12px 9px;line-height:1.4}
+@media(max-width:600px){#map{height:330px}.top{padding:8px}.controls{padding:7px 8px}.extra{padding:0 8px 6px}.note{padding:0 8px 7px}button{padding:6px 8px}}
+</style>
+</head>
+<body>
+<section class="shell">
+<div class="top"><div><div class="title">Radar observado · Ajuricaba / RS</div><div class="sub">Mosaico regional · últimas 2 horas · horário de Brasília</div></div><div id="status" class="status" role="status">Carregando imagens…</div></div>
+<div id="map" aria-label="Mapa de radar meteorológico centrado em Ajuricaba"></div>
+<div class="controls">
+<button id="play" disabled>▶ Animar</button><button id="back" disabled aria-label="Imagem anterior">‹</button><input id="timeline" type="range" min="0" max="0" value="0" disabled aria-label="Hora da imagem de radar"><button id="next" disabled aria-label="Próxima imagem">›</button><span id="frame">—</span><button id="refresh">Atualizar</button>
+</div>
+<div class="extra"><label><input id="coverage" type="checkbox" checked> Máscara de cobertura</label><label>Opacidade <input id="opacity" type="range" min="0.2" max="1" step=".1" value=".8"></label><button id="center">⌖ Ajuricaba</button><a href="https://www.rainviewer.com/api/color-schemes.html" target="_blank" rel="noopener noreferrer">Escala de refletividade (dBZ)</a></div>
+<div class="note">Área escura na máscara: cobertura indisponível segundo o provedor. Ausência de eco não garante ausência de chuva; o horário corresponde ao mosaico, não necessariamente à varredura local. A animação usa somente imagens passadas. Fonte: <a href="https://www.rainviewer.com/" target="_blank" rel="noopener noreferrer">RainViewer</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>.</div>
+</section>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+"use strict";
+const center=[-28.2208,-53.6736], $=id=>document.getElementById(id);
+const fmt=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+let map,frames=[],host="",layer=null,mask=null,index=0,timer=null,loading=false,lastRequest=0,frameGeneration=0,tileError=false;
+function status(message,kind=""){ $("status").textContent=message;$("status").className="status "+kind; }
+function stop(){ if(timer){clearInterval(timer);timer=null;} $("play").textContent="▶ Animar"; }
+function timeStatus(){
+ if(!frames.length)return;
+ const minutes=Math.floor((Date.now()/1000-frames[frames.length-1].time)/60);
+ if(tileError) status("Falha parcial nas imagens","bad");
+ else if(minutes>30||minutes < -5)status("Mosaico desatualizado ou horário inválido","bad");
+ else status("Mosaico mais recente: "+fmt.format(frames[frames.length-1].time*1000),"good");
+}
+function options(pane,opacity){return {pane,opacity,tileSize:512,zoomOffset:-1,maxZoom:8,maxNativeZoom:8,minZoom:5,noWrap:true,keepBuffer:0,updateWhenIdle:true,updateWhenZooming:false};}
+function show(i){
+ if(!map||!frames.length)return;
+ index=Math.max(0,Math.min(frames.length-1,i)); const f=frames[index];
+ $("timeline").value=index;$("frame").textContent=fmt.format(f.time*1000)+" · "+(index+1)+"/"+frames.length;
+ const generation=++frameGeneration;tileError=false;
+ const next=L.tileLayer(host+f.path+"/512/{z}/{x}/{y}/2/1_0.png",options("radar",Number($("opacity").value)));
+ next.on("tileerror",()=>{if(generation===frameGeneration){tileError=true;timeStatus();}});
+ if(layer)map.removeLayer(layer);
+ layer=next.addTo(map);
+ $("back").disabled=index===0;$("next").disabled=index===frames.length-1;timeStatus();
+}
+function coverage(){
+ if(mask){map.removeLayer(mask);mask=null;}
+ if(!$("coverage").checked||!host)return;
+ mask=L.tileLayer(host+"/v2/coverage/0/512/{z}/{x}/{y}/0/0_0.png",options("coverage",.42)).addTo(map);
+ mask.on("tileerror",()=>status("Máscara de cobertura indisponível","bad"));
+}
+async function refresh(force=false){
+ if(loading||Date.now()-lastRequest<30000||!map)return;
+ lastRequest=Date.now();loading=true;$("refresh").disabled=true;stop();
+ try{
+   const res=await fetch("https://api.rainviewer.com/public/weather-maps.json",{cache:"no-cache",signal:AbortSignal.timeout(12000)});
+   if(!res.ok)throw Error("HTTP "+res.status);
+   const data=await res.json(), h=new URL(data.host);
+   if(h.protocol!=="https:"||h.hostname!=="tilecache.rainviewer.com"||h.username||h.password||h.port||h.pathname!=="/")throw Error("Servidor inesperado");
+   const past=(data.radar?.past||[]).filter(f=>Number.isSafeInteger(f.time)&&/^\/v2\/radar\/[A-Za-z0-9_-]+$/.test(f.path)).sort((a,b)=>a.time-b.time);
+   if(!past.length)throw Error("Sem imagens disponíveis");
+   const seen=new Set();const fresh=past.filter(f=>{if(seen.has(f.time))return false;seen.add(f.time);return true;}).slice(-13);
+   const unchanged=host===h.origin&&frames.length===fresh.length&&frames.every((f,i)=>f.time===fresh[i].time&&f.path===fresh[i].path);
+   host=h.origin;frames=fresh;
+   $("timeline").max=frames.length-1;$("timeline").disabled=false;$("play").disabled=frames.length<2;
+   if(!mask&&$("coverage").checked)coverage();
+   if(!unchanged||force)show(frames.length-1);else timeStatus();
+ }catch(e){status(frames.length?"Atualização falhou · imagens anteriores":"Radar indisponível · tente novamente","bad");}
+ finally{loading=false;setTimeout(()=>$("refresh").disabled=false,30000);}
+}
+function init(){
+ if(!window.L){status("Mapa indisponível · biblioteca não carregada","bad");return;}
+ map=L.map("map",{minZoom:5,maxZoom:8,scrollWheelZoom:false,worldCopyJump:false}).setView(center,7);
+ map.createPane("coverage");map.getPane("coverage").style.zIndex=350;map.getPane("coverage").style.pointerEvents="none";
+ map.createPane("radar");map.getPane("radar").style.zIndex=400;map.getPane("radar").style.pointerEvents="none";
+ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{minZoom:5,maxZoom:8,noWrap:true,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · <a href="https://www.rainviewer.com/">RainViewer</a>'}).addTo(map);
+ L.circle(center,{radius:50000,color:"#5ee4d8",weight:1.5,dashArray:"5 7",fill:false,interactive:false}).addTo(map);
+ L.circleMarker(center,{radius:6,color:"#fff",weight:2,fillColor:"#0b6a86",fillOpacity:1}).addTo(map).bindTooltip("Ajuricaba",{permanent:true,direction:"top",offset:[0,-5],className:"city"});
+ $("center").onclick=()=>map.setView(center,7);
+ $("refresh").onclick=()=>refresh(true);
+ $("coverage").onchange=coverage;
+ $("opacity").oninput=()=>{if(layer)layer.setOpacity(Number($("opacity").value));};
+ $("timeline").onchange=()=>{stop();show(Number($("timeline").value));};
+ $("back").onclick=()=>{stop();show(index-1);};$("next").onclick=()=>{stop();show(index+1);};
+ $("play").onclick=()=>{if(timer){stop();return;}show(0);$("play").textContent="■ Parar";timer=setInterval(()=>{if(index>=frames.length-1){stop();return;}show(index+1);},6500);};
+ map.on("movestart",stop);
+ new ResizeObserver(()=>{if($("map").clientWidth>0&&$("map").clientHeight>0){map.invalidateSize({pan:false});}else stop();}).observe($("map"));
+ refresh();setInterval(()=>{if(!document.hidden&&$("map").clientWidth>0&&!timer)refresh();},300000);
+}
+try{init();}catch(e){status("Não foi possível iniciar o mapa","bad");}
+</script>
+</body>
+</html>
