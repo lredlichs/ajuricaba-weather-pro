@@ -1,12 +1,11 @@
 from pathlib import Path
 import numpy as np
-import requests
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from html import escape
 import pandas as pd
 import streamlit as st
 from engine import MODELS, VARIABLES, TZ, LAT, LON, ELEV, collect_models, forecast
 from collect import read_json, frame_payload
+from sky import collect_sky
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -119,81 +118,23 @@ def condition(rain, gust=np.nan):
     return "🌂", "Sem chuva indicada"
 
 
-def fetch_sky_model(model):
-    params = {"latitude":LAT,"longitude":LON,"elevation":ELEV,"models":model,
-              "hourly":"cloud_cover,is_day","timezone":"GMT","forecast_days":8}
-    headers = {"User-Agent":"AjuricabaWeatherPRO/0.4 (non-commercial research)"}
-    url = "https://api.open-meteo.com/v1/forecast"
-    response = requests.get(url,params=params,timeout=(5,20),headers=headers)
-    # Some models may not expose every optional variable.
-    if response.status_code == 400:
-        params["hourly"] = "cloud_cover"
-        response = requests.get(url,params=params,timeout=(5,20),headers=headers)
-    response.raise_for_status()
-    payload = response.json()
-    if isinstance(payload,list):
-        if len(payload) != 1:
-            raise ValueError("Resposta inesperada para um único modelo")
-        payload = payload[0]
-    h = payload["hourly"]
-    idx = pd.DatetimeIndex(pd.to_datetime(h["time"],utc=True)).tz_convert(TZ)
-    idx.name = "Horário"
-    out = pd.DataFrame(index=idx)
-    for field,lo,hi in [("cloud_cover",0,100),("is_day",0,1)]:
-        values = h.get(field,h.get(f"{field}_{model}"))
-        if values is not None and len(values) == len(idx):
-            v = pd.to_numeric(pd.Series(values,index=idx),errors="coerce")
-            out[field] = v.where(v.between(lo,hi))
-        else:
-            out[field] = np.nan
-    if not out["cloud_cover"].notna().any():
-        raise ValueError("Modelo sem nebulosidade válida")
-    return out.loc[~out.index.duplicated(keep="last")].sort_index()
-
-
-def astronomical_daylight(idx):
-    """Approximate solar elevation using UTC time and solar declination.
-    Fallback for icons only; not a sunrise/sunset forecast.
-    """
-    utc = idx.tz_convert("UTC")
-    hour = np.asarray(utc.hour + utc.minute/60,dtype=float)
-    gamma = 2*np.pi/365*(np.asarray(utc.dayofyear,dtype=float)-1+(hour-12)/24)
-    equation = 229.18*(.000075+.001868*np.cos(gamma)-.032077*np.sin(gamma)
-                      -.014615*np.cos(2*gamma)-.040849*np.sin(2*gamma))
-    decl = (.006918-.399912*np.cos(gamma)+.070257*np.sin(gamma)
-            -.006758*np.cos(2*gamma)+.000907*np.sin(2*gamma)
-            -.002697*np.cos(3*gamma)+.00148*np.sin(3*gamma))
-    ha = np.deg2rad((hour*60+equation+4*LON)/4-180)
-    lat = np.deg2rad(LAT)
-    cosz = np.sin(lat)*np.sin(decl)+np.cos(lat)*np.cos(decl)*np.cos(ha)
-    return pd.Series((cosz>=np.cos(np.deg2rad(90.833))).astype(float),index=idx)
-
-
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_sky():
-    """Independent source queries; never modify the calibrated core forecast."""
-    empty = pd.DataFrame(index=pd.DatetimeIndex([],tz=TZ,name="Horário"))
-    # One candidate per family, reducing redundant requests to the free API.
-    candidates = ["ecmwf_ifs","ncep_gfs_global","icon_global","cmc_gem_gdps"]
-    data,errors = {},{}
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        tasks = {executor.submit(fetch_sky_model,m):m for m in candidates}
-        for task in as_completed(tasks):
-            m = tasks[task]
-            try:
-                data[m] = task.result()
-            except Exception as e:
-                errors[m] = str(e)[:300]
-    if not data:
-        return empty,[],None,errors
-    cloud = pd.DataFrame({m:d["cloud_cover"] for m,d in data.items()})
-    families = pd.DataFrame({f:cloud[[m for m in cloud if MODELS[m][1]==f]].mean(axis=1)
-                             for f in sorted({MODELS[m][1] for m in cloud})})
-    count = families.notna().sum(axis=1)
-    out = pd.DataFrame({"cloud_cover":families.mean(axis=1).where(count>=2),"families":count})
-    daylight = pd.DataFrame({m:d["is_day"] for m,d in data.items()}).mean(axis=1).round()
-    out["is_day"] = daylight.reindex(out.index).combine_first(astronomical_daylight(out.index))
-    return out.sort_index(),list(data),pd.Timestamp.now(tz="UTC").isoformat(),errors
+def fetch_sky_live():
+    return collect_sky()
+
+
+def load_sky(now):
+    """Prefer the cloud snapshot collected by GitHub Actions."""
+    snapshot = read_json(DATA/"sky.json")
+    try:
+        stamp = pd.Timestamp(snapshot["generated_utc"])
+        if pd.Timedelta(0) <= now-stamp <= 8*H:
+            data = frame(snapshot.get("rows",[]))
+            if "cloud_cover" in data and data["cloud_cover"].notna().any():
+                return data,snapshot.get("models",[]),stamp.isoformat(),snapshot.get("errors",{})
+    except (KeyError,ValueError,TypeError):
+        pass
+    return fetch_sky_live()
 
 
 def sky_kind(amount,peak,cloud,daylight):
@@ -299,7 +240,7 @@ elif age > 8:
     st.warning("Última coleta há mais de 8 horas.")
 
 # Visual supplement is deliberately separate from the calibrated meteorological engine.
-sky,sky_models,sky_updated,sky_errors = fetch_sky() if age <= 12 else (pd.DataFrame(index=pd.DatetimeIndex([],tz=TZ)),[],None,{"status":"Previsão principal desatualizada"})
+sky,sky_models,sky_updated,sky_errors = load_sky(now) if age <= 12 else (pd.DataFrame(index=pd.DatetimeIndex([],tz=TZ)),[],None,{"status":"Previsão principal desatualizada"})
 C = sky
 def sky_interval(first,hours):
     clouds = interval(C,first,hours,name="cloud_cover")
@@ -318,6 +259,10 @@ def period_symbol(first,stop):
     title = f"{first:%d/%m %Hh}–{stop:%d/%m %Hh}: {desc}"
     if pd.notna(amount):
         title += f" · {fmt(amount,' mm',1)}"
+    if kind in ("sun","moon","part","partnight","cloud"):
+        origins = interval(C,first,hours,name="source").dropna().unique()
+        if len(origins):
+            title += " · " + " / ".join(sorted(str(x) for x in origins))
     return symbol(kind,title)
 
 
@@ -421,9 +366,10 @@ with overview:
     html('<div class="wx-note">Chuva refere-se à hora que começa no horário exibido. Probabilidade horária somente quando calibrada. '
          'Símbolos são estimativas de chuva/nebulosidade, não confirmação de tempestades. A faixa entre modelos não é intervalo de confiança.</div>')
     if sky_updated and C.get("cloud_cover",pd.Series(dtype=float)).notna().any():
-        st.caption(f"Nebulosidade visual complementar: {len(sky_models)} modelos retornaram dados; consulta {localtime(sky_updated)}. Apenas horas com pelo menos duas famílias válidas recebem classificação de céu. Sem calibração local de nebulosidade.")
+        source_names = sorted(set(C.loc[C["cloud_cover"].notna(),"source"].dropna()))
+        st.caption("Nebulosidade complementar, sem calibração local: " + " · ".join(source_names) + f". Coleta {localtime(sky_updated)}. As fontes alternativas não alteram chuva, temperatura ou pesos.")
     else:
-        st.caption("Nebulosidade complementar indisponível. Sem classificação de sol ou céu nublado quando não há cobertura de dados.")
+        st.caption("Nebulosidade complementar indisponível. Símbolo de gota riscada indica ausência de chuva relevante, não céu aberto.")
     if sky_errors:
         with st.expander("Diagnóstico da nebulosidade"):
             st.json(sky_errors)
