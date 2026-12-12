@@ -1,5 +1,5 @@
 {
-  "attempted_utc": "2026-12-12T16:42:54.325347+00:00",
+  "attempted_utc": "2026-12-12T16:43:28.118116+00:00",
   "location": {
     "station": "B843",
     "lat": -28.2208,
@@ -325,6 +325,20 @@
       "relative_humidity_2m": 181,
       "wind_speed_10m": 181,
       "wind_gusts_10m": 181
+    },
+    "ukmo_global_deterministic_10km": {
+      "temperature_2m": 169,
+      "precipitation": 169,
+      "relative_humidity_2m": 169,
+      "wind_speed_10m": 169,
+      "wind_gusts_10m": 169
+    },
+    "jma_gsm": {
+      "temperature_2m": 192,
+      "precipitation": 192,
+      "relative_humidity_2m": 192,
+      "wind_speed_10m": 192,
+      "wind_gusts_10m": 0
     }
   },
   "forecast_state": "Dados coletados"
