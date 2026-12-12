@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - model_backtest.py
-      - .github/workflows/model-backtest.yml
   workflow_dispatch:
 
 permissions:
@@ -18,7 +17,7 @@ concurrency:
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,9 +28,16 @@ jobs:
           cache: pip
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Restore research cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .research_cache
+          key: research-history-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            research-history-v2-
       - name: Validate comparison logic offline
         run: |
-          python -m py_compile model_backtest.py
+          python -m py_compile model_backtest.py research_cache.py
           python - <<'PY'
           import json
           import pandas as pd
@@ -60,9 +66,44 @@ jobs:
           assert len(b.rain_days(z.drop(z.index[4])))==1
           json.dumps(report,allow_nan=False)
           print('Paired model tests, family weights and complete-day rainfall passed')
+          import tempfile
+          import io
+          import zipfile
+          from pathlib import Path
+          import research_cache as rc
+          with tempfile.TemporaryDirectory() as tmp:
+              p=Path(tmp)/'sample.csv.gz'
+              rc.save_frame(p,obs)
+              pd.testing.assert_frame_equal(rc.read_frame(p),obs,check_freq=False)
+          buf=io.BytesIO()
+          with zipfile.ZipFile(buf,'w',compression=zipfile.ZIP_DEFLATED) as zf:
+              zf.writestr('station_B843_sample.CSV','station test')
+              zf.writestr('unrelated.csv','other')
+          blob=buf.getvalue()
+          class Reply:
+              status_code=206
+              def __init__(self,first,last):
+                  self.payload=blob[first:last+1]
+                  self.headers={'Content-Range':f'bytes {first}-{last}/{len(blob)}','ETag':'"test"'}
+              def __enter__(self): return self
+              def __exit__(self,*args): pass
+              def iter_content(self,chunk_size): yield self.payload
+          class Session:
+              def get(self,url,headers,**kw):
+                  a,b=map(int,headers['Range'][6:].split('-'))
+                  return Reply(a,b)
+          with zipfile.ZipFile(rc.RemoteZip('test',Session())) as zf:
+              assert zf.read('station_B843_sample.CSV')==b'station test'
+          print('Compressed history cache and remote ZIP range tests passed')
           PY
       - name: Collect historical model runs and evaluate
         run: python -u model_backtest.py
+      - name: Save research cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .research_cache
+          key: research-history-v2-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save research reports
         run: |
           git config user.name 'github-actions[bot]'
@@ -70,8 +111,11 @@ jobs:
           git add data/model_backtest*.json
           if ! git diff --cached --quiet; then
             git commit -m "Update experimental model selection backtest"
-            git pull --rebase origin main
-            git push origin main
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push origin main && exit 0
+              sleep 3
+            done
+            exit 1
           fi
       - name: Upload audit reports
         if: always()
