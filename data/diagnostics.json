@@ -1,12 +1,12 @@
 {
-  "attempted_utc": "2026-12-12T15:42:23.422187+00:00",
+  "attempted_utc": "2026-12-12T16:42:54.325347+00:00",
   "location": {
     "station": "B843",
     "lat": -28.2208,
     "lon": -53.6736,
     "elevation": 416
   },
-  "mode": "calibration",
+  "mode": "forecast",
   "history": {
     "station": "B843",
     "sources": [
@@ -298,6 +298,13 @@
       "wind_speed_10m": 192,
       "wind_gusts_10m": 0
     },
+    "ecmwf_ifs": {
+      "temperature_2m": 192,
+      "precipitation": 192,
+      "relative_humidity_2m": 192,
+      "wind_speed_10m": 192,
+      "wind_gusts_10m": 192
+    },
     "ncep_gfs_global": {
       "temperature_2m": 192,
       "precipitation": 192,
@@ -305,7 +312,7 @@
       "wind_speed_10m": 192,
       "wind_gusts_10m": 192
     },
-    "ecmwf_ifs": {
+    "cmc_gem_gdps": {
       "temperature_2m": 192,
       "precipitation": 192,
       "relative_humidity_2m": 192,
@@ -318,13 +325,6 @@
       "relative_humidity_2m": 181,
       "wind_speed_10m": 181,
       "wind_gusts_10m": 181
-    },
-    "cmc_gem_gdps": {
-      "temperature_2m": 192,
-      "precipitation": 192,
-      "relative_humidity_2m": 192,
-      "wind_speed_10m": 192,
-      "wind_gusts_10m": 192
     }
   },
   "forecast_state": "Dados coletados"
