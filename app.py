@@ -32,13 +32,18 @@ st.markdown("""
 .wx-range.wx-warn{border-left:4px solid #e6b96b;background:#2c2926}
 .wx-range-title{font-weight:650;font-size:.9rem}.wx-range-value{font-size:1.15rem;font-weight:650;white-space:nowrap;color:#9fd9f7}
 .wx-warn .wx-range-value{color:#f4ca84}
-.wx-hours{display:flex;gap:7px;overflow-x:auto;padding:2px 0 9px;scrollbar-color:#526a81 transparent}
-.wx-hour{min-width:94px;flex:1 0 94px;text-align:center;padding:10px 7px}
-.wx-hour b{font-size:1.22rem;display:block;line-height:1.2;margin:2px 0}
-.wx-icon{font-size:1.45rem;line-height:1.35}
-.wx-rainbar{height:4px;background:#293d50;border-radius:4px;margin:8px 6px 5px;overflow:hidden}
-.wx-rainbar span{display:block;height:100%;background:#63bce8;border-radius:4px}
-.wx-hours .wx-hour:first-child{border-color:#63bce8}
+.wx-hours{background:#152538;color:#eaf3fb;border:1px solid #2a4057;border-radius:14px;padding:12px 16px}
+.wx-hour-group+.wx-hour-group{border-top:1px solid #2a4057;margin-top:9px;padding-top:9px}
+.wx-hour-date{font-size:.76rem;font-weight:600;color:#b7cadd;margin-bottom:5px}
+.wx-hour-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(57px,1fr));gap:6px}
+.wx-hour{min-width:0;text-align:center;padding:5px 2px;background:transparent;border:0;border-radius:8px}
+.wx-hour.is-next{background:#203a52}
+.wx-hour small{font-size:.76rem;color:#b7cadd;white-space:nowrap}
+.wx-hour b{font-size:1.12rem;display:block;line-height:1.25;margin:2px 0 4px;font-variant-numeric:tabular-nums}
+.wx-icon{font-size:1.35rem;line-height:1.4}
+.wx-hour-rain{font-size:.74rem;color:#a7ddf9;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wx-hour-rain.is-dry{color:#a3b5c8}
+@media(max-width:760px){.wx-hours{padding:10px}.wx-hour-grid{grid-template-columns:repeat(auto-fit,minmax(45px,1fr));gap:3px}.wx-hour b{font-size:1rem}.wx-hour-rain{font-size:.7rem}}
 .wx-days{border:1px solid #2a4057;border-radius:14px;background:#152538;color:#eaf3fb;overflow:hidden}
 .wx-day{display:grid;grid-template-columns:1.1fr .35fr .6fr 1.45fr .6fr .95fr .95fr;gap:8px;align-items:center;
  border:none;border-radius:0;border-bottom:1px solid #2a4057;padding:9px 16px;text-align:center}
@@ -202,19 +207,28 @@ else:
 st.caption("Dados previstos, não medições atuais. Ícones indicam chuva ou vento; a nebulosidade ainda não é coletada. Consulte os avisos oficiais.")
 
 st.subheader("Previsão horária · 24h")
-prob = interval(R,start,24,rain=True,name="rain_probability")
-cards = []
-peak = max(1.0, float(r24.max())) if r24.notna().any() else 1.0
+# Group by local date, so the date is shown only once per group.
+hour_groups = {}
 for i,t in enumerate(t24.index):
-    ic,_ = condition(r24.iloc[i],g24.iloc[i])
-    probability = fmt(prob.iloc[i]*100,"%") if pd.notna(prob.iloc[i]) else "—"
-    height = min(100,max(0,100*r24.iloc[i]/peak)) if pd.notna(r24.iloc[i]) else 0
-    cards.append(f'<div class="wx-hour"><small>{t:%d/%m · %Hh}</small><div class="wx-icon">{ic}</div>'
-                 f'<b>{fmt(t24.iloc[i],"°")}</b><div class="wx-rainbar"><span style="width:{height:.1f}%"></span></div>'
-                 f'<small>{fmt(r24.iloc[i]," mm",1)} chuva</small>'
-                 f'<small>Prob. {probability}</small><small>Raj. {fmt(g24.iloc[i]," km/h")}</small></div>')
-html('<div class="wx-hours">'+''.join(cards)+'</div>')
-st.caption("Deslize para ver todas as horas. Barras de chuva em escala relativa ao maior valor das 24h (mínimo de escala: 1 mm/h). A chuva se refere à hora que começa no horário exibido. — = indisponível.")
+    ic,desc = condition(r24.iloc[i],g24.iloc[i])
+    amount = r24.iloc[i]
+    rain_cls = "wx-hour-rain is-dry" if pd.notna(amount) and amount == 0 else "wx-hour-rain"
+    card_cls = "wx-hour is-next" if i == 0 else "wx-hour"
+    hour_groups.setdefault(t.normalize(), []).append(
+        f'<div class="{card_cls}"><small>{t:%Hh}</small>'
+        f'<div class="wx-icon" title="{desc}" aria-label="{desc}">{ic}</div>'
+        f'<b>{fmt(t24.iloc[i],"°")}</b>'
+        f'<div class="{rain_cls}">{fmt(amount," mm",1)}</div></div>'
+    )
+groups_html = []
+for day, items in hour_groups.items():
+    name = "Hoje" if day == now.tz_convert(TZ).normalize() else DAYS[day.weekday()]
+    groups_html.append(
+        f'<div class="wx-hour-group"><div class="wx-hour-date">{name} · {day:%d/%m}</div>'
+        f'<div class="wx-hour-grid">{"".join(items)}</div></div>'
+    )
+html('<div class="wx-hours">'+''.join(groups_html)+'</div>')
+st.caption("Temperatura e chuva por hora (mm). Mais informações na aba Gráficos.")
 
 st.subheader("Previsão · 7 dias")
 daily_data = []
