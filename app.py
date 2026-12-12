@@ -125,7 +125,7 @@ else:
 if gc.notna().sum() and gc.max()>=60:
     st.warning("O consenso indica rajadas elevadas. Consulte os avisos oficiais; o algoritmo ainda não avalia tempestades severas.")
 if not r24.empty and "families" in r24:
-    st.caption(f"Famílias independentes de modelagem representadas por hora: {int(r24.families.min())}–{int(r24.families.max())}. Modelos de uma mesma instituição podem ser correlacionados; contagem não mede probabilidade.")
+    st.caption(f"Famílias de modelagem representadas por hora: {int(r24.families.min())}–{int(r24.families.max())}. Modelos podem ser correlacionados mesmo entre instituições; contagem não mede probabilidade.")
 if not cal.get("groups"):
     st.info("Previsão inicial por consenso entre famílias de modelos. A superioridade sobre modelos individuais ainda não foi comprovada.")
 else:
@@ -192,6 +192,19 @@ with audit:
             st.caption("Mesmas horas para todos os modelos. MAE/RMSE menores são melhores; viés próximo de zero; CSI maior é melhor.")
             st.write("Pesos selecionados na validação:",{MODELS[m][0]:round(w,3) for m,w in spec["weights"].items()})
             st.write("Ajuste aprovado para uso experimental:", "Sim" if spec.get("approved_for_operation") else "Não")
+            if spec.get("selected_method"):
+                st.write("**Método escolhido na validação:**",spec["selected_method"])
+                st.write(f"Amostra de treinamento: {spec['train_n']} horas • Validação: {spec['validation_n']} horas • Teste retrospectivo: {spec['test_n']} horas, em {spec['test_days']} dias.")
+                improvement=spec.get("test_improvement_vs_all_pct")
+                if improvement is not None:
+                    st.metric("Redução de MAE vs. consenso de todas as fontes",f"{improvement:+.1f}%")
+                st.write("Melhor modelo individual na validação:",spec.get("best_individual_on_validation","—"))
+                st.write("Algoritmo superou esse modelo no teste retrospectivo:", "Sim" if spec.get("beats_validation_best_model_on_test") else "Não")
+                if spec.get("validation_candidates"):
+                    st.bar_chart(pd.Series(spec["validation_candidates"],name="MAE na validação"))
+                if spec.get("common_fraction"):
+                    st.caption("Cobertura comum das horas observadas (treino / validação / teste): " + " / ".join(f"{100*spec['common_fraction'][k]:.0f}%" for k in ("train","validation","test")))
+                st.caption("A seleção de fontes considera disponibilidade, não desempenho no período final. A aprovação retrospectiva não comprova desempenho prospectivo.")
             if spec.get("probability"):
                 ps=spec["probability"]
                 st.write(f"Brier no período de teste: {ps['test_brier']:.3f}; referência climatológica: {ps['test_climatology_brier']:.3f}. Menor é melhor.")
