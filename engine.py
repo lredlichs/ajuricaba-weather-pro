@@ -1,6 +1,7 @@
 """Regional forecast post-processing. All timestamps are UTC; rain is mm/hour ending at time."""
 from __future__ import annotations
 import concurrent.futures as cf
+from itertools import combinations
 import numpy as np
 import pandas as pd
 import requests
@@ -196,60 +197,136 @@ def fit_rain_probability(train, validation, test, cols):
     return spec
 
 
+def split_periods(x, cut1, cut2):
+    return (x.loc[x.index <= cut1],
+            x.loc[(x.index > cut1+pd.Timedelta(days=7)) & (x.index <= cut2)],
+            x.loc[x.index > cut2+pd.Timedelta(days=7)])
+
+
+def enough_period(df, min_rows, min_days):
+    return len(df) >= min_rows and df.index.normalize().nunique() >= min_days
+
+
+def select_coverage_group(x, cut1, cut2):
+    """Choose by availability only, never by observed errors.
+    Test coverage may be checked to ensure a valid common evaluation sample.
+    """
+    periods = split_periods(x, cut1, cut2)
+    coverage = {m: {name: int(p[m].notna().sum()) for name,p in zip(('train','validation','test'),periods)}
+                for m in x.columns if m != 'y'}
+    candidates = [m for m in coverage if coverage[m]['train'] >= 500 and
+                  coverage[m]['validation'] >= 120 and coverage[m]['test'] >= 120]
+    best, best_key = None, None
+    for n in range(2,len(candidates)+1):
+        for members in combinations(candidates,n):
+            families = len({MODELS[m][1] for m in members})
+            if families < 2:
+                continue
+            cols = list(members)
+            common = tuple(p[cols+['y']].dropna() for p in periods)
+            if not all(enough_period(p, rows, days) for p,rows,days in zip(common,(500,120,120),(30,10,10))):
+                continue
+            fractions = [len(a)/max(1,len(b)) for a,b in zip(common,periods)]
+            # Prefer representative shared periods, then more model families.
+            if min(fractions) < .40:
+                continue
+            key = (families, min(fractions), sum(fractions), len(cols))
+            if best_key is None or key > best_key:
+                best_key = key
+                best = (cols, *common, fractions)
+    return best, coverage
+
+
+def family_consensus(x, v):
+    if x.empty:
+        return pd.Series(index=x.index,dtype=float)
+    lo,hi = LIMITS[v]
+    x = x.where(x.ge(lo) & x.le(hi))
+    families = sorted({MODELS[m][1] for m in x})
+    return pd.DataFrame({f:x[[m for m in x if MODELS[m][1]==f]].mean(axis=1) for f in families}).mean(axis=1)
+
+
 def calibrate(archive, obs):
-    """Fit only on oldest period, choose on middle, report newest. 7d embargoes."""
-    result = {'station': 'B843', 'method': 'v1-family-weighted', 'generated_utc': pd.Timestamp.now(tz='UTC').isoformat(), 'groups': {}, 'issues': []}
-    obs = quality_control(obs)
+    """Train on oldest data, select by validation, check latest held-out period."""
+    result = {'station': 'B843', 'method': 'v2-coverage-matched', 'generated_utc': pd.Timestamp.now(tz='UTC').isoformat(), 'groups': {}, 'issues': [], 'coverage_diagnostics': {}}
+    obs = quality_control(obs).dropna(how='all')
     if obs.empty or obs.index.max()-obs.index.min() < pd.Timedelta(days=90):
         result['issues'].append('Histórico local inferior a 90 dias. Nenhum ajuste aprendido.')
         return result
-    begin, end = obs.index.min(), obs.index.max()
+    begin,end = obs.index.min(),obs.index.max()
     cut1 = begin + (end-begin)*.6; cut2 = begin + (end-begin)*.8
-    result['periods'] = {'start': begin.isoformat(), 'train_end': cut1.isoformat(), 'validation_start': (cut1+pd.Timedelta(days=7)).isoformat(), 'validation_end': cut2.isoformat(), 'test_start': (cut2+pd.Timedelta(days=7)).isoformat(), 'test_end': end.isoformat()}
+    result['periods'] = {'start':begin.isoformat(),'train_end':cut1.isoformat(),'validation_start':(cut1+pd.Timedelta(days=7)).isoformat(),'validation_end':cut2.isoformat(),'test_start':(cut2+pd.Timedelta(days=7)).isoformat(),'test_end':end.isoformat()}
     for lead in LEADS:
         for v in VARIABLES:
+            key = f'{lead}:{v}'
             field = f'{v}_previous_day{lead}'
-            lo, hi = LIMITS[v]
-            series = {m: df[field].where(df[field].between(lo,hi)) for m, df in archive.items() if field in df}
+            lo,hi = LIMITS[v]
+            series = {m:df[field].where(df[field].between(lo,hi)) for m,df in archive.items() if m in MODELS and field in df}
             if not series:
+                result['coverage_diagnostics'][key] = {'state':'Sem histórico de modelos'}
                 continue
-            x = pd.DataFrame(series).join(obs[v].rename('y'), how='inner').dropna(subset=['y'])
-            train_raw = x.loc[x.index <= cut1]
-            cols = [m for m in series if len(train_raw) and train_raw[m].notna().mean() >= .75]
-            if len({MODELS[m][1] for m in cols}) < 2:
+            # Left join preserves the station-only denominator for coverage calculations.
+            x = obs[[v]].rename(columns={v:'y'}).dropna().join(pd.DataFrame(series),how='left')
+            group, coverage = select_coverage_group(x,cut1,cut2)
+            audit = {'models':coverage,'observed':{name:int(len(p)) for name,p in zip(('train','validation','test'),split_periods(x,cut1,cut2))}}
+            result['coverage_diagnostics'][key] = audit
+            if group is None:
+                audit['state'] = 'Amostra comum insuficiente'
                 continue
-            x = x[cols+['y']].dropna()
-            train = x.loc[x.index <= cut1]
-            validation = x.loc[(x.index > cut1+pd.Timedelta(days=7)) & (x.index <= cut2)]
-            test = x.loc[x.index > cut2+pd.Timedelta(days=7)]
-            if len(train) < 500 or min(len(validation), len(test)) < 120 or min(validation.index.normalize().nunique(),test.index.normalize().nunique()) < 10:
-                continue
+            cols,train,validation,test,fractions = group
+            audit.update(state='Comparação disponível',selected_models=cols,common_fraction=dict(zip(('train','validation','test'),fractions)))
             baseline = family_weights(cols)
-            corrections, raw_scores = {}, {}
+            corrections,raw_scores,corrected_scores = {},{},{}
             for m in cols:
                 if v == 'precipitation':
-                    corrections[m] = float(np.clip(train.y.sum()/max(.01,train[m].sum()), .5, 2))
+                    corrections[m] = float(np.clip(train.y.sum()/max(.01,train[m].sum()),.5,2))
                     corrected = train[m]*corrections[m]
                 else:
                     corrections[m] = float((train.y-train[m]).median())
                     corrected = train[m]+corrections[m]
-                raw_scores[m] = float((train.y-corrected).abs().mean())
-            eps = max(.01, float(np.median(list(raw_scores.values())))*.25)
-            w = {m: baseline[m]/(eps+raw_scores[m]) for m in cols}
-            total = sum(w.values()); w = {m: .5*w[m]/total+.5*baseline[m] for m in cols}
-            va0 = scores(validation.y, blend(validation[cols],baseline,v=v),v)['MAE']
-            va1 = scores(validation.y, blend(validation[cols],w,corrections,v),v)['MAE']
-            use = va1 < va0*.98
-            final_weights = w if use else baseline
-            final_corrections = corrections if use else {}
-            test_scores = {MODELS[m][0]: scores(test.y,test[m],v) for m in cols}
+                raw_scores[m] = float((train.y-train[m]).abs().mean())
+                corrected_scores[m] = float((train.y-corrected.clip(lo,hi)).abs().mean())
+            def learn_weights(errors):
+                eps = max(.01,float(np.median(list(errors.values())))*.25)
+                w = {m:baseline[m]/(eps+errors[m]) for m in cols}
+                total = sum(w.values())
+                return {m:.5*w[m]/total+.5*baseline[m] for m in cols}
+            candidates = {
+                'Consenso bruto':(baseline,{}),
+                'Correção de viés':(baseline,corrections),
+                'Pesos por erro':(learn_weights(raw_scores),{}),
+                'Pesos e correção':(learn_weights(corrected_scores),corrections),
+            }
+            validation_scores = {label:scores(validation.y,blend(validation[cols],w,c,v),v)['MAE']
+                                 for label,(w,c) in candidates.items()}
+            va_all = scores(validation.y,family_consensus(x.loc[validation.index,list(series)],v),v)['MAE']
+            va0 = validation_scores['Consenso bruto']
+            best = min(validation_scores,key=validation_scores.get)
+            va1 = validation_scores[best]
+            use = best != 'Consenso bruto' and va1 < min(va0,va_all)*.98
+            selected = best if use else 'Consenso bruto'
+            final_weights,final_corrections = candidates[selected]
+            test_scores = {MODELS[m][0]:scores(test.y,test[m],v) for m in cols}
             test_scores['Consenso bruto'] = scores(test.y,blend(test[cols],baseline,v=v),v)
-            test_scores['Algoritmo selecionado'] = scores(test.y,blend(test[cols],final_weights,final_corrections,v),v)
-            spec = {'models':cols, 'weights':final_weights,'corrections':final_corrections,'adjustment_selected':use,'train_n':len(train),'validation_n':len(validation),'test_scores':test_scores,'validation_mae_baseline':va0,'validation_mae_candidate':va1}
-            spec['approved_for_operation'] = bool(use and test_scores['Algoritmo selecionado']['MAE'] < test_scores['Consenso bruto']['MAE'])
+            test_scores['Consenso bruto (todas as fontes)'] = scores(test.y,family_consensus(x.loc[test.index,list(series)],v),v)
+            test_prediction = blend(test[cols],final_weights,final_corrections,v)
+            test_scores['Algoritmo selecionado'] = scores(test.y,test_prediction,v)
+            best_model = min(cols,key=lambda m:scores(validation.y,validation[m],v)['MAE'])
+            spec = {'models':cols,'weights':final_weights,'corrections':final_corrections,
+                    'selected_method':selected,'adjustment_selected':use,'train_n':len(train),'validation_n':len(validation),
+                    'test_n':len(test),'test_days':int(test.index.normalize().nunique()),'test_scores':test_scores,
+                    'validation_mae_baseline':va0,'validation_mae_candidate':va1,'validation_mae_all_sources':va_all,
+                    'validation_candidates':validation_scores,'best_individual_on_validation':MODELS[best_model][0],
+                    'common_fraction':audit['common_fraction']}
+            te = test_scores['Algoritmo selecionado']['MAE']
+            te0 = test_scores['Consenso bruto']['MAE']
+            te_all = test_scores['Consenso bruto (todas as fontes)']['MAE']
+            spec['approved_for_operation'] = bool(use and te < min(te0,te_all)*.98)
+            spec['test_improvement_vs_all_pct'] = float(100*(te_all-te)/te_all) if te_all>0 else None
+            spec['beats_validation_best_model_on_test'] = bool(te < test_scores[MODELS[best_model][0]]['MAE'])
             if v == 'precipitation':
                 spec['probability'] = fit_rain_probability(train,validation,test,cols)
-            result['groups'][f'{lead}:{v}'] = spec
+            result['groups'][key] = spec
     if not result['groups']:
         result['issues'].append('Amostras comuns insuficientes após controle de qualidade e divisão temporal.')
     return result
