@@ -162,7 +162,7 @@ def daily_choices(snapshots,cutoff):
         local=(idx.tz_convert(TZ)-HOUR).normalize()
         for day in local.unique():
             ends=pd.date_range(day+HOUR,periods=24,freq="h").tz_convert("UTC")
-            if ends[-1]>cutoff or day.tz_convert("UTC")<=issued or not ends.isin(idx).all():
+            if ends[-1]>cutoff or day.tz_convert("UTC")<issued or not ends.isin(idx).all():
                 continue
             hours=(ends[-1]-issued)/HOUR
             for lead in LEADS:
