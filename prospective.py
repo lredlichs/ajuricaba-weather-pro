@@ -46,7 +46,8 @@ def capture(data,issued,started=None,errors=None):
         if m not in TRIAL:
             continue
         x=quality_control(df).reindex(index)
-        rows[m]=json.loads(x.to_json(orient="values",double_precision=5))
+        if x.notna().any().any():
+            rows[m]=json.loads(x.to_json(orient="values",double_precision=5))
     return {"schema":VERSION,"station":"B843","issued_utc":issued.isoformat(),
             "started_utc":(started if started is not None else issued).isoformat(),
             "run_id":os.getenv("GITHUB_RUN_ID"),"code_sha":os.getenv("GITHUB_SHA"),
@@ -81,9 +82,10 @@ def collect_snapshot():
         path.parent.mkdir(parents=True,exist_ok=True)
         with path.open("x",encoding="utf-8") as f:
             json.dump(snapshot,f,ensure_ascii=False,separators=(",",":"),allow_nan=False)
-    status={"generated_utc":issued.isoformat(),"models":list(data),"errors":errors,
-            "state":"Previsão arquivada" if data else "Nenhuma fonte respondeu",
-            "snapshot":name if data else None,"snapshot_count":len(list(ARCHIVE.glob("*.json")))}
+    status={"generated_utc":issued.isoformat(),"models":list(snapshot["models"]),"errors":errors,
+            "coverage":{m:{v:int(sum(row[j] is not None for row in rows)) for j,v in enumerate(FIELDS)} for m,rows in snapshot["models"].items()},
+            "state":"Previsão arquivada" if snapshot["models"] else "Sem previsão futura válida",
+            "snapshot":name if snapshot["models"] else None,"snapshot_count":len(list(ARCHIVE.glob("*.json")))}
     write_json(DATA/"prospective_status.json",status)
     print(json.dumps(status,ensure_ascii=False),flush=True)
 
