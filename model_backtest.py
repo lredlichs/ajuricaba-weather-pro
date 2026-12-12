@@ -10,7 +10,8 @@ import numpy as np
 import pandas as pd
 import requests
 from engine import MODELS, VARIABLES, LEADS, LIMITS, LAT, LON, ELEV, TZ, hourly_frame, quality_control, scores
-from collect import station_history, write_json
+from collect import write_json, read_json
+from research_cache import ROOT, cached_station_history, read_frame, save_frame
 
 CANDIDATES = {
     "ukmo_global_deterministic_10km":("UK Met Office Global","UKMO"),
@@ -68,6 +69,31 @@ def batch(model,start,end):
     return (pd.concat(parts,axis=1) if parts else pd.DataFrame()),errors
 
 
+def cached_batch(model,start,end):
+    directory=ROOT/"archive"/model
+    key=f"{start.date()}_{end.date()}"
+    path=directory/(key+".csv.gz")
+    meta_path=directory/(key+".json")
+    old=read_frame(path)
+    meta=read_json(meta_path)
+    if not old.empty and meta.get("complete") is True:
+        return old,[],True
+    try:
+        df,errors=batch(model,start,end)
+        if not df.empty and df.notna().any().any():
+            merged=df.combine_first(old).sort_index()
+            save_frame(path,merged)
+            write_json(meta_path,{"complete":not errors,"fetched_utc":pd.Timestamp.now(tz="UTC").isoformat()})
+            return merged,errors,False
+        if not old.empty:
+            return old,errors+["Sem dados novos; cache preservado"],True
+        return df,errors,False
+    except Exception as e:
+        if not old.empty:
+            return old,["Cache preservado: "+str(e)[:260]],True
+        raise
+
+
 def load_archive(obs):
     parts={m:[] for m in ALL_MODELS}
     diag=[]
@@ -77,14 +103,14 @@ def load_archive(obs):
         stop=min(cur+pd.Timedelta(days=20),last)
         record={"start":str(cur.date()),"end":str(stop.date()),"models":{}}
         with ThreadPoolExecutor(max_workers=3) as ex:
-            jobs={ex.submit(batch,m,cur,stop):m for m in ALL_MODELS}
+            jobs={ex.submit(cached_batch,m,cur,stop):m for m in ALL_MODELS}
             for job in as_completed(jobs):
                 m=jobs[job]
                 try:
-                    df,errors=job.result()
+                    df,errors,cached=job.result()
                     if not df.empty and df.notna().any().any():
                         parts[m].append(df)
-                    record["models"][m]={"valid":int(df.notna().sum().sum()),"errors":errors}
+                    record["models"][m]={"valid":int(df.notna().sum().sum()),"errors":errors,"cache":cached}
                 except Exception as e:
                     record["models"][m]={"valid":0,"errors":[str(e)[:300]]}
         diag.append(record)
@@ -268,7 +294,7 @@ def audit(archive,obs):
 def main():
     now=pd.Timestamp.now(tz="UTC")
     end=now.floor("D")-HOUR
-    obs,issues,sources=station_history(START,end)
+    obs,issues,sources=cached_station_history(START,end)
     meta={"generated_utc":now.isoformat(),"station":"B843","observation_sources":sources,"observation_issues":issues,
           "observation_rows":int(len(obs)),"observations":{v:int(obs[v].notna().sum()) for v in VARIABLES}}
     if obs.empty:
