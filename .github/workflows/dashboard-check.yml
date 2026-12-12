@@ -1,0 +1,27 @@
+name: Dashboard validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - app.py
+      - .streamlit/config.toml
+      - .github/workflows/dashboard-check.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate Python and theme
+        run: |
+          python -m py_compile app.py
+          python -c "import tomllib; tomllib.load(open('.streamlit/config.toml', 'rb'))"
