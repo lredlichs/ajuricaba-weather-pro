@@ -12,7 +12,8 @@ import numpy as np
 import pandas as pd
 import requests
 from engine import (MODELS, VARIABLES, LEADS, LAT, LON, ELEV, collect_models, fetch_model,
-                    forecast, calibrate, fetch_inmet, quality_control, parse_inmet)
+                    calibrate, fetch_inmet, quality_control, parse_inmet)
+from operational import collect_operational_models, forecast, POLICY_VERSION, specialist_usage
 
 DATA = Path("data")
 START = pd.Timestamp("2025-12-01", tz="UTC")
@@ -204,7 +205,7 @@ def main():
     calibration = read_json(DATA/"calibration.json")
     if calibration:
         diagnostics["calibration_generated_utc"] = calibration.get("generated_utc")
-    forecasts, errors = collect_models()
+    forecasts, errors = collect_operational_models()
     diagnostics["forecast_errors"] = errors
     diagnostics["forecast_counts"] = {m: {v: int(df[v].notna().sum()) for v in VARIABLES if v in df} for m,df in forecasts.items()}
     if forecasts:
@@ -213,6 +214,7 @@ def main():
         out, matrix = forecast(forecasts, calibration, issued)
         payload = {"generated_utc": issued.isoformat(), "station":"B843", "models":list(forecasts),
                    "calibration_generated_utc":calibration.get("generated_utc"),
+                   "policy_version":POLICY_VERSION, "specialist_usage":specialist_usage(out),
                    "forecast":{v:frame_payload(df) for v,df in out.items()},
                    "comparison":{v:frame_payload(df) for v,df in matrix.items()}}
         if any(df["consensus"].notna().any() for df in out.values()):
