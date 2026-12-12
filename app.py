@@ -7,7 +7,7 @@ from engine import VARIABLES, TZ, LAT, LON, ELEV
 from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from collect import read_json, frame_payload
 from sky import collect_sky
-from station_live import read_observations, summarize as station_summary
+from station_live import read_observations
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -16,20 +16,22 @@ H = pd.Timedelta(hours=1)
 
 st.markdown("""
 <style>
-.block-container{max-width:1210px;padding-top:1.55rem;padding-bottom:2rem}
-.wx-shell{color:#edf6ff;background:linear-gradient(115deg,#142b46,#183e58 68%,#19455c);border:1px solid #34536d;border-radius:16px;padding:12px 19px 11px}
-.wx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.wx-brand{font-size:.69rem;letter-spacing:.15em;font-weight:700;color:#a5d1ef}
-.wx-city{font-size:1.42rem;font-weight:700;line-height:1.2}
+.block-container{box-sizing:border-box;max-width:1320px;width:100%;margin-inline:auto;padding:4.5rem clamp(12px,2.5vw,32px) 2rem!important}
+section[data-testid="stMain"] .block-container{padding-top:4.5rem!important}
+.wx-shell,.wx-station,.wx-week{box-sizing:border-box;max-width:100%;min-width:0;scroll-margin-top:4.5rem}
+.wx-shell{color:#edf6ff;background:linear-gradient(115deg,#142b46,#183e58 68%,#19455c);border:1px solid #34536d;border-radius:14px;padding:10px 16px 9px}
+.wx-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.wx-head>div{min-width:0}
+.wx-brand{font-size:.62rem;letter-spacing:.12em;font-weight:700;color:#a5d1ef;line-height:1.2}
+.wx-city{font-size:1.34rem;font-weight:700;line-height:1.22}
 .wx-update{font-size:.72rem;color:#c5d9e9;text-align:right;line-height:1.5}
-.wx-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px;align-items:center;padding:9px 0 11px}
-.wx-now{display:flex;align-items:center;gap:12px}.wx-temp{font-size:clamp(2.55rem,4.5vw,3.5rem);font-weight:650;letter-spacing:-.055em;line-height:1.05;white-space:nowrap}
-.wx-label{font-size:.95rem;font-weight:650}.wx-sub{font-size:.76rem;line-height:1.55;color:#c1d7e8}
-.wx-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 18px;border-left:1px solid #ffffff32;padding-left:18px}
-.wx-metric{display:flex;align-items:center;gap:9px;min-width:0}.wx-metric small{display:block;font-size:.72rem;color:#c1d7e8}
-.wx-metric b{font-size:1.16rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
-.wx-metric-icon{font-size:1.2rem;color:#9eddfa}.wx-rain-accent{color:#94e0ff}
-.wx-range{border-top:1px solid #ffffff30;padding-top:8px;display:flex;justify-content:space-between;align-items:center;gap:9px;font-size:.75rem;color:#c1d7e8}
+.wx-overview{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.65fr);gap:14px;align-items:center;padding:8px 0 9px}
+.wx-now{display:flex;align-items:center;gap:9px;min-width:0}.wx-now>div{min-width:0}.wx-temp{font-size:clamp(2.2rem,3.8vw,2.95rem);font-weight:650;letter-spacing:-.055em;line-height:1;white-space:nowrap}
+.wx-label{font-size:.85rem;font-weight:650;line-height:1.35}.wx-sub{font-size:.7rem;line-height:1.4;color:#c1d7e8}
+.wx-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;border-left:1px solid #ffffff32;padding-left:14px}
+.wx-metric{display:flex;align-items:center;gap:5px;min-width:0}.wx-metric>div{min-width:0}.wx-metric small{display:block;font-size:.67rem;color:#c1d7e8;line-height:1.35}
+.wx-metric b{font-size:1.04rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wx-metric-icon{font-size:1rem;color:#9eddfa;flex-shrink:0}.wx-rain-accent{color:#94e0ff}
+.wx-range{border-top:1px solid #ffffff30;padding-top:6px;display:flex;justify-content:space-between;align-items:center;gap:5px 10px;flex-wrap:wrap;font-size:.72rem;color:#c1d7e8}
 .wx-range strong{color:#b3e7ff;font-size:.86rem;white-space:nowrap}.wx-range.wx-warn strong{color:#ffd18d}
 .wx-agreement{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .wx-agreement-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
@@ -38,25 +40,25 @@ st.markdown("""
 .wx-count{font-size:.68rem;font-weight:600;white-space:nowrap;padding:2px 6px;border-radius:5px;background:#ffffff10;color:#d9ebfa}
 .wx-trial{color:#b1daff;background:#75b8ff18;border:1px solid #8ac8ff35}
 .wx-rain-heavy{color:#ffc27a!important}.wx-rain-very{color:#ffab70!important}
-.wx-period-data{display:flex;align-items:baseline;justify-content:center;gap:4px;white-space:nowrap;line-height:1.3;font-variant-numeric:tabular-nums}
+.wx-period-data{display:flex;align-items:baseline;justify-content:center;gap:1px 4px;flex-wrap:wrap;max-width:100%;line-height:1.2;font-variant-numeric:tabular-nums}.wx-period-data>span{white-space:nowrap}
 .wx-period-temp{font-size:.79rem;font-weight:650;color:#e9f3ff}
 .wx-period-amount{font-size:.70rem;font-weight:500;color:#91d8f1}
 .wx-period-amount.wx-dry{color:#9bb0c2}
 .wx-rain-bar{height:3px;width:min(72px,100%);margin:3px 0 0 auto;background:#263b50;border-radius:3px;overflow:hidden}
 .wx-rain-bar>span{display:block;height:100%;border-radius:3px;background:#68cdec}
 .wx-rain-bar.wx-rain-heavy>span{background:#ffc27a}.wx-rain-bar.wx-rain-very>span{background:#ffab70}
-.wx-period .wx-symbol svg{width:32px;height:32px}
+.wx-period .wx-symbol svg{width:30px;height:30px}
 .wx-period .wx-missing{min-height:32px;display:inline-flex;align-items:center}
 
 .wx-symbol{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
 .wx-symbol svg{width:35px;height:35px;display:block;overflow:visible}
-.wx-now .wx-symbol svg{width:59px;height:59px}
+.wx-now .wx-symbol{flex-shrink:0}.wx-now .wx-symbol svg{width:52px;height:52px}
 .wx-week{background:#101e2e;border:1px solid #2b4054;border-radius:15px;overflow:hidden;color:#edf6ff}
-.wx-week-row{display:grid;grid-template-columns:minmax(100px,1.12fr) repeat(4,minmax(45px,.72fr)) minmax(80px,.95fr) minmax(72px,.85fr) minmax(78px,.85fr);grid-template-areas:"day p0 p1 p2 p3 temp rain wind";align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid #26394d;min-height:66px}
+.wx-week-row{display:grid;grid-template-columns:minmax(100px,1.08fr) repeat(4,minmax(80px,1fr)) minmax(82px,.85fr) minmax(80px,.8fr) minmax(80px,.8fr);grid-template-areas:"day p0 p1 p2 p3 temp rain wind";align-items:center;gap:6px;padding:5px 12px;border-bottom:1px solid #26394d;min-height:59px}
 .wx-week-row:last-child{border-bottom:0}.wx-week-row:nth-child(odd){background:#152538}
-.wx-week-head{font-size:.72rem;font-weight:600;color:#a9c1d5;min-height:0;padding:12px 14px;background:#1b3046!important}
+.wx-week-head{font-size:.72rem;font-weight:600;color:#a9c1d5;min-height:0;padding:9px 12px;background:#1b3046!important}
 .wx-daycell{grid-area:day;font-weight:650;font-size:.91rem;text-align:left}.wx-daycell small{display:block;color:#9fb7ca;font-size:.72rem;font-weight:400}
-.wx-period{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:40px;gap:1px;text-align:center}
+.wx-period{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;min-height:36px;gap:0;text-align:center}
 .wx-p0{grid-area:p0}.wx-p1{grid-area:p1}.wx-p2{grid-area:p2}.wx-p3{grid-area:p3}
 .wx-period-label{display:none;font-size:.64rem;color:#9fb7ca}
 .wx-week-temp{grid-area:temp;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.94rem;font-weight:650}
@@ -84,21 +86,35 @@ st.markdown("""
 .wx-station-cell small{display:block;font-size:.68rem;color:#a8bfd4}
 .wx-station-cell b{font-size:1.05rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
 .wx-station-stale b{color:#b5c6d6}.wx-station-foot{font-size:.68rem;color:#a8bfd4;margin-top:7px}
+.wx-station-compact{padding:7px 12px;margin:0;color:#c6d9e9;display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap}
+.wx-station-inline{display:flex;gap:5px 9px;align-items:baseline;flex-wrap:wrap;min-width:0;font-size:.74rem}
+.wx-station-inline strong{font-size:.77rem;color:#e6f2ff}.wx-station-inline span{color:#a8bfd4}
+.wx-station-compact .wx-station-state{white-space:normal}
+.wx-section-heading{font-size:.95rem;font-weight:650;color:#eaf3fb;margin:2px 0 0}
+@media(max-width:1100px){.wx-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-overview{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
+
 @media(max-width:760px){.wx-station{padding:9px 10px}.wx-station-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.wx-station-cell{border:0;padding-left:0}.wx-station-cell b{font-size:.95rem}}
 
-@media(max-width:760px){
- .block-container{padding-top:1.5rem}
- .wx-shell{padding:11px 12px}.wx-city{font-size:1.25rem}.wx-update{font-size:.65rem;max-width:53%}
+@media(max-width:860px){
+ .block-container{padding-top:4.5rem!important}
+ .wx-shell{padding:10px 11px}.wx-city{font-size:1.23rem}.wx-update{font-size:.65rem;max-width:57%}
  .wx-count{font-size:.60rem;padding:2px 4px}.wx-source-line{gap:3px}
- .wx-overview{grid-template-columns:1fr;gap:9px;padding:8px 0}.wx-now .wx-symbol svg{width:53px;height:53px}
- .wx-metrics{border-left:0;border-top:1px solid #ffffff30;padding:9px 0 0;gap:7px 12px}
+ .wx-overview{grid-template-columns:1fr;gap:7px;padding:8px 0}.wx-now .wx-symbol svg{width:48px;height:48px}
+ .wx-metrics{grid-template-columns:repeat(2,minmax(0,1fr));border-left:0;border-top:1px solid #ffffff30;padding:7px 0 0;gap:7px 12px}
  .wx-range{flex-wrap:wrap;gap:5px}.wx-period-data{flex-wrap:wrap;gap:1px 4px}.wx-period-temp{font-size:.75rem}.wx-period-amount{font-size:.65rem}.wx-period .wx-symbol svg{width:29px;height:29px}
- .wx-week-row{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"day temp rain wind" "p0 p1 p2 p3";gap:5px;padding:10px 9px}
+ .wx-week-row{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"day temp rain wind" "p0 p1 p2 p3";gap:5px;padding:8px 8px}.wx-week-row>div{min-width:0}
  .wx-week-head{display:none}.wx-daycell{font-size:.8rem}.wx-daycell small{font-size:.67rem}
  .wx-period-label{display:block}.wx-period{padding:5px 0 0;min-height:0}.wx-symbol svg{width:30px;height:30px}
  .wx-week-temp,.wx-week-rain,.wx-week-wind{font-size:.79rem;justify-content:flex-end}
  .wx-unit{font-size:.58rem}.wx-mobile-unit{display:block;color:#9fb7ca;font-size:.58rem;text-align:right}
  .wx-detail th,.wx-detail td{padding:8px 5px!important}
+}
+@media(max-width:420px){
+ .wx-head{gap:4px}.wx-update{max-width:100%;text-align:left}.wx-source-line{justify-content:flex-start}
+ .wx-week-row{grid-template-columns:minmax(0,1.15fr) repeat(3,minmax(0,1fr));gap:4px;padding:8px 6px}
+ .wx-week-temp,.wx-week-rain,.wx-week-wind{font-size:.73rem}.wx-week-temp{gap:3px}.wx-daycell{font-size:.76rem}
+ .wx-period-data{flex-direction:column;align-items:center;gap:1px}
+ .wx-station-inline{font-size:.69rem}
 }
 </style>
 """, unsafe_allow_html=True)
@@ -429,7 +445,7 @@ def detailed_day(day):
             '<tbody>'+''.join(rows)+'</tbody></table></div>')
 
 
-def station_card(station,now):
+def station_card(station,now,compact=False):
     last=station.get("last_observed_utc")
     try:
         age=(now-pd.Timestamp(last))/H if last else np.inf
@@ -453,6 +469,11 @@ def station_card(station,now):
     measure=f"Última medição: {localtime(last)}" if last else "Nenhuma medição recuperada"
     if not recent and last:
         measure += " · Valores históricos, não condição atual"
+    if compact and not recent:
+        short_measure=f"Última medição: {localtime(last)}" if last else "Aguardando medições do INMET"
+        return (f'<section class="wx-station wx-station-compact"><div class="wx-station-inline">'
+                f'<strong>Estação local · B843</strong><span>{escape(short_measure)} · Histórico na aba Estação</span></div>'
+                f'<span class="wx-station-state {cls}">● {label}</span></section>')
     cells=''.join(f'<div class="wx-station-cell"><small>{name}</small><b>{value}</b></div>' for name,value in items)
     check=station.get("generated_utc")
     foot=f"Consulta: {localtime(check)}" if check else "Primeira coleta pendente"
@@ -468,11 +489,11 @@ def station_card(station,now):
 
 station_payload=read_json(DATA/"station_latest.json")
 # Compute age at render time; a stale file cannot imply live measurements.
-html(station_card(station_payload,now))
+html(station_card(station_payload,now,compact=True))
 
 overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
-    st.markdown("**Previsão para os próximos 7 dias**")
+    html('<div class="wx-section-heading">Previsão para os próximos 7 dias</div>')
     html(daily_table())
     html('<div class="wx-note">Madrugada 00–06h · Manhã 06–12h · Tarde 12–18h · Noite 18–24h. '
          'Em cada período: temperatura média e chuva acumulada. * Hoje: somente horas futuras completas. '
@@ -709,6 +730,7 @@ with audit:
 
 with station_tab:
     st.subheader("Observações reais · Ajuricaba")
+    html(station_card(station_payload,now))
     st.caption("INMET B843 · Altitude 416 m · Horário de Brasília · Consulta oficial a cada hora, quando disponível.")
     if station_payload.get("last_observed_utc"):
         station_last=pd.Timestamp(station_payload["last_observed_utc"])
