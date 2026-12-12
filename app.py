@@ -3,6 +3,7 @@ import numpy as np
 from html import escape
 import pandas as pd
 import streamlit as st
+from streamlit.components.v1 import html as component_html
 from engine import VARIABLES, TZ, LAT, LON, ELEV
 from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from collect import read_json, frame_payload
@@ -526,7 +527,7 @@ station_payload=read_json(DATA/"station_latest.json")
 # Compute age at render time; a stale file cannot imply live measurements.
 html(station_card(station_payload,now,compact=True))
 
-overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
+overview, radar_tab, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Radar", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
     html('<div class="wx-section-heading">Previsão para os próximos 7 dias'
          '<span class="wx-legend"><span class="wx-wet"><i></i>Chuva</span>'
@@ -803,3 +804,19 @@ with station_tab:
                  "last_zip_success":station_payload.get("last_zip_success_utc")})
     st.caption("Medições atrasadas são exibidas apenas como histórico. Nenhum dado de outro município, previsão ou reanálise é apresentado como observação B843.")
     st.markdown("[Consultar estação oficial INMET](https://tempo.inmet.gov.br/TabelaEstacoes/B843)")
+
+
+with radar_tab:
+    st.subheader("Radar meteorológico · Noroeste do RS")
+    st.caption("Imagens observadas de precipitação, independentes da previsão dos sete modelos. Círculo de 50 km em torno de Ajuricaba, para referência de distância; não indica alcance de radar nem alerta.")
+    if st.toggle("Carregar mapa animado",key="radar_enabled",help="Carrega as imagens externas somente quando solicitado."):
+        try:
+            radar_html=(Path(__file__).resolve().parent/"radar.html").read_text(encoding="utf-8")
+            component_html(radar_html,height=600,scrolling=True)
+        except OSError:
+            st.warning("Arquivo do radar indisponível. Utilize as fontes externas abaixo.")
+    else:
+        st.info("Ative o mapa para acompanhar o mosaico de radar, as imagens anteriores e a cobertura.")
+    st.caption("RainViewer: mosaico de imagens anteriores, aproximadamente a cada 10 minutos quando disponíveis. Zoom de origem limitado a 7; o mapa pode ampliar a imagem sem criar resolução adicional. Não é previsão de chuva futura.")
+    st.markdown("[Radar RainViewer](https://www.rainviewer.com/br/radars/brazil.html) · [REDEMET – radar oficial de Santiago](https://www.redemet.aer.mil.br/) · [Avisos oficiais INMET](https://alertas2.inmet.gov.br/)")
+    st.warning("A cobertura local e a transmissão dos radares podem falhar. Não utilize ausência de ecos como garantia de tempo seguro. Acompanhe os avisos oficiais.")
