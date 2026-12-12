@@ -1,0 +1,86 @@
+name: Prospective forecast validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - prospective.py
+      - tests/test_prospective.py
+      - .github/workflows/prospective.yml
+  workflow_dispatch:
+  schedule:
+    - cron: '11 3 * * *'
+    - cron: '11 9,15,21 * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: prospective-validation
+  cancel-in-progress: false
+
+jobs:
+  shadow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Validate forward-only sampling
+        run: |
+          python -m py_compile prospective.py
+          python -m unittest discover -s tests -p test_prospective.py -v
+      - name: Capture live forecasts
+        run: |
+          export GITHUB_SHA="$(git rev-parse HEAD)"
+          python -u prospective.py
+      - name: Save immutable forecast snapshot
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/prospective_status.json
+          if [ -d data/prospective ]; then git add data/prospective; fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Archive prospective weather forecasts"
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push origin main && exit 0
+              sleep 3
+            done
+            exit 1
+          fi
+      - name: Restore observation cache
+        if: github.event_name != 'schedule' || github.event.schedule == '11 3 * * *'
+        uses: actions/cache/restore@v4
+        with:
+          path: .research_cache/station
+          key: prospective-station-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            prospective-station-v1-
+      - name: Compare archived forecasts with observations
+        if: github.event_name != 'schedule' || github.event.schedule == '11 3 * * *'
+        run: python -u prospective.py --evaluate
+      - name: Save observation cache
+        if: always() && (github.event_name != 'schedule' || github.event.schedule == '11 3 * * *')
+        uses: actions/cache/save@v4
+        with:
+          path: .research_cache/station
+          key: prospective-station-v1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Publish evaluation report
+        if: github.event_name != 'schedule' || github.event.schedule == '11 3 * * *'
+        run: |
+          if [ -f data/prospective_report.json ]; then git add data/prospective_report.json; fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Update prospective weather accuracy report"
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push origin main && exit 0
+              sleep 3
+            done
+            exit 1
+          fi
