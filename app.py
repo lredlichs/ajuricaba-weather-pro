@@ -1,8 +1,10 @@
 from pathlib import Path
 import numpy as np
+import requests
+from html import escape
 import pandas as pd
 import streamlit as st
-from engine import MODELS, VARIABLES, TZ, collect_models, forecast
+from engine import MODELS, VARIABLES, TZ, LAT, LON, ELEV, collect_models, forecast
 from collect import read_json, frame_payload
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
@@ -12,56 +14,59 @@ H = pd.Timedelta(hours=1)
 
 st.markdown("""
 <style>
-.block-container{max-width:1180px;padding-top:2.4rem;padding-bottom:2.2rem}
-.wx-shell{border:1px solid #26384b;border-radius:13px;background:#101d2c;padding:18px 22px 14px;color:#edf3f9}
-.wx-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.wx-brand{font-size:.69rem;font-weight:650;letter-spacing:.11em;color:#8fb4d2}
-.wx-city{font-size:1.55rem;font-weight:680;letter-spacing:-.03em;line-height:1.25}
-.wx-update{text-align:right;font-size:.73rem;color:#a5b8cb;line-height:1.5}
-.wx-overview{display:grid;grid-template-columns:1fr 1.3fr;align-items:center;gap:20px;margin-top:17px}
-.wx-now{display:flex;align-items:center;gap:13px}
-.wx-temp{font-size:3.4rem;line-height:1;font-weight:650;letter-spacing:-.06em;white-space:nowrap}
-.wx-label{font-size:.93rem;font-weight:550;line-height:1.5}
-.wx-sub{font-size:.76rem;color:#a5b8cb;line-height:1.5}
-.wx-hero-icon{font-size:1.8rem}
-.wx-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;border-left:1px solid #2a3c4e;padding-left:22px}
-.wx-metric small{display:block;color:#a5b8cb;font-size:.72rem}
-.wx-metric b{font-size:1.18rem;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
-.wx-rain-accent{color:#94d1f2}
-.wx-range{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:.79rem;color:#a5b8cb;padding:10px 0 0;margin-top:14px;border-top:1px solid #2a3c4e}
-.wx-range strong{font-weight:600;color:#d7e7f4;white-space:nowrap}
-.wx-range.wx-warn strong{color:#e9c18a}
-.wx-table{width:100%!important;display:table!important;border:0!important;border-collapse:collapse!important;table-layout:fixed;color:#edf3f9;font-size:.84rem;font-variant-numeric:tabular-nums;margin:0!important}
-.wx-table th,.wx-table td{border:0!important;border-bottom:1px solid #243446!important;padding:9px 6px!important;text-align:right!important;white-space:nowrap;vertical-align:middle!important;line-height:1.3!important;background:transparent!important}
-.wx-table th{font-size:.70rem;font-weight:550;color:#9eb2c7;padding-top:5px!important;padding-bottom:8px!important}
-.wx-table td{font-weight:500}
-.wx-table th:first-child,.wx-table td:first-child{text-align:left!important;width:26%}
-.wx-table th:nth-child(2),.wx-table td:nth-child(2){text-align:left!important;width:34%}
-.wx-table th:last-child,.wx-table td:last-child{width:20%}
-.wx-table .wx-date-row td{font-size:.72rem;color:#a5b8cb;font-weight:600;padding:7px 6px!important;background:#152538!important}
-.wx-table .wx-next td{background:#152538!important}
-.wx-table .wx-condition{font-size:.75rem;color:#a5b8cb}
-.wx-table .wx-rain{color:#9ed7f6}.wx-table .wx-dry{color:#859bb0}
-.wx-table .wx-wet{color:#a9dcf7;font-weight:700}
-.wx-table .wx-low{color:#a6c9e6}.wx-table .wx-high{color:#edc58d}
-.wx-table .wx-day-date{display:inline;color:#839aaf;font-size:.68rem;margin-left:5px}
-.wx-table .wx-time{font-weight:600}
-.wx-table .wx-condition-mark{color:#9ed7f6;font-size:.86rem;margin-right:5px}
-.wx-table.wx-week th:first-child,.wx-table.wx-week td:first-child{width:29%}
-.wx-table.wx-week th:nth-child(2),.wx-table.wx-week td:nth-child(2){width:30%}
-.wx-table.wx-week th:nth-child(3),.wx-table.wx-week td:nth-child(3){width:23%}
-.wx-table.wx-week th:last-child,.wx-table.wx-week td:last-child{width:18%}
-.wx-note{font-size:.73rem;line-height:1.5;color:#a5b8cb;margin-top:8px}
+.block-container{max-width:1210px;padding-top:2rem;padding-bottom:2rem}
+.wx-shell{color:#edf6ff;background:linear-gradient(115deg,#142b46,#183e58 68%,#19455c);border:1px solid #34536d;border-radius:18px;padding:19px 23px 15px}
+.wx-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.wx-brand{font-size:.69rem;letter-spacing:.15em;font-weight:700;color:#a5d1ef}
+.wx-city{font-size:1.55rem;font-weight:700;line-height:1.3}
+.wx-update{font-size:.72rem;color:#c5d9e9;text-align:right;line-height:1.5}
+.wx-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:24px;align-items:center;padding:16px 0}
+.wx-now{display:flex;align-items:center;gap:12px}.wx-temp{font-size:clamp(2.8rem,5vw,4rem);font-weight:650;letter-spacing:-.055em;line-height:1.05;white-space:nowrap}
+.wx-label{font-size:.95rem;font-weight:650}.wx-sub{font-size:.76rem;line-height:1.55;color:#c1d7e8}
+.wx-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px;border-left:1px solid #ffffff32;padding-left:22px}
+.wx-metric{display:flex;align-items:center;gap:9px;min-width:0}.wx-metric small{display:block;font-size:.72rem;color:#c1d7e8}
+.wx-metric b{font-size:1.16rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wx-metric-icon{font-size:1.2rem;color:#9eddfa}.wx-rain-accent{color:#94e0ff}
+.wx-range{border-top:1px solid #ffffff30;padding-top:11px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:.77rem;color:#c1d7e8}
+.wx-range strong{color:#b3e7ff;font-size:.86rem;white-space:nowrap}.wx-range.wx-warn strong{color:#ffd18d}
+.wx-symbol{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.wx-symbol svg{width:35px;height:35px;display:block;overflow:visible}
+.wx-now .wx-symbol svg{width:70px;height:70px}
+.wx-week{background:#101e2e;border:1px solid #2b4054;border-radius:15px;overflow:hidden;color:#edf6ff}
+.wx-week-row{display:grid;grid-template-columns:minmax(100px,1.12fr) repeat(4,minmax(45px,.72fr)) minmax(80px,.95fr) minmax(72px,.85fr) minmax(78px,.85fr);grid-template-areas:"day p0 p1 p2 p3 temp rain wind";align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid #26394d;min-height:66px}
+.wx-week-row:last-child{border-bottom:0}.wx-week-row:nth-child(odd){background:#152538}
+.wx-week-head{font-size:.72rem;font-weight:600;color:#a9c1d5;min-height:0;padding:12px 14px;background:#1b3046!important}
+.wx-daycell{grid-area:day;font-weight:650;font-size:.91rem;text-align:left}.wx-daycell small{display:block;color:#9fb7ca;font-size:.72rem;font-weight:400}
+.wx-period{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:40px;gap:1px;text-align:center}
+.wx-p0{grid-area:p0}.wx-p1{grid-area:p1}.wx-p2{grid-area:p2}.wx-p3{grid-area:p3}
+.wx-period-label{display:none;font-size:.64rem;color:#9fb7ca}
+.wx-week-temp{grid-area:temp;display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.94rem;font-weight:650}
+.wx-low{color:#94ccf1}.wx-high{color:#ffc27a}.wx-sep{color:#70889f;font-weight:400}
+.wx-week-rain{grid-area:rain;text-align:right;font-weight:650;font-size:.93rem;color:#82d9f9;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-week-wind{grid-area:wind;text-align:right;font-size:.83rem;color:#d2e5f4;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wx-unit{font-size:.67rem;font-weight:400;color:#9fb7ca}.wx-dry{color:#91a8bc;font-weight:400}
+.wx-wet{color:#69ddff}.wx-missing{color:#7890a6;font-size:1rem}.wx-mobile-unit{display:none}
+.wx-week-head .wx-period,.wx-week-head .wx-week-temp,.wx-week-head .wx-week-rain,.wx-week-head .wx-week-wind{font-size:.72rem;font-weight:500;color:#a9c1d5;min-height:0}
+.wx-note{font-size:.73rem;color:#a8bdce;line-height:1.5;margin:6px 0 2px}
+.wx-detail{width:100%!important;border:0!important;border-collapse:collapse!important;table-layout:auto;font-size:.84rem;font-variant-numeric:tabular-nums;color:#edf6ff}
+.wx-detail th,.wx-detail td{padding:9px 6px!important;text-align:right!important;border:0!important;border-bottom:1px solid #26394d!important;white-space:nowrap;background:transparent!important;vertical-align:middle!important}
+.wx-detail th{font-size:.72rem;color:#a9c1d5;font-weight:500}
+.wx-detail th:first-child,.wx-detail td:first-child{text-align:left!important}
+.wx-detail th:nth-child(2),.wx-detail td:nth-child(2){text-align:center!important}
+.wx-detail .wx-symbol svg{width:29px;height:29px}
+.wx-detail-wrap{overflow-x:auto}
 @media(max-width:760px){
  .block-container{padding-top:1.5rem}
- .wx-shell{padding:15px 13px}
- .wx-city{font-size:1.35rem}.wx-update{font-size:.66rem}
- .wx-overview{grid-template-columns:1fr;gap:14px}
- .wx-temp{font-size:3rem}
- .wx-metrics{grid-template-columns:repeat(2,minmax(0,1fr));border-left:0;border-top:1px solid #2a3c4e;padding:12px 0 0}
- .wx-range{flex-wrap:wrap;gap:4px}
- .wx-table th,.wx-table td{padding:8px 4px!important}
- .wx-table .wx-day-date{display:block;margin-left:0}
+ .wx-shell{padding:15px 13px}.wx-city{font-size:1.3rem}.wx-update{font-size:.66rem;max-width:45%}
+ .wx-overview{grid-template-columns:1fr;gap:13px}.wx-now .wx-symbol svg{width:60px;height:60px}
+ .wx-metrics{border-left:0;border-top:1px solid #ffffff30;padding:13px 0 0;gap:10px 12px}
+ .wx-range{flex-wrap:wrap;gap:5px}
+ .wx-week-row{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"day temp rain wind" "p0 p1 p2 p3";gap:5px;padding:10px 9px}
+ .wx-week-head{display:none}.wx-daycell{font-size:.8rem}.wx-daycell small{font-size:.67rem}
+ .wx-period-label{display:block}.wx-period{padding:5px 0 0;min-height:0}.wx-symbol svg{width:30px;height:30px}
+ .wx-week-temp,.wx-week-rain,.wx-week-wind{font-size:.79rem;justify-content:flex-end}
+ .wx-unit{font-size:.58rem}.wx-mobile-unit{display:block;color:#9fb7ca;font-size:.58rem;text-align:right}
+ .wx-detail th,.wx-detail td{padding:8px 5px!important}
 }
 </style>
 """, unsafe_allow_html=True)
@@ -111,6 +116,92 @@ def condition(rain, gust=np.nan):
     if pd.notna(gust) and gust >= 60:
         return "💨", "Rajadas elevadas"
     return "🌂", "Sem chuva indicada"
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_sky():
+    """Optional visual-only cloud consensus. A failure never stops core forecast."""
+    empty = pd.DataFrame(index=pd.DatetimeIndex([],tz=TZ,name="Horário"))
+    try:
+        response = requests.get("https://api.open-meteo.com/v1/forecast", params={
+            "latitude":LAT,"longitude":LON,"elevation":ELEV,"models":",".join(MODELS),
+            "hourly":"cloud_cover,is_day","timezone":"GMT","forecast_days":8
+        }, timeout=(4,12), headers={"User-Agent":"AjuricabaWeatherPRO/0.3 (non-commercial research)"})
+        response.raise_for_status()
+        h = response.json()["hourly"]
+        idx = pd.DatetimeIndex(pd.to_datetime(h["time"],utc=True)).tz_convert(TZ)
+        idx.name = "Horário"
+        cloud, daylight = {}, []
+        for m in MODELS:
+            key = f"cloud_cover_{m}"
+            if key in h and len(h[key]) == len(idx):
+                v = pd.to_numeric(pd.Series(h[key],index=idx),errors="coerce")
+                cloud[m] = v.where(v.between(0,100))
+            key = f"is_day_{m}"
+            if key in h and len(h[key]) == len(idx):
+                d = pd.to_numeric(pd.Series(h[key],index=idx),errors="coerce")
+                daylight.append(d.where(d.isin([0,1])))
+        if "is_day" in h and len(h["is_day"]) == len(idx):
+            d = pd.to_numeric(pd.Series(h["is_day"],index=idx),errors="coerce")
+            daylight.append(d.where(d.isin([0,1])))
+        out = pd.DataFrame(index=idx)
+        family_clouds = {family:pd.DataFrame({m:v for m,v in cloud.items() if MODELS[m][1]==family}).mean(axis=1)
+                         for family in sorted({MODELS[m][1] for m in cloud})}
+        if family_clouds:
+            x = pd.DataFrame(family_clouds)
+            count = x.notna().sum(axis=1)
+            out["cloud_cover"] = x.mean(axis=1).where(count>=2)
+            out["families"] = count
+        else:
+            out["cloud_cover"] = np.nan
+            out["families"] = 0
+        out["is_day"] = pd.concat(daylight,axis=1).mean(axis=1).round() if daylight else np.nan
+        return out.loc[~out.index.duplicated(keep="last")].sort_index(), list(cloud), pd.Timestamp.now(tz="UTC").isoformat()
+    except Exception:
+        return empty, [], None
+
+
+def sky_kind(amount,peak,cloud,daylight):
+    if pd.isna(amount):
+        return "missing","Precipitação indisponível"
+    if amount >= .2:
+        if pd.notna(peak) and peak >= 5:
+            return "rain2","Chuva prevista; maior intensidade no período ≥ 5 mm/h"
+        return "rain","Chuva prevista"
+    if pd.isna(cloud):
+        return "dry","Sem chuva relevante indicada; nebulosidade indisponível"
+    if cloud >= 75:
+        return "cloud","Céu nublado previsto"
+    if pd.isna(daylight):
+        return "part","Nebulosidade parcial/baixa; luz do dia indisponível"
+    if cloud >= 25:
+        return ("part","Parcialmente nublado previsto") if daylight >= .5 else ("partnight","Parcialmente nublado previsto")
+    return ("sun","Céu predominantemente aberto previsto") if daylight >= .5 else ("moon","Céu predominantemente aberto previsto")
+
+
+def symbol(kind,desc):
+    # Original, self-contained SVG artwork. No external assets or logo.
+    sun = '<circle cx="20" cy="20" r="8" fill="#ffd273"/><g stroke="#ffd273" stroke-width="2.6" stroke-linecap="round"><path d="M20 4v4m0 24v4M4 20h4m24 0h4M8.7 8.7l3 3m16.6 16.6 3 3M8.7 31.3l3-3m16.6-16.6 3-3"/></g>'
+    moon = '<path d="M27 5a14 14 0 1 0 13 22A13 13 0 0 1 27 5Z" fill="#d1dcff"/><circle cx="36" cy="8" r="1.8" fill="#e8efff"/>'
+    cloud = '<path d="M13 33a8.5 8.5 0 0 1-.9-17A12 12 0 0 1 35 13a9.7 9.7 0 0 1 .8 20Z" fill="#c5d7e7" stroke="#f0f6fb" stroke-width="1.1"/>'
+    rain = '<g stroke="#69d7ff" stroke-width="3.2" stroke-linecap="round"><path d="m17 36-3 6m12-6-3 6m12-6-3 6"/></g>'
+    heavy = '<g stroke="#63d6ff" stroke-width="3" stroke-linecap="round"><path d="m12 35-3 6m11-6-3 6m11-6-3 6m11-6-3 6m11-6-3 6"/></g>'
+    if kind == "missing":
+        return f'<span class="wx-missing" title="{escape(desc)}" aria-label="{escape(desc)}">—</span>'
+    if kind == "dry":
+        art = '<circle cx="24" cy="24" r="11" fill="none" stroke="#9db5c8" stroke-width="2"/><path d="m19 24 4 4 7-8" fill="none" stroke="#9db5c8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
+    elif kind == "sun":
+        art = '<g transform="translate(4 4)">'+sun+'</g>'
+    elif kind == "moon":
+        art = moon
+    elif kind in ("part","partnight"):
+        art = '<g transform="translate(-1 -2) scale(.82)">'+(sun if kind=="part" else moon)+'</g><g transform="translate(7 9) scale(.85)">'+cloud+'</g>'
+    elif kind in ("rain","rain2"):
+        art = cloud+(heavy if kind=="rain2" else rain)
+    else:
+        art = '<g transform="translate(0 4)">'+cloud+'</g>'
+    label = escape(desc)
+    return f'<span class="wx-symbol" title="{label}" role="img" aria-label="{label}"><svg viewBox="0 0 48 48" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">{art}</svg></span>'
 
 
 def html(body):
@@ -172,7 +263,32 @@ if age > 12:
 elif age > 8:
     st.warning("Última coleta há mais de 8 horas.")
 
-# One compact overview; model disagreement is a range, not confidence.
+# Visual supplement is deliberately separate from the calibrated meteorological engine.
+sky,sky_models,sky_updated = fetch_sky() if age <= 12 else (pd.DataFrame(index=pd.DatetimeIndex([],tz=TZ)),[],None)
+C = sky
+def sky_interval(first,hours):
+    clouds = interval(C,first,hours,name="cloud_cover")
+    daylight = interval(C,first,hours,name="is_day")
+    return stat(clouds,"mean"),stat(daylight,"mean")
+
+
+def period_symbol(first,stop):
+    if first >= stop:
+        return symbol("missing","Período já transcorrido")
+    hours = int((stop-first)/H)
+    rain = interval(R,first,hours,rain=True)
+    amount,peak = stat(rain,"sum"),stat(rain,"max")
+    cloud,daylight = sky_interval(first,hours)
+    kind,desc = sky_kind(amount,peak,cloud,daylight)
+    title = f"{first:%Hh}–{stop:%Hh}: {desc}"
+    if pd.notna(amount):
+        title += f" · {fmt(amount,' mm',1)}"
+    return symbol(kind,title)
+
+
+cloud_now,day_now = sky_interval(start,1)
+kind,label = sky_kind(r24.iloc[0],r24.iloc[0],cloud_now,day_now)
+icon = symbol(kind,label)
 rm24 = matrix["precipitation"].reindex(r24.index)
 totals24 = rm24.sum(min_count=24).dropna()
 range_html = ""
@@ -186,95 +302,94 @@ if len(totals24) >= 2:
 else:
     range_html = '<div class="wx-range">Comparação de chuva indisponível.</div>'
 
-metrics = [("Chuva em 24h",fmt(rain24," mm",1)),("Umidade",fmt(u24.iloc[0],"%")),
-           ("Vento",fmt(w24.iloc[0]," km/h")),("Rajada máx. 24h",fmt(gust24," km/h"))]
-metrics_html = ''.join(f'<div class="wx-metric"><small>{k}</small><b class="{"wx-rain-accent" if i == 0 else ""}">{v}</b></div>'
-                       for i,(k,v) in enumerate(metrics))
+metrics = [("💧","Chuva em 24h",fmt(rain24," mm",1)),("◉","Umidade",fmt(u24.iloc[0],"%")),
+           ("↝","Vento",fmt(w24.iloc[0]," km/h")),("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
+metrics_html = ''.join(f'<div class="wx-metric"><span class="wx-metric-icon">{ic}</span><div><small>{k}</small><b class="{"wx-rain-accent" if i == 0 else ""}">{v}</b></div></div>'
+                       for i,(ic,k,v) in enumerate(metrics))
 html(f'<section class="wx-shell"><div class="wx-head"><div>'
-     f'<div class="wx-brand">WEATHER PRO</div><div class="wx-city">Ajuricaba / RS</div></div>'
-     f'<div class="wx-update">{localtime(generated)}<br>{len(payload.get("models", []))} modelos · Brasília</div></div>'
-     f'<div class="wx-overview"><div class="wx-now"><div class="wx-temp">{fmt(t24.iloc[0],"°C")}</div>'
-     f'<div><div class="wx-label">{icon} {label}</div>'
-     f'<div class="wx-sub">Previsão das {start:%Hh}</div>'
+     f'<div class="wx-brand">WEATHER PRO · MULTIMODELOS</div><div class="wx-city">Ajuricaba / RS</div></div>'
+     f'<div class="wx-update">Coleta {localtime(generated)}<br>{len(payload.get("models", []))} modelos · Brasília</div></div>'
+     f'<div class="wx-overview"><div class="wx-now">{icon}<div><div class="wx-temp">{fmt(t24.iloc[0],"°C")}</div>'
+     f'<div class="wx-label">{escape(label)}</div>'
+     f'<div class="wx-sub">Previsão {start:%d/%m às %Hh}</div>'
      f'<div class="wx-sub">Mín. {fmt(low,"°")} · Máx. {fmt(high,"°")} em 24h</div></div></div>'
      f'<div class="wx-metrics">{metrics_html}</div></div>{range_html}</section>')
 
-
-def compact_condition(rain,gust):
-    if pd.isna(rain):
-        return "—"
-    if rain >= .2:
-        return "Chuva"
-    if pd.notna(gust) and gust >= 60:
-        return "Rajadas"
-    return "Sem chuva¹"
+PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
+SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
+days = [start.normalize()+pd.Timedelta(days=i) for i in range(7)]
 
 
-def hourly_table(first,stop):
-    rows = []
-    previous_day = None
-    for i in range(first,stop):
-        t = t24.index[i]
-        day = t.normalize()
-        if day != previous_day:
-            name = "Hoje" if day == now.tz_convert(TZ).normalize() else DAYS[day.weekday()]
-            rows.append(f'<tr class="wx-date-row"><td colspan="4">{name} · {day:%d/%m}</td></tr>')
-            previous_day = day
-        amount = r24.iloc[i]
-        desc = compact_condition(amount,g24.iloc[i])
-        rain_cls = "wx-dry" if pd.notna(amount) and amount == 0 else "wx-rain"
-        if pd.notna(amount) and amount >= 5:
-            rain_cls = "wx-wet"
-        tr_class = ' class="wx-next"' if i == 0 else ''
-        rows.append(f'<tr{tr_class}><td class="wx-time">{t:%Hh}</td>'
-                    f'<td class="wx-condition">{desc}</td>'
-                    f'<td>{fmt(t24.iloc[i],"°")}</td>'
-                    f'<td class="{rain_cls}">{fmt(amount,"",1)}</td></tr>')
-    return ('<table class="wx-table" aria-label="Previsão horária"><thead><tr>'
-            '<th>Hora</th><th>Condição</th><th>Temp.</th><th>mm</th></tr></thead>'
-            '<tbody>'+''.join(rows)+'</tbody></table>')
+def day_name(day):
+    local_today = now.tz_convert(TZ).normalize()
+    return "Hoje*" if day == local_today else ("Amanhã" if day == local_today+pd.Timedelta(days=1) else SHORT_DAYS[day.weekday()])
 
 
 def daily_table():
-    rows = []
-    short_days = ["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"]
-    for i in range(7):
-        day = start.normalize()+pd.Timedelta(days=i)
+    periods_head = ''.join(f'<div class="wx-period wx-p{i}" role="columnheader">{label}</div>' for i,label in enumerate(PERIODS))
+    rows = ['<div class="wx-week-row wx-week-head" role="row"><div class="wx-daycell" role="columnheader">Dia</div>'
+            +periods_head+'<div class="wx-week-temp" role="columnheader">Mín. / Máx.</div>'
+            '<div class="wx-week-rain" role="columnheader">Chuva</div><div class="wx-week-wind" role="columnheader">Vento máx.</div></div>']
+    for day in days:
         first = max(day,start)
-        hours = int((day+pd.Timedelta(days=1)-first)/H)
+        stop = day+pd.Timedelta(days=1)
+        hours = int((stop-first)/H)
         t = interval(T,first,hours)
-        r = interval(R,first,hours,rain=True)
-        g = interval(G,first,hours)
-        rsum,gmax = stat(r,"sum"),stat(g,"max")
-        desc = compact_condition(rsum,gmax)
-        name = "Hoje*" if day == now.tz_convert(TZ).normalize() else short_days[day.weekday()]
-        rain_cls = "wx-dry" if pd.notna(rsum) and rsum == 0 else "wx-rain"
-        rows.append(f'<tr><td class="wx-time">{name}<span class="wx-day-date">{day:%d/%m}</span></td>'
-                    f'<td class="wx-condition">{desc}</td>'
-                    f'<td><span class="wx-low">{fmt(stat(t,"min"),"°")}</span> / '
-                    f'<span class="wx-high">{fmt(stat(t,"max"),"°")}</span></td>'
-                    f'<td class="{rain_cls}">{fmt(rsum,"",1)}</td></tr>')
-    return ('<table class="wx-table wx-week" aria-label="Previsão semanal"><thead><tr>'
-            '<th>Dia</th><th>Condição</th><th>Mín./Máx.</th><th>mm</th></tr></thead>'
-            '<tbody>'+''.join(rows)+'</tbody></table>')
+        rain = interval(R,first,hours,rain=True)
+        wind = interval(W,first,hours)
+        amount = stat(rain,"sum")
+        rain_cls = "wx-dry" if pd.notna(amount) and amount == 0 else ("wx-wet" if pd.notna(amount) and amount >= 20 else "")
+        icons = []
+        for j,p in enumerate(PERIODS):
+            p0 = day+pd.Timedelta(hours=j*6)
+            p1 = p0+pd.Timedelta(hours=6)
+            picon = period_symbol(max(p0,start),p1)
+            icons.append(f'<div class="wx-period wx-p{j}" role="cell">{picon}<span class="wx-period-label">{p}</span></div>')
+        rows.append(f'<div class="wx-week-row" role="row"><div class="wx-daycell" role="cell">{day_name(day)}<small>{day:%d/%m}</small></div>'
+                    +''.join(icons)
+                    +f'<div class="wx-week-temp" role="cell"><span class="wx-low">{fmt(stat(t,"min"),"°")}</span><span class="wx-sep">/</span><span class="wx-high">{fmt(stat(t,"max"),"°")}</span></div>'
+                    +f'<div class="wx-week-rain {rain_cls}" role="cell">{fmt(amount,"",1)} <span class="wx-unit">mm</span></div>'
+                    +f'<div class="wx-week-wind" role="cell">{fmt(stat(wind,"max"))} <span class="wx-unit">km/h</span><span class="wx-mobile-unit">vento máx.</span></div></div>')
+    return '<div class="wx-week" role="table" aria-label="Previsão diária">'+''.join(rows)+'</div>'
+
+
+def detailed_day(day):
+    first = max(day,start)
+    hours = int((day+pd.Timedelta(days=1)-first)/H)
+    t = interval(T,first,hours)
+    rain = interval(R,first,hours,rain=True)
+    wind = interval(W,first,hours)
+    gust = interval(G,first,hours)
+    chance = interval(R,first,hours,rain=True,name="rain_probability")
+    rows = []
+    for i,ts in enumerate(t.index):
+        cloud,light = sky_interval(ts,1)
+        kind,desc = sky_kind(rain.iloc[i],rain.iloc[i],cloud,light)
+        probability = fmt(chance.iloc[i]*100,"%") if pd.notna(chance.iloc[i]) else "—"
+        rows.append(f'<tr><td>{ts:%Hh}</td><td>{symbol(kind,desc)}</td><td>{fmt(t.iloc[i],"°")}</td>'
+                    f'<td style="color:#82d9f9">{fmt(rain.iloc[i],"",1)}</td><td>{probability}</td>'
+                    f'<td>{fmt(wind.iloc[i])}</td><td>{fmt(gust.iloc[i])}</td></tr>')
+    return ('<div class="wx-detail-wrap"><table class="wx-detail" aria-label="Previsão por hora"><thead><tr>'
+            '<th>Hora</th><th>Tempo</th><th>Temp.</th><th>Chuva (mm)</th><th>Prob.</th><th>Vento (km/h)</th><th>Rajada (km/h)</th></tr></thead>'
+            '<tbody>'+''.join(rows)+'</tbody></table></div>')
 
 
 overview, summary, hourly, compare, audit = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão"])
 with overview:
-    hour_col,day_col = st.columns(2,gap="large")
-    with hour_col:
-        st.markdown("**Próximas horas**")
-        html(hourly_table(0,8))
-        with st.expander("Ver todas as horas restantes"):
-            html(hourly_table(8,24))
-    with day_col:
-        st.markdown("**Próximos 7 dias**")
-        html(daily_table())
-    html('<div class="wx-note">mm = chuva acumulada no período; * hoje inclui apenas horas futuras completas. '
-         '¹ Sem chuva indicada acima do limiar de 0,2 mm, não significa céu aberto. '
-         '— = indisponível. Previsões, não medições atuais. '
-         'A faixa entre modelos não é intervalo de confiança. '
-         'Consulte os <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener">avisos oficiais</a>.</div>')
+    st.markdown("**Previsão para os próximos 7 dias**")
+    html(daily_table())
+    html('<div class="wx-note">Madrugada 00–06h · Manhã 06–12h · Tarde 12–18h · Noite 18–24h. '
+         '* Hoje: somente horas futuras completas. Vento = maior velocidade horária prevista, não rajada. — = indisponível.</div>')
+    st.markdown("**Previsão detalhada por hora**")
+    day = st.selectbox("Escolha o dia",days,format_func=lambda d:f"{day_name(d)} · {d:%d/%m}",key="detail_day")
+    html(detailed_day(day))
+    html('<div class="wx-note">Chuva refere-se à hora que começa no horário exibido. Probabilidade horária somente quando calibrada. '
+         'Símbolos são estimativas de chuva/nebulosidade, não confirmação de tempestades. A faixa entre modelos não é intervalo de confiança.</div>')
+    if sky_updated and C.get("cloud_cover",pd.Series(dtype=float)).notna().any():
+        st.caption(f"Nebulosidade visual complementar: {len(sky_models)} modelos retornaram dados; consulta {localtime(sky_updated)}. Apenas horas com pelo menos duas famílias válidas recebem classificação de céu. Sem calibração local de nebulosidade.")
+    else:
+        st.caption("Nebulosidade complementar indisponível. Sem classificação de sol ou céu nublado quando não há cobertura de dados.")
+    st.caption("Previsões, não medições atuais. Consulte os [avisos oficiais do INMET](https://alertas2.inmet.gov.br/).")
 
 with summary:
     if pd.notna(rain24):
