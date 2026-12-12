@@ -1,0 +1,67 @@
+{
+  "generated_utc": "2026-12-12T16:33:37.006364+00:00",
+  "models": [
+    "ncep_gfs_global",
+    "ecmwf_aifs025_single",
+    "ecmwf_ifs",
+    "cmc_gem_gdps",
+    "icon_global",
+    "ukmo_global_deterministic_10km",
+    "jma_gsm"
+  ],
+  "errors": {},
+  "coverage": {
+    "ncep_gfs_global": {
+      "temperature_2m": 174,
+      "precipitation": 174,
+      "relative_humidity_2m": 174,
+      "wind_speed_10m": 174,
+      "wind_gusts_10m": 174
+    },
+    "ecmwf_aifs025_single": {
+      "temperature_2m": 174,
+      "precipitation": 174,
+      "relative_humidity_2m": 174,
+      "wind_speed_10m": 174,
+      "wind_gusts_10m": 0
+    },
+    "ecmwf_ifs": {
+      "temperature_2m": 174,
+      "precipitation": 174,
+      "relative_humidity_2m": 174,
+      "wind_speed_10m": 174,
+      "wind_gusts_10m": 174
+    },
+    "cmc_gem_gdps": {
+      "temperature_2m": 174,
+      "precipitation": 174,
+      "relative_humidity_2m": 174,
+      "wind_speed_10m": 174,
+      "wind_gusts_10m": 174
+    },
+    "icon_global": {
+      "temperature_2m": 163,
+      "precipitation": 163,
+      "relative_humidity_2m": 163,
+      "wind_speed_10m": 163,
+      "wind_gusts_10m": 163
+    },
+    "ukmo_global_deterministic_10km": {
+      "temperature_2m": 151,
+      "precipitation": 151,
+      "relative_humidity_2m": 151,
+      "wind_speed_10m": 151,
+      "wind_gusts_10m": 151
+    },
+    "jma_gsm": {
+      "temperature_2m": 174,
+      "precipitation": 168,
+      "relative_humidity_2m": 174,
+      "wind_speed_10m": 174,
+      "wind_gusts_10m": 0
+    }
+  },
+  "state": "Previsão arquivada",
+  "snapshot": "20261212T163337006364Z.json",
+  "snapshot_count": 1
+}
