@@ -68,8 +68,8 @@ def check_layout(browser,width,height,label):
             if(r.left < -1 || r.right > result.viewport+1 || node.scrollWidth > node.clientWidth+2)
                 result.overflow.push({className:node.className,left:r.left,right:r.right,scroll:node.scrollWidth,client:node.clientWidth});
         }
-        for(const node of document.querySelectorAll('.wx-week-row:not(.wx-week-head) .wx-period-data,.wx-week-row:not(.wx-week-head) .wx-week-temp,.wx-week-row:not(.wx-week-head) .wx-week-rain,.wx-week-row:not(.wx-week-head) .wx-week-wind')){
-            const r=node.getBoundingClientRect(), row=node.closest('.wx-week-row').getBoundingClientRect();
+        for(const node of document.querySelectorAll('.wx-week-row:not(.wx-week-head) .wx-period-data,.wx-week-row:not(.wx-week-head) .wx-week-temp,.wx-week-row:not(.wx-week-head) .wx-week-rain,.wx-week-row:not(.wx-week-head) .wx-week-wind,.wx-metric,.wx-head,.wx-range')){
+            const r=node.getBoundingClientRect(), row=node.closest('.wx-week-row,.wx-shell').getBoundingClientRect();
             if(r.left<row.left-1 || r.right>row.right+1 || node.scrollWidth>node.clientWidth+3)
                 result.cells.push({className:node.className,width:r.width,scroll:node.scrollWidth,client:node.clientWidth});
         }
@@ -108,6 +108,10 @@ def main():
                 with sync_playwright() as p:
                     browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
                     check_layout(browser,1440,900,"desktop")
+                    check_layout(browser,1366,768,"notebook")
+                    check_layout(browser,1110,800,"wide-breakpoint")
+                    check_layout(browser,1024,768,"tablet-landscape")
+                    check_layout(browser,786,700,"tablet")
                     check_layout(browser,390,844,"mobile")
                     browser.close()
             finally:
