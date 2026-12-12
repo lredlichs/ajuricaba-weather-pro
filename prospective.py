@@ -14,6 +14,7 @@ from collect import read_json, write_json
 from model_backtest import consensus, pair_metrics
 from research_cache import cached_station_history
 from engine import fetch_inmet
+from station_live import read_observations
 
 DATA = Path("data")
 ARCHIVE = DATA/"prospective"
@@ -258,6 +259,10 @@ def run_evaluation():
         if begin<=end:
             # For research stability use official ZIP; attempt recent API if the archive lags.
             obs,issues,sources=cached_station_history(begin,end)
+            hourly_archive=read_observations(begin,end)
+            if not hourly_archive.empty:
+                obs=quality_control(hourly_archive.combine_first(obs)).loc[begin:end]
+                sources.append("Arquivo de observações horárias INMET B843")
             recent_start=max(begin,obs.index.max()+HOUR) if not obs.empty else begin
             if recent_start<=end and end-recent_start>=DAY:
                 recent,errors=fetch_inmet(str(recent_start.date()),str(end.date()))
