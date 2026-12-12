@@ -97,7 +97,7 @@ def read_snapshots():
         try:
             issued=pd.Timestamp(d["issued_utc"]).tz_convert("UTC")
             idx=pd.DatetimeIndex(pd.to_datetime(d["times"],utc=True),name="time")
-            if not len(idx) or not idx.is_unique or not idx.is_monotonic_increasing or (idx<=issued+HOUR).any():
+            if not len(idx) or not idx.is_unique or not idx.is_monotonic_increasing or (idx<issued+HOUR).any():
                 continue
             frames={m:quality_control(pd.DataFrame(rows,index=idx,columns=FIELDS))
                     for m,rows in d["models"].items() if m in TRIAL}
@@ -153,7 +153,7 @@ def hourly_choices(snapshots,cutoff):
 
 def daily_choices(snapshots,cutoff):
     """One issuance for each complete local day; lead is from retrieval to midnight
-    at start of the day. Select by time only, ±3h. All 24 hours from that SAME snapshot.
+    at END of the day. Select by time only, ±3h. All 24 hours from that SAME snapshot.
     """
     selected={}
     for i,(issued,idx,_) in enumerate(snapshots):
@@ -162,7 +162,7 @@ def daily_choices(snapshots,cutoff):
             ends=pd.date_range(day+HOUR,periods=24,freq="h").tz_convert("UTC")
             if ends[-1]>cutoff or day.tz_convert("UTC")<=issued or not ends.isin(idx).all():
                 continue
-            hours=(day.tz_convert("UTC")-issued)/HOUR
+            hours=(ends[-1]-issued)/HOUR
             for lead in LEADS:
                 if abs(hours-lead*24)>3:
                     continue
@@ -181,7 +181,7 @@ def evaluate(snapshots,obs,now):
     daily=daily_choices(snapshots,cutoff)
     frames=[prediction_frames(s) for s in snapshots]
     report={"schema":VERSION,"generated_utc":now.isoformat(),"station":"B843",
-            "snapshot_count":len(snapshots),
+            "snapshot_count":len(snapshots),"lead_window_hours":3,"daily_lead_reference":"end_of_local_day",
             "first_issue":min(s[0] for s in snapshots).isoformat() if snapshots else None,
             "last_issue":max(s[0] for s in snapshots).isoformat() if snapshots else None,
             "observation_last":obs.dropna(how="all").index.max().isoformat() if not obs.dropna(how="all").empty else None,
