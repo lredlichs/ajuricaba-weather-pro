@@ -1,0 +1,14 @@
+{
+  "generated_utc": "2026-12-12T16:12:20.428504+00:00",
+  "models": [
+    "ecmwf_ifs",
+    "ncep_gfs_global",
+    "cmc_gem_gdps",
+    "icon_global"
+  ],
+  "errors": {},
+  "valid_hours": 192,
+  "source_hours": {
+    "Consenso multimodelos": 192
+  }
+}
