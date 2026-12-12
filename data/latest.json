@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-12T15:41:46.522665+00:00",
+  "generated_utc": "2026-12-12T15:47:51.497190+00:00",
   "station": "B843",
   "models": [
     "ecmwf_aifs025_single",
@@ -8,7 +8,7 @@
     "icon_global",
     "cmc_gem_gdps"
   ],
-  "calibration_generated_utc": null,
+  "calibration_generated_utc": "2026-12-12T15:47:50.682335+00:00",
   "forecast": {
     "temperature_2m": [
       {
@@ -2089,7 +2089,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.70549511,
         "calibration_lead": null
       },
       {
@@ -2100,7 +2100,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.57185694,
         "calibration_lead": null
       },
       {
@@ -2111,7 +2111,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.35251062,
         "calibration_lead": null
       },
       {
@@ -2122,7 +2122,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.34023398,
         "calibration_lead": null
       },
       {
@@ -2133,7 +2133,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.45219067,
         "calibration_lead": null
       },
       {
@@ -2144,7 +2144,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.65700878,
         "calibration_lead": null
       },
       {
@@ -2155,7 +2155,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.41930713,
         "calibration_lead": null
       },
       {
@@ -2166,7 +2166,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.36634962,
         "calibration_lead": null
       },
       {
@@ -2177,7 +2177,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.49488723,
         "calibration_lead": null
       },
       {
@@ -2188,7 +2188,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.75686504,
         "calibration_lead": null
       },
       {
@@ -2199,7 +2199,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.75530863,
         "calibration_lead": null
       },
       {
@@ -2210,7 +2210,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.73692168,
         "calibration_lead": null
       },
       {
@@ -2221,7 +2221,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.4896831,
         "calibration_lead": null
       },
       {
@@ -2232,7 +2232,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.15550313,
         "calibration_lead": null
       },
       {
@@ -2243,7 +2243,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.13355341,
         "calibration_lead": null
       },
       {
@@ -2254,7 +2254,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.46936069,
         "calibration_lead": null
       },
       {
@@ -2265,7 +2265,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.43756035,
         "calibration_lead": null
       },
       {
@@ -2276,7 +2276,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.15500523,
         "calibration_lead": null
       },
       {
@@ -2287,7 +2287,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.17642058,
         "calibration_lead": null
       },
       {
@@ -2298,7 +2298,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.1083414,
         "calibration_lead": null
       },
       {
@@ -2309,7 +2309,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02343293,
         "calibration_lead": null
       },
       {
@@ -2320,7 +2320,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02566206,
         "calibration_lead": null
       },
       {
@@ -2331,7 +2331,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02343293,
         "calibration_lead": null
       },
       {
@@ -2342,7 +2342,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02343293,
         "calibration_lead": null
       },
       {
@@ -2353,7 +2353,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.09239062,
         "calibration_lead": null
       },
       {
@@ -2364,7 +2364,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02343293,
         "calibration_lead": null
       },
       {
@@ -2375,7 +2375,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02343293,
         "calibration_lead": null
       },
       {
@@ -2386,7 +2386,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02343293,
         "calibration_lead": null
       },
       {
@@ -2397,7 +2397,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.13706313,
         "calibration_lead": null
       },
       {
@@ -2408,7 +2408,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.02566206,
         "calibration_lead": null
       },
       {
@@ -2419,7 +2419,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.43379631,
         "calibration_lead": null
       },
       {
@@ -2430,7 +2430,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.41064164,
         "calibration_lead": null
       },
       {
@@ -2441,7 +2441,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.35910007,
         "calibration_lead": null
       },
       {
@@ -2452,7 +2452,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.49403976,
         "calibration_lead": null
       },
       {
@@ -2463,7 +2463,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.68934505,
         "calibration_lead": null
       },
       {
@@ -2474,7 +2474,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.69427354,
         "calibration_lead": null
       },
       {
@@ -2485,7 +2485,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.2988629,
         "calibration_lead": null
       },
       {
@@ -2496,7 +2496,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.41870394,
         "calibration_lead": null
       },
       {
@@ -2507,7 +2507,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.43086351,
         "calibration_lead": null
       },
       {
@@ -2518,7 +2518,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.13866748,
         "calibration_lead": null
       },
       {
@@ -2529,7 +2529,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.11577684,
         "calibration_lead": null
       },
       {
@@ -2540,7 +2540,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.44929876,
         "calibration_lead": null
       },
       {
@@ -2551,7 +2551,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.27997533,
         "calibration_lead": null
       },
       {
@@ -2562,7 +2562,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.24058817,
         "calibration_lead": null
       },
       {
@@ -2573,7 +2573,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.30133163,
         "calibration_lead": null
       },
       {
@@ -2584,7 +2584,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.49718886,
         "calibration_lead": null
       },
       {
@@ -2595,7 +2595,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.37249,
         "calibration_lead": null
       },
       {
@@ -2606,7 +2606,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.51871948,
         "calibration_lead": null
       },
       {
@@ -2617,7 +2617,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.5224035,
         "calibration_lead": null
       },
       {
@@ -2628,7 +2628,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.346731,
         "calibration_lead": null
       },
       {
@@ -2639,7 +2639,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.21557005,
         "calibration_lead": null
       },
       {
@@ -2650,7 +2650,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.21732312,
         "calibration_lead": null
       },
       {
@@ -2661,7 +2661,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.14546843,
         "calibration_lead": null
       },
       {
@@ -2672,7 +2672,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.15679191,
         "calibration_lead": null
       },
       {
@@ -2683,7 +2683,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.11577684,
         "calibration_lead": null
       },
       {
@@ -2694,7 +2694,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2705,7 +2705,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2716,7 +2716,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.09249232,
         "calibration_lead": null
       },
       {
@@ -2727,7 +2727,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.09819552,
         "calibration_lead": null
       },
       {
@@ -2738,7 +2738,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.09819552,
         "calibration_lead": null
       },
       {
@@ -2749,7 +2749,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03776483,
         "calibration_lead": null
       },
       {
@@ -2760,7 +2760,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03776483,
         "calibration_lead": null
       },
       {
@@ -2771,7 +2771,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03776483,
         "calibration_lead": null
       },
       {
@@ -2782,7 +2782,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.21015471,
         "calibration_lead": null
       },
       {
@@ -2793,7 +2793,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.19478881,
         "calibration_lead": null
       },
       {
@@ -2804,7 +2804,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.09249232,
         "calibration_lead": null
       },
       {
@@ -2815,7 +2815,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04064941,
         "calibration_lead": null
       },
       {
@@ -2826,7 +2826,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03776483,
         "calibration_lead": null
       },
       {
@@ -2837,7 +2837,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04064941,
         "calibration_lead": null
       },
       {
@@ -2848,7 +2848,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2859,7 +2859,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2870,7 +2870,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2881,7 +2881,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2892,7 +2892,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2903,7 +2903,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2914,7 +2914,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2925,7 +2925,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2936,7 +2936,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2947,7 +2947,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2958,7 +2958,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2969,7 +2969,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2980,7 +2980,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -2991,7 +2991,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -3002,7 +3002,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.03591149,
         "calibration_lead": null
       },
       {
@@ -3013,7 +3013,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3024,7 +3024,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3035,7 +3035,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3046,7 +3046,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3057,7 +3057,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3068,7 +3068,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3079,7 +3079,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3090,7 +3090,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3101,7 +3101,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3112,7 +3112,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3123,7 +3123,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3134,7 +3134,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3145,7 +3145,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3156,7 +3156,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3167,7 +3167,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3178,7 +3178,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3189,7 +3189,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3200,7 +3200,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3211,7 +3211,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3222,7 +3222,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3233,7 +3233,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3244,7 +3244,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3255,7 +3255,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3266,7 +3266,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3277,7 +3277,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3288,7 +3288,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3299,7 +3299,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3310,7 +3310,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3321,7 +3321,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3332,7 +3332,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3343,7 +3343,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3354,7 +3354,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3365,7 +3365,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3376,7 +3376,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3387,7 +3387,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3398,7 +3398,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3409,7 +3409,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3420,7 +3420,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3431,7 +3431,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3442,7 +3442,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3453,7 +3453,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3464,7 +3464,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3475,7 +3475,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3486,7 +3486,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3497,7 +3497,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3508,7 +3508,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3519,7 +3519,7 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
@@ -3530,272 +3530,272 @@
         "models": 5,
         "families": 4,
         "status": "Consenso bruto (não calibrado)",
-        "rain_probability": null,
+        "rain_probability": 0.04133512,
         "calibration_lead": null
       },
       {
         "time": "2026-12-18T16:00:00+00:00",
-        "consensus": 0.20625,
+        "consensus": 0.45977199,
         "minimum": 0.0,
         "maximum": 0.8,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-18T17:00:00+00:00",
-        "consensus": 0.20625,
+        "consensus": 0.45977199,
         "minimum": 0.0,
         "maximum": 0.8,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-18T18:00:00+00:00",
-        "consensus": 0.20625,
+        "consensus": 0.45977199,
         "minimum": 0.0,
         "maximum": 0.8,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-18T19:00:00+00:00",
-        "consensus": 0.12125,
+        "consensus": 0.22988599,
         "minimum": 0.0,
         "maximum": 0.4,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-18T20:00:00+00:00",
-        "consensus": 0.12125,
+        "consensus": 0.22988599,
         "minimum": 0.0,
         "maximum": 0.4,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-18T21:00:00+00:00",
-        "consensus": 0.12125,
+        "consensus": 0.22988599,
         "minimum": 0.0,
         "maximum": 0.4,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-18T22:00:00+00:00",
-        "consensus": 0.19625,
+        "consensus": 0.40230049,
         "minimum": 0.0,
         "maximum": 0.7,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-18T23:00:00+00:00",
-        "consensus": 0.19625,
+        "consensus": 0.40230049,
         "minimum": 0.0,
         "maximum": 0.7,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T00:00:00+00:00",
-        "consensus": 0.19625,
+        "consensus": 0.40230049,
         "minimum": 0.0,
         "maximum": 0.7,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T01:00:00+00:00",
-        "consensus": 0.48125,
+        "consensus": 0.80460098,
         "minimum": 0.0,
         "maximum": 1.4,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T02:00:00+00:00",
-        "consensus": 0.48125,
+        "consensus": 0.80460098,
         "minimum": 0.0,
         "maximum": 1.4,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T03:00:00+00:00",
-        "consensus": 0.48125,
+        "consensus": 0.80460098,
         "minimum": 0.0,
         "maximum": 1.4,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T04:00:00+00:00",
-        "consensus": 4.85625,
+        "consensus": 10.86211319,
         "minimum": 0.0,
         "maximum": 18.9,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T05:00:00+00:00",
-        "consensus": 4.85625,
+        "consensus": 10.86211319,
         "minimum": 0.0,
         "maximum": 18.9,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T06:00:00+00:00",
-        "consensus": 4.85625,
+        "consensus": 10.86211319,
         "minimum": 0.0,
         "maximum": 18.9,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T07:00:00+00:00",
-        "consensus": 0.35875,
+        "consensus": 0.40230049,
         "minimum": 0.0,
         "maximum": 1.47,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T08:00:00+00:00",
-        "consensus": 0.35875,
+        "consensus": 0.40230049,
         "minimum": 0.0,
         "maximum": 1.47,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T09:00:00+00:00",
-        "consensus": 0.35875,
+        "consensus": 0.40230049,
         "minimum": 0.0,
         "maximum": 1.47,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T10:00:00+00:00",
-        "consensus": 0.23375,
+        "consensus": 0.114943,
         "minimum": 0.0,
         "maximum": 1.47,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T11:00:00+00:00",
-        "consensus": 0.23375,
+        "consensus": 0.114943,
         "minimum": 0.0,
         "maximum": 1.47,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T12:00:00+00:00",
-        "consensus": 0.23375,
+        "consensus": 0.114943,
         "minimum": 0.0,
         "maximum": 1.47,
         "models": 5,
         "families": 4,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T13:00:00+00:00",
-        "consensus": 0.455,
+        "consensus": 0.0574715,
         "minimum": 0.0,
         "maximum": 1.4,
         "models": 4,
         "families": 3,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T14:00:00+00:00",
-        "consensus": 0.455,
+        "consensus": 0.0574715,
         "minimum": 0.0,
         "maximum": 1.4,
         "models": 4,
         "families": 3,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T15:00:00+00:00",
-        "consensus": 0.455,
+        "consensus": 0.0574715,
         "minimum": 0.0,
         "maximum": 1.4,
         "models": 4,
         "families": 3,
-        "status": "Consenso bruto (não calibrado)",
+        "status": "Ajuste histórico",
         "rain_probability": null,
-        "calibration_lead": null
+        "calibration_lead": 7.0
       },
       {
         "time": "2026-12-19T16:00:00+00:00",

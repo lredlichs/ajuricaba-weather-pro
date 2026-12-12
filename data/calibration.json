@@ -1,0 +1,1943 @@
+{
+  "station": "B843",
+  "method": "v2-coverage-matched",
+  "generated_utc": "2026-12-12T15:47:50.682335+00:00",
+  "groups": {
+    "1:temperature_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {
+        "ncep_gfs_global": 0.10000000000000142,
+        "icon_global": 0.0,
+        "cmc_gem_gdps": 0.8000000000000007
+      },
+      "selected_method": "Correção de viés",
+      "adjustment_selected": true,
+      "train_n": 1987,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 2.43848167539267,
+          "RMSE": 2.9491013805699495,
+          "bias": -2.1861256544502616
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 1.4816753926701571,
+          "RMSE": 2.0078771577534997,
+          "bias": -0.7643979057591623
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 1.831151832460733,
+          "RMSE": 2.3965562116071197,
+          "bias": -1.3117801047120417
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 1.808551483420594,
+          "RMSE": 2.2695982479498773,
+          "bias": -1.4207678883071566
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 1.6268979057591624,
+          "RMSE": 2.109752426482103,
+          "bias": -1.188285340314136
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 1.6068062827225136,
+          "RMSE": 2.0949022588447552,
+          "bias": -1.120767888307156
+        }
+      },
+      "validation_mae_baseline": 1.6246438746438754,
+      "validation_mae_candidate": 1.5304368471035137,
+      "validation_mae_all_sources": 1.612167616334283,
+      "validation_candidates": {
+        "Consenso bruto": 1.6246438746438754,
+        "Correção de viés": 1.5304368471035137,
+        "Pesos por erro": 1.630144268552278,
+        "Pesos e correção": 1.5389150497968374
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8051053484602917,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": 1.2349652037491194,
+      "beats_validation_best_model_on_test": true
+    },
+    "1:precipitation": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 1817,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 0.5178010471204189,
+          "RMSE": 2.4256698756322423,
+          "bias": -0.04240837696335079,
+          "CSI": 0.19117647058823528,
+          "hits": 13,
+          "misses": 11,
+          "false_alarms": 44
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 0.4740837696335079,
+          "RMSE": 2.216578420739487,
+          "bias": -0.05471204188481678,
+          "CSI": 0.3333333333333333,
+          "hits": 16,
+          "misses": 8,
+          "false_alarms": 24
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 0.42513089005235605,
+          "RMSE": 2.170977052217859,
+          "bias": -0.0680628272251309,
+          "CSI": 0.3333333333333333,
+          "hits": 15,
+          "misses": 9,
+          "false_alarms": 21
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 0.456457242582897,
+          "RMSE": 2.1496614179333027,
+          "bias": -0.055061082024432814,
+          "CSI": 0.24561403508771928,
+          "hits": 14,
+          "misses": 10,
+          "false_alarms": 33
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 0.4549083769633508,
+          "RMSE": 2.12114487077786,
+          "bias": -0.04404450261780108,
+          "CSI": 0.24285714285714285,
+          "hits": 17,
+          "misses": 7,
+          "false_alarms": 46
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 0.456457242582897,
+          "RMSE": 2.1496614179333027,
+          "bias": -0.055061082024432814,
+          "CSI": 0.24561403508771928,
+          "hits": 14,
+          "misses": 10,
+          "false_alarms": 33
+        }
+      },
+      "validation_mae_baseline": 0.4852326685660019,
+      "validation_mae_candidate": 0.4852326685660019,
+      "validation_mae_all_sources": 0.48472222222222217,
+      "validation_candidates": {
+        "Consenso bruto": 0.4852326685660019,
+        "Correção de viés": 0.4931198232692413,
+        "Pesos por erro": 0.4877898022425188,
+        "Pesos e correção": 0.4928533336910003
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8262846748522056,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -0.3404785882127172,
+      "beats_validation_best_model_on_test": false,
+      "probability": {
+        "models": [
+          "ncep_gfs_global",
+          "icon_global",
+          "cmc_gem_gdps"
+        ],
+        "mean": [
+          0.09776335197458084,
+          0.1728699089014683,
+          0.0964934190595519,
+          0.11410750321042025
+        ],
+        "scale": [
+          0.26425460035327913,
+          0.4133495097447849,
+          0.25283771213525447,
+          0.24618105563029755
+        ],
+        "coef": [
+          -0.29125462497465243,
+          0.6674317193527404,
+          -0.13502741167716978,
+          0.884157763336317
+        ],
+        "intercept": -3.200237720393524,
+        "validation_brier": 0.08165095998493942,
+        "test_brier": 0.04367056596703727,
+        "test_climatology_brier": 0.058987509140707425,
+        "test_n": 382
+      }
+    },
+    "1:relative_humidity_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 2097,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 11.157068062827225,
+          "RMSE": 14.300624231240445,
+          "bias": 7.633507853403142
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 7.693717277486911,
+          "RMSE": 10.329011650462625,
+          "bias": 0.35340314136125656
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 9.842931937172775,
+          "RMSE": 12.8897865327025,
+          "bias": 4.837696335078534
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 8.674520069808027,
+          "RMSE": 11.267169046081301,
+          "bias": 4.274869109947639
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 8.090968586387435,
+          "RMSE": 10.61689327321647,
+          "bias": 2.902486910994764
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 8.674520069808027,
+          "RMSE": 11.267169046081301,
+          "bias": 4.274869109947639
+        }
+      },
+      "validation_mae_baseline": 5.790123456790124,
+      "validation_mae_candidate": 5.739814716504896,
+      "validation_mae_all_sources": 5.754867046533713,
+      "validation_candidates": {
+        "Consenso bruto": 5.790123456790124,
+        "Correção de viés": 6.212725546058879,
+        "Pesos por erro": 5.739814716504896,
+        "Pesos e correção": 6.164086886073902
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8493317132442284,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -7.212381029415718,
+      "beats_validation_best_model_on_test": true
+    },
+    "3:temperature_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {
+        "ncep_gfs_global": 0.0,
+        "icon_global": 0.0,
+        "cmc_gem_gdps": 0.9000000000000021
+      },
+      "selected_method": "Correção de viés",
+      "adjustment_selected": true,
+      "train_n": 1987,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 2.568586387434555,
+          "RMSE": 3.070591804752565,
+          "bias": -2.356544502617801
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 1.7280104712041882,
+          "RMSE": 2.348392565986159,
+          "bias": -0.9641361256544502
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 2.025392670157068,
+          "RMSE": 2.520642525915862,
+          "bias": -1.4772251308900526
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 2.0116928446771385,
+          "RMSE": 2.451019899075911,
+          "bias": -1.599301919720769
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 1.7897251308900521,
+          "RMSE": 2.2469514687997516,
+          "bias": -1.3411649214659684
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 1.7965095986038397,
+          "RMSE": 2.2666974641168207,
+          "bias": -1.2993019197207685
+        }
+      },
+      "validation_mae_baseline": 1.7925925925925927,
+      "validation_mae_candidate": 1.7277302943969612,
+      "validation_mae_all_sources": 1.7729344729344727,
+      "validation_candidates": {
+        "Consenso bruto": 1.7925925925925927,
+        "Correção de viés": 1.7277302943969612,
+        "Pesos por erro": 1.8046440839199085,
+        "Pesos e correção": 1.74017457953208
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8051053484602917,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -0.37907875330630253,
+      "beats_validation_best_model_on_test": true
+    },
+    "3:precipitation": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 1706,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 0.48534031413612566,
+          "RMSE": 2.720255608562591,
+          "bias": -0.11989528795811517,
+          "CSI": 0.32608695652173914,
+          "hits": 15,
+          "misses": 9,
+          "false_alarms": 22
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 0.46727748691099474,
+          "RMSE": 2.2419547846788754,
+          "bias": -0.03219895287958116,
+          "CSI": 0.25,
+          "hits": 11,
+          "misses": 13,
+          "false_alarms": 20
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 0.4164921465968586,
+          "RMSE": 2.2326996313832854,
+          "bias": -0.2327225130890052,
+          "CSI": 0.29545454545454547,
+          "hits": 13,
+          "misses": 11,
+          "false_alarms": 20
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 0.4294938917975567,
+          "RMSE": 2.1890493765045296,
+          "bias": -0.12827225130890052,
+          "CSI": 0.32,
+          "hits": 16,
+          "misses": 8,
+          "false_alarms": 26
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 0.48422774869109947,
+          "RMSE": 2.2258355540364088,
+          "bias": -0.07558900523560211,
+          "CSI": 0.26666666666666666,
+          "hits": 16,
+          "misses": 8,
+          "false_alarms": 36
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 0.4294938917975567,
+          "RMSE": 2.1890493765045296,
+          "bias": -0.12827225130890052,
+          "CSI": 0.32,
+          "hits": 16,
+          "misses": 8,
+          "false_alarms": 26
+        }
+      },
+      "validation_mae_baseline": 0.5296296296296296,
+      "validation_mae_candidate": 0.5291359362257783,
+      "validation_mae_all_sources": 0.5297364672364673,
+      "validation_candidates": {
+        "Consenso bruto": 0.5296296296296296,
+        "Correção de viés": 0.5348503098532043,
+        "Pesos por erro": 0.5291359362257783,
+        "Pesos e correção": 0.5350020192355818
+      },
+      "best_individual_on_validation": "NOAA GFS",
+      "common_fraction": {
+        "train": 0.7758071850841292,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": 11.303329278731361,
+      "beats_validation_best_model_on_test": true,
+      "probability": {
+        "models": [
+          "ncep_gfs_global",
+          "icon_global",
+          "cmc_gem_gdps"
+        ],
+        "mean": [
+          0.1066074881450285,
+          0.18964750697055985,
+          0.10815171156560538,
+          0.114693239546698
+        ],
+        "scale": [
+          0.2709352446062933,
+          0.43874118584935773,
+          0.27439723158719437,
+          0.24035724209372514
+        ],
+        "coef": [
+          -0.6537570005849556,
+          1.1055163085147355,
+          -0.19171490475204672,
+          0.5999047855271542
+        ],
+        "intercept": -2.858803858055877,
+        "validation_brier": 0.08975686388555708,
+        "test_brier": 0.04314536794074695,
+        "test_climatology_brier": 0.05909157282197456,
+        "test_n": 382
+      }
+    },
+    "3:relative_humidity_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 1988,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 10.219895287958115,
+          "RMSE": 13.021930756545753,
+          "bias": 5.81151832460733
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 9.837696335078535,
+          "RMSE": 13.790694183879882,
+          "bias": -0.6073298429319371
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 10.096858638743456,
+          "RMSE": 13.025649283894285,
+          "bias": 3.8350785340314135
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 8.892670157068062,
+          "RMSE": 11.787173691841998,
+          "bias": 3.013089005235598
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 8.25130890052356,
+          "RMSE": 11.07652758542971,
+          "bias": 1.9790575916230366
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 8.892670157068062,
+          "RMSE": 11.787173691841998,
+          "bias": 3.013089005235598
+        }
+      },
+      "validation_mae_baseline": 6.5778727445394125,
+      "validation_mae_candidate": 6.574516532739892,
+      "validation_mae_all_sources": 6.632716049382717,
+      "validation_candidates": {
+        "Consenso bruto": 6.5778727445394125,
+        "Correção de viés": 6.897435897435896,
+        "Pesos por erro": 6.574516532739892,
+        "Pesos e correção": 6.911994726905776
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8051842851356824,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -7.772842639593912,
+      "beats_validation_best_model_on_test": true
+    },
+    "5:temperature_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 2096,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 2.4698952879581153,
+          "RMSE": 3.0596983391670447,
+          "bias": -1.8934554973821989
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 2.507068062827225,
+          "RMSE": 3.0960496701780196,
+          "bias": -1.5761780104712042
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 2.067015706806283,
+          "RMSE": 2.6765121478309997,
+          "bias": -1.3193717277486912
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 2.2291448516579413,
+          "RMSE": 2.728717423691855,
+          "bias": -1.5963350785340324
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 2.0293193717277487,
+          "RMSE": 2.5483517925590147,
+          "bias": -1.350523560209424
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 2.2291448516579413,
+          "RMSE": 2.728717423691855,
+          "bias": -1.5963350785340324
+        }
+      },
+      "validation_mae_baseline": 1.9613010446343782,
+      "validation_mae_candidate": 1.9348811531309549,
+      "validation_mae_all_sources": 1.9457858499525165,
+      "validation_candidates": {
+        "Consenso bruto": 1.9613010446343782,
+        "Correção de viés": 1.9358499525166193,
+        "Pesos por erro": 1.958564727048312,
+        "Pesos e correção": 1.9348811531309549
+      },
+      "best_individual_on_validation": "DWD ICON",
+      "common_fraction": {
+        "train": 0.8492706645056726,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -9.846921224630234,
+      "beats_validation_best_model_on_test": true
+    },
+    "5:precipitation": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 1817,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 0.38560209424083763,
+          "RMSE": 2.2547738768227057,
+          "bias": -0.3264397905759162,
+          "CSI": 0.021739130434782608,
+          "hits": 1,
+          "misses": 23,
+          "false_alarms": 22
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 0.39267015706806285,
+          "RMSE": 2.2563348865846238,
+          "bias": -0.312565445026178,
+          "CSI": 0.05263157894736842,
+          "hits": 2,
+          "misses": 22,
+          "false_alarms": 14
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 0.43376963350785347,
+          "RMSE": 2.305405666679536,
+          "bias": -0.26675392670157066,
+          "CSI": 0.13725490196078433,
+          "hits": 7,
+          "misses": 17,
+          "false_alarms": 27
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 0.4024432809773124,
+          "RMSE": 2.2576365140198535,
+          "bias": -0.3019197207678883,
+          "CSI": 0.14634146341463414,
+          "hits": 6,
+          "misses": 18,
+          "false_alarms": 17
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 0.3995418848167539,
+          "RMSE": 2.239857521062375,
+          "bias": -0.2966623036649214,
+          "CSI": 0.1836734693877551,
+          "hits": 9,
+          "misses": 15,
+          "false_alarms": 25
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 0.4024432809773124,
+          "RMSE": 2.2576365140198535,
+          "bias": -0.3019197207678883,
+          "CSI": 0.14634146341463414,
+          "hits": 6,
+          "misses": 18,
+          "false_alarms": 17
+        }
+      },
+      "validation_mae_baseline": 0.5344729344729344,
+      "validation_mae_candidate": 0.5344729344729344,
+      "validation_mae_all_sources": 0.5327635327635327,
+      "validation_candidates": {
+        "Consenso bruto": 0.5344729344729344,
+        "Correção de viés": 0.5921560970071098,
+        "Pesos por erro": 0.5373123758623592,
+        "Pesos e correção": 0.5926726181775692
+      },
+      "best_individual_on_validation": "DWD ICON",
+      "common_fraction": {
+        "train": 0.8262846748522056,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -0.726180726180738,
+      "beats_validation_best_model_on_test": false,
+      "probability": {
+        "models": [
+          "ncep_gfs_global",
+          "icon_global",
+          "cmc_gem_gdps"
+        ],
+        "mean": [
+          0.10809944015604178,
+          0.2093900522106418,
+          0.116901765224956,
+          0.1300678774536787
+        ],
+        "scale": [
+          0.23343848050173632,
+          0.40062351732168694,
+          0.24135841288915577,
+          0.22856939641054472
+        ],
+        "coef": [
+          -0.18990951660301755,
+          1.3202670967741683,
+          -0.6822883087947552,
+          0.20503846887217564
+        ],
+        "intercept": -2.7555081984288257,
+        "validation_brier": 0.09880087543275291,
+        "test_brier": 0.05890250764079872,
+        "test_climatology_brier": 0.058987509140707425,
+        "test_n": 382
+      }
+    },
+    "5:relative_humidity_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.3333333333333333,
+        "icon_global": 0.3333333333333333,
+        "cmc_gem_gdps": 0.3333333333333333
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 1988,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 10.87696335078534,
+          "RMSE": 14.156289187502827,
+          "bias": 2.924083769633508
+        },
+        "DWD ICON": {
+          "n": 382,
+          "MAE": 11.863874345549739,
+          "RMSE": 15.54422840314741,
+          "bias": -0.5706806282722513
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 11.43717277486911,
+          "RMSE": 14.397225590788036,
+          "bias": 3.1649214659685865
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 10.00523560209424,
+          "RMSE": 12.920349359602124,
+          "bias": 1.8394415357766094
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 9.450261780104713,
+          "RMSE": 12.338869860083774,
+          "bias": 0.6164921465968587
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 10.00523560209424,
+          "RMSE": 12.920349359602124,
+          "bias": 1.8394415357766094
+        }
+      },
+      "validation_mae_baseline": 8.181861348528015,
+      "validation_mae_candidate": 8.067520504084603,
+      "validation_mae_all_sources": 8.232075023741691,
+      "validation_candidates": {
+        "Consenso bruto": 8.181861348528015,
+        "Correção de viés": 8.06980056980057,
+        "Pesos por erro": 8.193457081073479,
+        "Pesos e correção": 8.067520504084603
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8051842851356824,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -5.872576177285304,
+      "beats_validation_best_model_on_test": true
+    },
+    "7:temperature_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.5,
+        "cmc_gem_gdps": 0.5
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 2096,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 3.1285340314136123,
+          "RMSE": 3.8587935884308693,
+          "bias": -2.2887434554973822
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 2.7704188481675396,
+          "RMSE": 3.4977367401885644,
+          "bias": -1.75
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 2.6895287958115186,
+          "RMSE": 3.407827070189175,
+          "bias": -2.0193717277486916
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 2.4442408376963356,
+          "RMSE": 3.1234075640134753,
+          "bias": -1.6142233856893546
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 2.6895287958115186,
+          "RMSE": 3.407827070189175,
+          "bias": -2.0193717277486916
+        }
+      },
+      "validation_mae_baseline": 2.528062678062678,
+      "validation_mae_candidate": 2.518233618233618,
+      "validation_mae_all_sources": 2.526543209876543,
+      "validation_candidates": {
+        "Consenso bruto": 2.528062678062678,
+        "Correção de viés": 2.518233618233618,
+        "Pesos por erro": 2.5377159535188802,
+        "Pesos e correção": 2.527303979967734
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8492706645056726,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -10.03534325800577,
+      "beats_validation_best_model_on_test": true
+    },
+    "7:precipitation": {
+      "models": [
+        "ncep_gfs_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.5,
+        "cmc_gem_gdps": 0.5
+      },
+      "corrections": {
+        "ncep_gfs_global": 1.14942996742671,
+        "cmc_gem_gdps": 0.6123378595288708
+      },
+      "selected_method": "Correção de viés",
+      "adjustment_selected": true,
+      "train_n": 1817,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 0.4390052356020942,
+          "RMSE": 2.2735849405015403,
+          "bias": -0.2719895287958115,
+          "CSI": 0.03508771929824561,
+          "hits": 2,
+          "misses": 22,
+          "false_alarms": 33
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 0.437434554973822,
+          "RMSE": 2.2444404846208856,
+          "bias": -0.2657068062827225,
+          "CSI": 0.0547945205479452,
+          "hits": 4,
+          "misses": 20,
+          "false_alarms": 49
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 0.43691099476439793,
+          "RMSE": 2.252837071141619,
+          "bias": -0.26884816753926705,
+          "CSI": 0.06493506493506493,
+          "hits": 5,
+          "misses": 19,
+          "false_alarms": 53
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 0.47635253054101223,
+          "RMSE": 2.239944241182523,
+          "bias": -0.21247818499127402,
+          "CSI": 0.07792207792207792,
+          "hits": 6,
+          "misses": 18,
+          "false_alarms": 53
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 0.42741684837948457,
+          "RMSE": 2.2558242005701414,
+          "bias": -0.28016899416723806,
+          "CSI": 0.04918032786885246,
+          "hits": 3,
+          "misses": 21,
+          "false_alarms": 37
+        }
+      },
+      "validation_mae_baseline": 0.6284900284900286,
+      "validation_mae_candidate": 0.5538930918528694,
+      "validation_mae_all_sources": 0.624192782526116,
+      "validation_candidates": {
+        "Consenso bruto": 0.6284900284900286,
+        "Correção de viés": 0.5538930918528694,
+        "Pesos por erro": 0.6188643246400702,
+        "Pesos e correção": 0.5540912025831118
+      },
+      "best_individual_on_validation": "NOAA GFS",
+      "common_fraction": {
+        "train": 0.8262846748522056,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": true,
+      "test_improvement_vs_all_pct": 10.272997207750631,
+      "beats_validation_best_model_on_test": true,
+      "probability": {
+        "models": [
+          "ncep_gfs_global",
+          "cmc_gem_gdps"
+        ],
+        "mean": [
+          0.12542595456465552,
+          0.1949226482693061,
+          0.11503408833943103,
+          0.1450192625206384
+        ],
+        "scale": [
+          0.2767822716854229,
+          0.4031295744502665,
+          0.26101947729626435,
+          0.25809665321882524
+        ],
+        "coef": [
+          -0.5001487486453919,
+          0.49449946266342154,
+          -0.09044789417084485,
+          0.5489055165916413
+        ],
+        "intercept": -2.6625518537591377,
+        "validation_brier": 0.10485853279687075,
+        "test_brier": 0.06088860585907154,
+        "test_climatology_brier": 0.058987509140707425,
+        "test_n": 382
+      }
+    },
+    "7:relative_humidity_2m": {
+      "models": [
+        "ncep_gfs_global",
+        "cmc_gem_gdps"
+      ],
+      "weights": {
+        "ncep_gfs_global": 0.5,
+        "cmc_gem_gdps": 0.5
+      },
+      "corrections": {},
+      "selected_method": "Consenso bruto",
+      "adjustment_selected": false,
+      "train_n": 2097,
+      "validation_n": 702,
+      "test_n": 382,
+      "test_days": 18,
+      "test_scores": {
+        "NOAA GFS": {
+          "n": 382,
+          "MAE": 11.43979057591623,
+          "RMSE": 15.25919171965451,
+          "bias": 3.4293193717277486
+        },
+        "Canadá GEM": {
+          "n": 382,
+          "MAE": 13.06806282722513,
+          "RMSE": 16.381735455820994,
+          "bias": 4.151832460732984
+        },
+        "Consenso bruto": {
+          "n": 382,
+          "MAE": 11.178010471204189,
+          "RMSE": 14.533586305177822,
+          "bias": 3.7905759162303663
+        },
+        "Consenso bruto (todas as fontes)": {
+          "n": 382,
+          "MAE": 10.308027923211169,
+          "RMSE": 13.753766209046184,
+          "bias": 1.1335078534031409
+        },
+        "Algoritmo selecionado": {
+          "n": 382,
+          "MAE": 11.178010471204189,
+          "RMSE": 14.533586305177822,
+          "bias": 3.7905759162303663
+        }
+      },
+      "validation_mae_baseline": 8.934472934472934,
+      "validation_mae_candidate": 8.930866429317334,
+      "validation_mae_all_sources": 9.009734093067426,
+      "validation_candidates": {
+        "Consenso bruto": 8.934472934472934,
+        "Correção de viés": 9.76139601139601,
+        "Pesos por erro": 8.930866429317334,
+        "Pesos e correção": 9.764538896253905
+      },
+      "best_individual_on_validation": "Canadá GEM",
+      "common_fraction": {
+        "train": 0.8493317132442284,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      },
+      "approved_for_operation": false,
+      "test_improvement_vs_all_pct": -8.439854397697461,
+      "beats_validation_best_model_on_test": true
+    }
+  },
+  "issues": [],
+  "coverage_diagnostics": {
+    "1:temperature_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 2096,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 2096,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2096,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 2096,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 1987,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2468,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8051053484602917,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "1:precipitation": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1817,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1817,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 1817,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 1817,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 1817,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2199,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8262846748522056,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "1:relative_humidity_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 2097,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 2097,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2097,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 2097,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 2097,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2469,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8493317132442284,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "1:wind_speed_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1566,
+          "validation": 43,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1793,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2170,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    },
+    "1:wind_gusts_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1679,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2165,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    },
+    "3:temperature_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 2096,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 2096,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2096,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 2096,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 1987,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2468,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8051053484602917,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "3:precipitation": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1590,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1817,
+          "validation": 0,
+          "test": 389
+        },
+        "ncep_gfs_global": {
+          "train": 1817,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 1817,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 1706,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2199,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.7758071850841292,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "3:relative_humidity_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1680,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1795,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2097,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 2097,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 1988,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2469,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8051842851356824,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "3:wind_speed_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1793,
+          "validation": 43,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1793,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1684,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2170,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    },
+    "3:wind_gusts_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2165,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    },
+    "5:temperature_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 2096,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1794,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2096,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 2096,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 2096,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2468,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8492706645056726,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "5:precipitation": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1817,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1817,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 1817,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 1817,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 1817,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2199,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8262846748522056,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "5:relative_humidity_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 2097,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 2097,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2097,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 2097,
+          "validation": 702,
+          "test": 382
+        },
+        "cmc_gem_gdps": {
+          "train": 1988,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2469,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "icon_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8051842851356824,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "5:wind_speed_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1793,
+          "validation": 43,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1793,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1621,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2170,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    },
+    "5:wind_gusts_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1506,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2165,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    },
+    "7:temperature_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 2096,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1794,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2096,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 2096,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2468,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8492706645056726,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "7:precipitation": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1817,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1817,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 1817,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1817,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2199,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8262846748522056,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "7:relative_humidity_2m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 2097,
+          "validation": 43,
+          "test": 777
+        },
+        "ecmwf_aifs025_single": {
+          "train": 2097,
+          "validation": 0,
+          "test": 395
+        },
+        "ncep_gfs_global": {
+          "train": 2097,
+          "validation": 702,
+          "test": 777
+        },
+        "icon_global": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 2097,
+          "validation": 702,
+          "test": 382
+        }
+      },
+      "observed": {
+        "train": 2469,
+        "validation": 833,
+        "test": 777
+      },
+      "state": "Comparação disponível",
+      "selected_models": [
+        "ncep_gfs_global",
+        "cmc_gem_gdps"
+      ],
+      "common_fraction": {
+        "train": 0.8493317132442284,
+        "validation": 0.8427370948379351,
+        "test": 0.49163449163449163
+      }
+    },
+    "7:wind_speed_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 1793,
+          "validation": 43,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 1793,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1793,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1684,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2170,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    },
+    "7:wind_gusts_10m": {
+      "models": {
+        "ecmwf_ifs": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ecmwf_aifs025_single": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "ncep_gfs_global": {
+          "train": 1788,
+          "validation": 691,
+          "test": 0
+        },
+        "icon_global": {
+          "train": 0,
+          "validation": 0,
+          "test": 0
+        },
+        "cmc_gem_gdps": {
+          "train": 1679,
+          "validation": 691,
+          "test": 0
+        }
+      },
+      "observed": {
+        "train": 2165,
+        "validation": 807,
+        "test": 0
+      },
+      "state": "Amostra comum insuficiente"
+    }
+  },
+  "periods": {
+    "start": "2026-04-17T19:00:00+00:00",
+    "train_end": "2026-09-01T02:12:00+00:00",
+    "validation_start": "2026-09-08T02:12:00+00:00",
+    "validation_end": "2026-10-16T12:36:00+00:00",
+    "test_start": "2026-10-23T12:36:00+00:00",
+    "test_end": "2026-11-30T23:00:00+00:00"
+  },
+  "observation_sources": [
+    "INMET ZIP 2026"
+  ],
+  "observation_coverage": {
+    "temperature_2m": 4313,
+    "precipitation": 4044,
+    "relative_humidity_2m": 4314,
+    "wind_speed_10m": 3174,
+    "wind_gusts_10m": 3171
+  }
+}
