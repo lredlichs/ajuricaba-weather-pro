@@ -101,5 +101,27 @@ class EngineTest(unittest.TestCase):
             self.assertEqual(read_json(p),{'test':42})
 
 
+    def test_partial_archive_preserves_fair_comparison(self):
+        idx=pd.date_range('2025-12-01',periods=180*24,freq='h',tz='UTC',name='time')
+        y=20+5*np.sin(np.arange(len(idx))*2*np.pi/24)
+        obs=pd.DataFrame({'temperature_2m':y},index=idx)
+        a=y+2
+        b=y+4
+        c=y.copy()
+        c[108*24:145*24]=np.nan
+        archive={m:pd.DataFrame({f'temperature_2m_previous_day{d}':vals for d in LEADS},index=idx)
+                 for m,vals in zip(['ecmwf_ifs','ncep_gfs_global','icon_global'],[a,b,c])}
+        cal=calibrate(archive,obs)
+        g=cal['groups']['1:temperature_2m']
+        self.assertEqual(set(g['models']),{'ecmwf_ifs','ncep_gfs_global'})
+        self.assertEqual(g['test_n'],g['test_scores']['Consenso bruto (todas as fontes)']['n'])
+        self.assertEqual(g['test_n'],g['test_scores']['Algoritmo selecionado']['n'])
+        self.assertEqual(len(g['validation_candidates']),4)
+        self.assertTrue(g['approved_for_operation'])
+        self.assertLess(g['test_scores']['Algoritmo selecionado']['MAE'],.001)
+        self.assertIn('icon_global',cal['coverage_diagnostics']['1:temperature_2m']['models'])
+        json.dumps(cal,allow_nan=False)
+
+
 if __name__=='__main__':
     unittest.main()
