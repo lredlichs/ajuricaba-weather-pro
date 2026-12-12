@@ -7,6 +7,7 @@ from engine import VARIABLES, TZ, LAT, LON, ELEV
 from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from collect import read_json, frame_payload
 from sky import collect_sky
+from station_live import read_observations, summarize as station_summary
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -73,6 +74,18 @@ st.markdown("""
 .wx-detail th:nth-child(2),.wx-detail td:nth-child(2){text-align:center!important}
 .wx-detail .wx-symbol svg{width:29px;height:29px}
 .wx-detail-wrap{overflow-x:auto}
+.wx-station{background:#132337;border:1px solid #2b4054;border-radius:13px;padding:11px 15px;color:#e8f2ff;margin:3px 0 8px}
+.wx-station-top{display:flex;justify-content:space-between;align-items:flex-start;gap:7px;flex-wrap:wrap}
+.wx-station-title{font-size:.89rem;font-weight:650}.wx-station-sub{font-size:.69rem;color:#a8bfd4}
+.wx-station-state{font-size:.74rem;font-weight:600;white-space:nowrap}
+.wx-station-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px 12px;margin-top:9px}
+.wx-station-cell{min-width:0;border-left:1px solid #2b4054;padding-left:10px}
+.wx-station-cell:first-child{border:0;padding-left:0}
+.wx-station-cell small{display:block;font-size:.68rem;color:#a8bfd4}
+.wx-station-cell b{font-size:1.05rem;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wx-station-stale b{color:#b5c6d6}.wx-station-foot{font-size:.68rem;color:#a8bfd4;margin-top:7px}
+@media(max-width:760px){.wx-station{padding:9px 10px}.wx-station-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.wx-station-cell{border:0;padding-left:0}.wx-station-cell b{font-size:.95rem}}
+
 @media(max-width:760px){
  .block-container{padding-top:1.5rem}
  .wx-shell{padding:11px 12px}.wx-city{font-size:1.25rem}.wx-update{font-size:.65rem;max-width:53%}
@@ -416,7 +429,48 @@ def detailed_day(day):
             '<tbody>'+''.join(rows)+'</tbody></table></div>')
 
 
-overview, summary, hourly, compare, audit = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão"])
+def station_card(station,now):
+    last=station.get("last_observed_utc")
+    try:
+        age=(now-pd.Timestamp(last))/H if last else np.inf
+    except (TypeError,ValueError):
+        age=np.inf
+    recent=0<=age<=3
+    delayed=3<age<=6
+    label="Medição recente" if recent else ("Medição atrasada" if delayed else "Sem dados recentes")
+    cls="wx-agree-high" if recent else ("wx-agree-mid" if delayed else "wx-agree-unknown")
+    values=station.get("latest",{})
+    rain=station.get("today_rain",{})
+    rain_current=rain.get("date")==now.tz_convert(TZ).strftime("%Y-%m-%d")
+    r=rain.get("mm") if rain_current and age<=6 else None
+    items=[("Temperatura",fmt(values.get("temperature_2m"),"°C",1)),
+           ("Umidade",fmt(values.get("relative_humidity_2m"),"%")),
+           ("Chuva hoje",fmt(r," mm",1)),
+           ("Vento",fmt(values.get("wind_speed_10m")," km/h",1)),
+           ("Rajadas",fmt(values.get("wind_gusts_10m")," km/h",1))]
+    if not last:
+        items=[(name,"—") for name,_ in items]
+    measure=f"Última medição: {localtime(last)}" if last else "Nenhuma medição recuperada"
+    if not recent and last:
+        measure += " · Valores históricos, não condição atual"
+    cells=''.join(f'<div class="wx-station-cell"><small>{name}</small><b>{value}</b></div>' for name,value in items)
+    check=station.get("generated_utc")
+    foot=f"Consulta: {localtime(check)}" if check else "Primeira coleta pendente"
+    if rain_current and rain.get("expected_hours",0):
+        foot+=f" · Chuva: {rain.get('valid_hours',0)}/{rain['expected_hours']} horas observadas"
+        if r is not None and rain.get("through_utc"):
+            foot+=f" até {pd.Timestamp(rain['through_utc']).tz_convert(TZ):%Hh}"
+    return (f'<section class="wx-station {"wx-station-stale" if not recent else ""}"><div class="wx-station-top"><div>'
+            f'<div class="wx-station-title">ESTAÇÃO LOCAL · INMET B843</div><div class="wx-station-sub">{escape(measure)}</div></div>'
+            f'<div class="wx-station-state {cls}">● {label}</div></div><div class="wx-station-grid">{cells}</div>'
+            f'<div class="wx-station-foot">{escape(foot)} · Observações horárias, não previsões.</div></section>')
+
+
+station_payload=read_json(DATA/"station_latest.json")
+# Compute age at render time; a stale file cannot imply live measurements.
+html(station_card(station_payload,now))
+
+overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
     st.markdown("**Previsão para os próximos 7 dias**")
     html(daily_table())
@@ -651,3 +705,40 @@ with audit:
         if payload.get("live_errors"):
             st.json(payload["live_errors"])
     st.markdown("[Open-Meteo](https://open-meteo.com/) · [INMET histórico](https://portal.inmet.gov.br/dadoshistoricos) · [Avisos INMET](https://alertas2.inmet.gov.br/) · [Defesa Civil RS](https://www.defesacivil.rs.gov.br/)")
+
+
+with station_tab:
+    st.subheader("Observações reais · Ajuricaba")
+    st.caption("INMET B843 · Altitude 416 m · Horário de Brasília · Consulta oficial a cada hora, quando disponível.")
+    if station_payload.get("last_observed_utc"):
+        station_last=pd.Timestamp(station_payload["last_observed_utc"])
+        d=st.selectbox("Período de observações",[1,3,7,30],index=2,format_func=lambda n:f"Últimos {n} dia(s) do histórico",key="station_days")
+        observed=read_observations(station_last-pd.Timedelta(days=d),station_last)
+        observed.index=observed.index.tz_convert(TZ)
+        if not observed.empty:
+            variable=st.selectbox("Variável observada",list(VARIABLES),format_func=VARIABLES.get,key="station_variable")
+            values=observed[variable].dropna()
+            if len(values):
+                st.write("Período observado:",f"{observed.index.min():%d/%m/%Y %Hh} a {observed.index.max():%d/%m/%Y %Hh}")
+                if variable=="precipitation":
+                    st.bar_chart(values.rename(VARIABLES[variable]))
+                    st.caption("Cada barra representa a chuva da hora encerrada no horário indicado. Ausência de leitura não significa zero.")
+                else:
+                    st.line_chart(observed[variable].rename(VARIABLES[variable]))
+                st.dataframe(observed.rename(columns=VARIABLES).sort_index(ascending=False),use_container_width=True)
+            else:
+                st.info("Nenhuma leitura válida para esta variável no período.")
+    else:
+        st.info("Ainda não há observações oficiais disponíveis no arquivo local.")
+    st.write("**Estado da API oficial:**",station_payload.get("api_status","Primeira consulta pendente"))
+    with st.expander("Última leitura por sensor e diagnóstico"):
+        records=[]
+        for v,item in station_payload.get("latest_per_variable",{}).items():
+            if item:
+                records.append({"Variável":VARIABLES.get(v,v),"Valor":item["value"],"Medição":localtime(item["time"])})
+        if records:
+            st.dataframe(pd.DataFrame(records),hide_index=True,use_container_width=True)
+        st.json({"issues":station_payload.get("issues",[]),"sources":station_payload.get("sources_this_check",[]),
+                 "last_zip_success":station_payload.get("last_zip_success_utc")})
+    st.caption("Medições atrasadas são exibidas apenas como histórico. Nenhum dado de outro município, previsão ou reanálise é apresentado como observação B843.")
+    st.markdown("[Consultar estação oficial INMET](https://tempo.inmet.gov.br/TabelaEstacoes/B843)")
