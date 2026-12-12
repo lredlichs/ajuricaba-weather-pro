@@ -1,0 +1,19 @@
+{
+  "generated_utc": "2026-12-12T16:16:39.749040+00:00",
+  "station": "B843",
+  "observation_sources": [],
+  "observation_issues": [
+    "2026-04-17 a 2026-05-16: Expecting value: line 1 column 1 (char 0)",
+    "2026-05-17 a 2026-06-15: Expecting value: line 1 column 1 (char 0)",
+    "INMET ZIP 2026: ('Connection broken: IncompleteRead(42795008 bytes read, 47466879 more expected)', IncompleteRead(42795008 bytes read, 47466879 more expected))"
+  ],
+  "observation_rows": 0,
+  "observations": {
+    "temperature_2m": 0,
+    "precipitation": 0,
+    "relative_humidity_2m": 0,
+    "wind_speed_10m": 0,
+    "wind_gusts_10m": 0
+  },
+  "state": "Sem observações; nenhum ranking novo"
+}
