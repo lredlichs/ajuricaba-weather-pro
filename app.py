@@ -465,6 +465,70 @@ with audit:
             st.json(cal.get("periods",{}))
     else:
         st.warning("Ainda não há calibração local com amostra suficiente.")
+    st.divider()
+    st.subheader("Seleção de modelos · backtest ampliado")
+    research = read_json(DATA/"model_backtest.json")
+    research_diag = read_json(DATA/"model_backtest_diagnostics.json")
+    if research.get("groups"):
+        st.caption("Estudo retrospectivo independente. Nenhuma fonte ou peso da previsão operacional é alterado automaticamente.")
+        st.write("**Coleta do estudo:**",localtime(research.get("generated_utc")))
+        lead_r = st.selectbox("Antecedência do estudo",[1,3,5,7],format_func=lambda n:f"{n} dia(s)",key="research_lead")
+        var_r = st.selectbox("Variável do estudo",list(VARIABLES),format_func=VARIABLES.get,key="research_var")
+        g = research["groups"].get(f"{lead_r}:{var_r}",{})
+        labels = {m:x[0] for m,x in research.get("models",{}).items()}
+        rank = g.get("common_ranking",{})
+        if rank.get("n"):
+            st.markdown("**Ranking em horas idênticas**")
+            ranked = pd.DataFrame.from_dict(rank["scores"],orient="index").rename(index=labels).sort_values("MAE")
+            st.dataframe(ranked,use_container_width=True)
+            st.caption(f"{rank['n']} horas comuns em {rank['days']} dias; cobertura {rank['coverage']:.0%} das observações do teste. Modelos sem amostra comum não entram neste ranking.")
+        else:
+            st.info("Amostra comum insuficiente para ranking.")
+        st.markdown("**Impacto de adicionar ou retirar uma fonte**")
+        rows=[]
+        for name,c in g.get("contrasts",{}).items():
+            mode = c["primary"]
+            test=c["test"][mode]; val=c["validation"][mode]
+            if name=="median":
+                title="Mediana por família"
+            else:
+                action,m=name.split(":",1)
+                title=("Adicionar " if action=="add" else "Retirar ")+labels.get(m,m)
+            ci=test.get("delta_mae_ci95")
+            rows.append({"Estratégia":title,"N teste":test["n"],
+                         "MAE referência":test["baseline"].get("MAE"),
+                         "MAE alternativa":test["candidate"].get("MAE"),
+                         "Ganho validação (%)":val.get("improvement_pct"),
+                         "Ganho teste (%)":test.get("improvement_pct"),
+                         "IC95% diferença MAE":f"{ci[0]:.3f} a {ci[1]:.3f}" if ci else "—",
+                         "Resultado":c["signal"]})
+        if rows:
+            st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+            st.caption("Precipitação: MAE de acumulados em dias locais completos de 24h; demais variáveis: MAE horário. Ganho positivo = erro menor. Cada linha compara referência e alternativa nas mesmas horas, mas as amostras podem diferir entre linhas. Intervalos aproximados por blocos semanais; estudo exploratório, não garantia.")
+            if var_r=="precipitation":
+                choice=st.selectbox("Eventos de chuva por estratégia",list(g["contrasts"]),format_func=lambda n:rows[list(g["contrasts"]).index(n)]["Estratégia"],key="research_events")
+                events=g["contrasts"][choice]["test"]["daily"]
+                event_rows=[]
+                for key in ("1","10","25","50"):
+                    a=events["baseline"].get("events",{}).get(key)
+                    b=events["candidate"].get("events",{}).get(key)
+                    if a and b:
+                        event_rows.append({"Limiar (mm/dia)":int(key),"Eventos reais":a["events"],"Acertos referência":a["hits"],
+                                           "Acertos alternativa":b["hits"],"Omissões referência":a["misses"],"Omissões alternativa":b["misses"],
+                                           "CSI referência":a["CSI"],"CSI alternativa":b["CSI"]})
+                if event_rows:
+                    st.dataframe(pd.DataFrame(event_rows),hide_index=True,use_container_width=True)
+        with st.expander("Cobertura por fonte e período do teste"):
+            cov=pd.DataFrame.from_dict(g.get("coverage",{}),orient="index").rename(index=labels)
+            st.dataframe(cov,use_container_width=True)
+            st.write("Validação até:",localtime(g.get("validation_end")))
+            st.write("Teste:",localtime(g.get("test_start")),"—",localtime(g.get("test_end")))
+    else:
+        st.info("O estudo de seleção de modelos ainda não tem resultado publicado.")
+    if research_diag:
+        with st.expander("Diagnóstico do backtest ampliado"):
+            st.json(research_diag)
+    st.markdown("[Execuções do backtest no GitHub](https://github.com/lredlichs/ajuricaba-weather-pro/actions/workflows/model-backtest.yml)")
     with st.expander("Diagnóstico das fontes"):
         st.json(diag)
         if payload.get("live_errors"):
