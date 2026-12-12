@@ -173,7 +173,7 @@ def sky_kind(amount,peak,cloud,daylight):
     if cloud >= 75:
         return "cloud","Céu nublado previsto"
     if pd.isna(daylight):
-        return "part","Nebulosidade parcial/baixa; luz do dia indisponível"
+        return ("cloud","Nebulosidade parcial; luz do dia indisponível") if cloud >= 25 else ("dry","Nebulosidade baixa; luz do dia indisponível")
     if cloud >= 25:
         return ("part","Parcialmente nublado previsto") if daylight >= .5 else ("partnight","Parcialmente nublado previsto")
     return ("sun","Céu predominantemente aberto previsto") if daylight >= .5 else ("moon","Céu predominantemente aberto previsto")
@@ -280,7 +280,7 @@ def period_symbol(first,stop):
     amount,peak = stat(rain,"sum"),stat(rain,"max")
     cloud,daylight = sky_interval(first,hours)
     kind,desc = sky_kind(amount,peak,cloud,daylight)
-    title = f"{first:%Hh}–{stop:%Hh}: {desc}"
+    title = f"{first:%d/%m %Hh}–{stop:%d/%m %Hh}: {desc}"
     if pd.notna(amount):
         title += f" · {fmt(amount,' mm',1)}"
     return symbol(kind,title)
