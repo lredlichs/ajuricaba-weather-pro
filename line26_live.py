@@ -1,7 +1,8 @@
-"""Authorized WeatherLink v2 rainfall observations for Ajuricaba Linha 26.
+"""Authorized WeatherLink v2 observations for Linha 26, Ajuricaba.
 
-The UUID identifies the station, but API access still requires station permissions.
-Missing/stale data is never interpreted as zero rainfall.
+Never substitute a forecast for a station reading. Indoor temperature and
+stale measurements are never presented as local outdoor conditions. The
+WeatherLink API requires station access; no credentials are stored here.
 """
 import math
 import requests
@@ -12,7 +13,16 @@ API_URL = "https://api.weatherlink.com/v2/current/" + STATION_UUID
 LOCAL_TZ = "America/Sao_Paulo"
 MAX_AGE = pd.Timedelta(minutes=30)
 
-# Verified WeatherLink v2 current-condition names; prefer mm to inches.
+# The WeatherLink sensor catalog specifies Fahrenheit for outdoor ISS
+# temperature fields and degrees C are displayed only after conversion.
+# Valid CURRENT ISS structure types; do not read types 21/22 (indoor).
+ISS_CURRENT_TEMPERATURE = {
+    10: ("temp",),       # WeatherLink Live
+    23: ("temp",),       # WeatherLink Console
+    6: ("temp_out", "temp"),  # EnviroMonitor ISS
+    1: ("temp_out",),   # Legacy revision A
+    2: ("temp_out",),   # Legacy revision B
+}
 FIELDS = {
     "rain_today_mm": (("rainfall_daily_mm", 1.0), ("rainfall_daily_in", 25.4)),
     "rain_rate_mm_h": (("rain_rate_last_mm", 1.0), ("rain_rate_last_in", 25.4)),
@@ -38,6 +48,21 @@ def _metric(row, options, maximum):
     return None, None
 
 
+def _temp_celsius(row, structure):
+    try:
+        structure = int(structure)
+    except (ValueError, TypeError):
+        return None, None
+    # Only use outdoor temperature from ISS current records.
+    for field in ISS_CURRENT_TEMPERATURE.get(structure, ()):
+        value = row.get(field)
+        if type(value) in (int, float) and math.isfinite(value):
+            celsius = (value - 32.0) * (5.0 / 9.0)
+            if -40.0 <= celsius <= 60.0:
+                return round(celsius, 1), field
+    return None, None
+
+
 def _empty(state):
     return {
         "state": state, "source": "WeatherLink v2 - Linha 26, Ajuricaba",
@@ -45,15 +70,44 @@ def _empty(state):
         "age_minutes": None, "rain_today_mm": None, "rain_rate_mm_h": None,
         "rain_15m_mm": None, "rain_60m_mm": None, "sensor_lsid": None,
         "source_fields": {},
+        "temperature_c": None, "temperature_observed_utc": None,
+        "temperature_age_minutes": None, "temperature_sensor_lsid": None,
+        "temperature_source_field": None,
     }
 
 
+def current_temperature(observation, now=None):
+    """Read a temperature only while its OWN timestamp is <=30 min old.
+
+    Recheck against the display time because Streamlit may cache the API
+    response for several minutes beyond its original freshness check.
+    """
+    if not isinstance(observation, dict):
+        return None, None
+    value = observation.get("temperature_c")
+    when = observation.get("temperature_observed_utc")
+    if type(value) not in (float, int) or not math.isfinite(value) or not (-40 <= value <= 60):
+        return None, None
+    try:
+        stamp = pd.Timestamp(when)
+        if pd.isna(stamp) or stamp.tzinfo is None:
+            return None, None
+        stamp = stamp.tz_convert("UTC")
+        age = _now_utc(now) - stamp
+        if age < -pd.Timedelta(minutes=5) or age > MAX_AGE:
+            return None, None
+    except (ValueError, TypeError, OverflowError):
+        return None, None
+    return float(value), stamp.isoformat()
+
+
 def parse_current(payload, now=None):
-    """Parse a v2 /current response. No network or credentials required."""
+    """Parse independent rainfall and outdoor temperature sensor readings."""
     now = _now_utc(now)
     if not isinstance(payload, dict) or not isinstance(payload.get("sensors"), list):
         return _empty("Resposta inesperada da API")
-    candidates = []
+    rain_candidates = []
+    temp_candidates = []
     for sensor in payload["sensors"]:
         if not isinstance(sensor, dict) or not isinstance(sensor.get("data"), list):
             continue
@@ -71,25 +125,40 @@ def parse_current(payload, now=None):
                        for field, options in FIELDS.items()}
             available = sum(value is not None for value, _ in metrics.values())
             if available:
-                candidates.append((stamp, available, sensor.get("lsid"), metrics))
-    if not candidates:
-        return _empty("Sem leitura recente de chuva")
-    stamp, _, lsid, metrics = max(candidates, key=lambda item: (item[0], item[1]))
-    values = {field: result[0] for field, result in metrics.items()}
-    # A daily total before local midnight belongs to the previous calendar day.
-    if stamp.tz_convert(LOCAL_TZ).date() != now.tz_convert(LOCAL_TZ).date():
-        values["rain_today_mm"] = None
-    return dict(
-        _empty("Recente"), observed_utc=stamp.isoformat(),
-        age_minutes=round((now - stamp).total_seconds() / 60, 1),
-        sensor_lsid=lsid, source_fields={name: key for name, (_, key) in metrics.items()
-                                         if key is not None},
-        **values,
-    )
+                rain_candidates.append((stamp, available, sensor.get("lsid"), metrics))
+            temperature, field = _temp_celsius(row, sensor.get("data_structure_type"))
+            if temperature is not None:
+                temp_candidates.append((stamp, temperature, sensor.get("lsid"), field))
+    if not rain_candidates and not temp_candidates:
+        return _empty("Sem leitura recente de temperatura ou chuva")
+    result = _empty("Recente")
+    if rain_candidates:
+        stamp, _, lsid, metrics = max(rain_candidates, key=lambda item: (item[0], item[1]))
+        values = {field: pair[0] for field, pair in metrics.items()}
+        # Rain at an observation from the previous local day is not today's total.
+        if stamp.tz_convert(LOCAL_TZ).date() != now.tz_convert(LOCAL_TZ).date():
+            values["rain_today_mm"] = None
+        result.update(
+            observed_utc=stamp.isoformat(),
+            age_minutes=round((now - stamp).total_seconds()/60, 1),
+            sensor_lsid=lsid,
+            source_fields={name: key for name, (_, key) in metrics.items() if key is not None},
+            **values,
+        )
+    if temp_candidates:
+        stamp, value, lsid, field = max(temp_candidates, key=lambda item: item[0])
+        result.update(
+            temperature_c=value,
+            temperature_observed_utc=stamp.isoformat(),
+            temperature_age_minutes=round((now - stamp).total_seconds()/60, 1),
+            temperature_sensor_lsid=lsid,
+            temperature_source_field=field,
+        )
+    return result
 
 
 def get_recent_observation(api_key=None, api_secret=None, now=None):
-    """Read this station only when the API credentials have access to it."""
+    """Read the station only when the supplied credentials permit access."""
     if not api_key or not api_secret:
         return _empty("Credenciais nao configuradas")
     try:
