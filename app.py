@@ -9,7 +9,15 @@ from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collec
 from collect import read_json, frame_payload
 from sky import collect_sky
 from station_live import read_observations
-from line26_live import get_recent_observation, current_temperature
+from line26_live import get_recent_observation
+# Streamlit may reload app.py before refreshing an already-imported line26_live.
+# The optional local-temperature adapter must never take down the forecast UI.
+try:
+    from line26_live import current_temperature
+except ImportError:
+    def current_temperature(observation, now=None):
+        """Compatibility fallback: do not fabricate a station reading."""
+        return None, None
 from defesa_rs_live import get_nearby
 from regional_rain_context import regional_references
 from forecast_attention import evaluate_attention
