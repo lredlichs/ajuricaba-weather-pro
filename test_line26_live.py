@@ -122,5 +122,39 @@ class Linha26Tests(unittest.TestCase):
 
 
 
+class StreamlitImportCompatibilityTests(unittest.TestCase):
+    """Verify app.py tolerates an already-cached older WeatherLink module."""
+
+    def _load_app_import_block(self, module):
+        import ast
+        import sys
+        import types
+        from pathlib import Path
+        from unittest.mock import patch
+        tree = ast.parse(Path(__file__).with_name("app.py").read_text(encoding="utf-8"))
+        position = next(i for i, node in enumerate(tree.body)
+                        if isinstance(node, ast.ImportFrom) and node.module == "line26_live")
+        self.assertIsInstance(tree.body[position + 1], ast.Try)
+        code = compile(ast.Module(body=tree.body[position:position + 2], type_ignores=[]),
+                       "app.py", "exec")
+        fake = types.ModuleType("line26_live")
+        fake.get_recent_observation = lambda *args, **kwargs: {"state": "Sem leitura"}
+        if module == "new":
+            fake.current_temperature = lambda observation, now=None: (20.5, "2026-12-13T12:00:00+00:00")
+        namespace = {}
+        with patch.dict(sys.modules, {"line26_live": fake}):
+            exec(code, namespace)
+        return namespace
+
+    def test_missing_optional_temperature_helper_never_crashes(self):
+        namespace = self._load_app_import_block("old")
+        self.assertEqual(namespace["get_recent_observation"]()["state"], "Sem leitura")
+        self.assertEqual(namespace["current_temperature"]({}, now=None), (None, None))
+
+    def test_current_temperature_used_when_available(self):
+        namespace = self._load_app_import_block("new")
+        self.assertEqual(namespace["current_temperature"]({}, now=None)[0], 20.5)
+
+
 if __name__ == "__main__":
     unittest.main()
