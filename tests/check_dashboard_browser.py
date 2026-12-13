@@ -81,6 +81,10 @@ def check_layout(browser,width,height,label):
     assert not data["overflow"],f"Horizontal section overflow: {data}"
     assert not data["cells"],f"Forecast cell overflow: {data}"
     assert page.locator(".wx-week-row:not(.wx-week-head)").count()==7
+    stripes = page.locator(".wx-week-row:not(.wx-week-head)")
+    first_bg = stripes.nth(0).evaluate("(el) => getComputedStyle(el).backgroundColor")
+    second_bg = stripes.nth(1).evaluate("(el) => getComputedStyle(el).backgroundColor")
+    assert first_bg != second_bg, f"Daily rows need readable zebra contrast: {first_bg}"
     assert page.locator(".wx-week-row-click").count()==7
     assert page.locator(".wx-detail").count()==0, "The hourly table must not appear on the home screen"
     assert page.get_by_role("radio",name="Windy").count()==1
@@ -88,6 +92,12 @@ def check_layout(browser,width,height,label):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
         assert page.get_by_role("dialog").locator(".wx-detail").count()==1
+        popup_rows = page.get_by_role("dialog").locator(".wx-detail tbody tr")
+        assert popup_rows.count() > 1
+        pop_bg_a = popup_rows.nth(0).evaluate("(el) => getComputedStyle(el).backgroundColor")
+        pop_bg_b = popup_rows.nth(1).evaluate("(el) => getComputedStyle(el).backgroundColor")
+        assert pop_bg_a != pop_bg_b, "Hourly modal rows must have alternating colors"
+        page.screenshot(path=str(OUTPUT/f"{label}-hourly.png"))
         assert "dia=" in page.url
         page.get_by_role("button", name="Fechar detalhes").click()
         page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
