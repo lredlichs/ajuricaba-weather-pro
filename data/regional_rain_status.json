@@ -1,0 +1,13 @@
+{
+  "checked_utc": "2026-12-13T01:18:09.458150+00:00",
+  "source": "Defesa Civil RS - Rede Hidrometeorologica",
+  "state": "Consulta realizada",
+  "nearby_station_count": 9,
+  "valid_samples": 2,
+  "new_samples": 2,
+  "station_codes": [
+    "DCRS-00023",
+    "DCRS-00130"
+  ],
+  "last_sample_utc": "2026-12-13T01:15:00+00:00"
+}
