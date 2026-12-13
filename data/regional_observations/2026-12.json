@@ -20,6 +20,24 @@
       "distance_km": 32.1,
       "rain_1h_mm": 0.0,
       "rain_3h_mm": 0.0
+    },
+    {
+      "station_code": "DCRS-00023",
+      "city": "Panambi",
+      "observed_utc": "2026-12-13T15:50:00+00:00",
+      "observed_local": "2026-12-13T12:50:00-03:00",
+      "distance_km": 18.9,
+      "rain_1h_mm": 3.2,
+      "rain_3h_mm": 10.2
+    },
+    {
+      "station_code": "DCRS-00130",
+      "city": "Ijuí",
+      "observed_utc": "2026-12-13T15:50:00+00:00",
+      "observed_local": "2026-12-13T12:50:00-03:00",
+      "distance_km": 32.1,
+      "rain_1h_mm": 4.2,
+      "rain_3h_mm": 10.2
     }
   ]
 }
