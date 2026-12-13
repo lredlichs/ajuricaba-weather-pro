@@ -81,7 +81,17 @@ def check_layout(browser,width,height,label):
     assert not data["overflow"],f"Horizontal section overflow: {data}"
     assert not data["cells"],f"Forecast cell overflow: {data}"
     assert page.locator(".wx-week-row:not(.wx-week-head)").count()==7
+    assert page.locator(".wx-week-row-click").count()==7
+    assert page.locator(".wx-detail").count()==0, "The hourly table must not appear on the home screen"
     assert page.get_by_role("radio",name="Windy").count()==1
+    if label in ("desktop", "mobile"):
+        page.locator(".wx-week-row-click").nth(1).click()
+        page.get_by_role("dialog").wait_for(timeout=45000)
+        assert page.get_by_role("dialog").locator(".wx-detail").count()==1
+        assert "dia=" in page.url
+        page.get_by_role("button", name="Fechar detalhes").click()
+        page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
+        assert "dia=" not in page.url
     page.get_by_role("tab",name="Estação",exact=True).click()
     page.locator(".wx-station-grid").wait_for(timeout=10000)
     page.screenshot(path=str(OUTPUT/f"{label}-station.png"))
