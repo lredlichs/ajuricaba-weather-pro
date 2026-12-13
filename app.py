@@ -827,9 +827,17 @@ with station_tab:
             amount = line26.get("rain_today_mm")
             rate = line26.get("rain_rate_mm_h")
             c1, c2 = st.columns(2)
-            c1.metric("Acumulado informado pelo sensor", fmt(amount, " mm", 2))
-            c2.metric("Intensidade informada", fmt(rate, " mm/h", 2))
-            st.caption("O período do acumulado depende da configuração e do campo enviado pela estação; não presumir dia civil de Ajuricaba.")
+            c1.metric("Acumulado diário informado", fmt(amount, " mm", 2))
+            c2.metric("Intensidade atual informada", fmt(rate, " mm/h", 2))
+            c3, c4 = st.columns(2)
+            c3.metric("Últimos 15 minutos", fmt(line26.get("rain_15m_mm"), " mm", 2))
+            c4.metric("Últimos 60 minutos", fmt(line26.get("rain_60m_mm"), " mm", 2))
+            if line26.get("age_minutes") is not None:
+                st.caption(f"Idade da última leitura: {line26['age_minutes']:.0f} min · máximo permitido 30 min.")
+            st.caption("Acumulado diário omitido se a leitura pertence a outro dia local. A definição de dia depende do sensor; confirme sua configuração na WeatherLink.")
+            with st.expander("Campos e identificação da leitura WeatherLink"):
+                st.json({"sensor_lsid": line26.get("sensor_lsid"),
+                         "source_fields": line26.get("source_fields", {})})
         else:
             st.info("Não há observação recente de chuva autorizada. Nenhum valor zero foi presumido.")
     else:
