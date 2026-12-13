@@ -143,33 +143,13 @@ section[data-testid="stMain"] .block-container{padding-top:4.5rem!important}
  .wx-station-inline{font-size:.69rem}
 }
 
-/* Compact home with seven actionable daily weather cards. */
-.wx-forecast-header,.wx-radar-header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:4px 0 9px}
-.wx-forecast-header b,.wx-radar-header b{font-size:1.02rem;color:#eff8ff}
-.wx-forecast-header span,.wx-radar-header span{font-size:.73rem;color:#b1c8d9}
-.wx-mini-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:0 0 8px}
-.wx-mini-day{min-width:0;min-height:111px;background:linear-gradient(150deg,#162b42,#172c42);border:1px solid #34516b;border-radius:13px;padding:9px 4px;display:flex;align-items:center;justify-content:space-between;flex-direction:column;gap:3px;text-decoration:none!important;color:#eef8ff!important;text-align:center}
-.wx-mini-day:hover{background:#1d3c55;border-color:#79dcef}
-.wx-mini-day:focus-visible{outline:3px solid #91e0cb;outline-offset:2px}
-.wx-mini-day.chosen{background:#1c4054;border-color:#78dfed}
-.wx-mini-day .daytitle{font-weight:740;font-size:.8rem}
-.wx-mini-day .daydate{font-size:.68rem;color:#a9c7d8}
-.wx-mini-day .dayicon{height:30px;display:flex;align-items:center;justify-content:center}
-.wx-mini-day .dayicon .wx-symbol svg{height:31px;width:31px}
-.wx-mini-day .daytemps{font-weight:700;font-size:.82rem;white-space:nowrap}
-.wx-mini-day .daytemps em{font-style:normal;color:#ffcb85}
-.wx-mini-day .dayopen{font-size:.65rem;color:#9cd5e9}
-.wx-clicked-rain{margin:8px 0 12px;padding:12px;border-radius:12px;background:#132d43;border:1px solid #376581}
-.wx-clicked-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
-.wx-clicked-heading strong{font-size:.93rem;color:#f0f9ff}
-.wx-clicked-heading b{font-size:1.37rem;color:#89e2fa}
-.wx-clicked-rain small{color:#abc9db;font-size:.72rem}
-.wx-rain-period-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:11px}
-.wx-rain-period-grid>div{border:1px solid #35566d;border-radius:8px;background:#14283e;padding:8px}
-.wx-rain-period-grid span{display:block;color:#b1cade;font-size:.69rem}
-.wx-rain-period-grid b{font-size:.89rem}
-@media(max-width:900px){.wx-mini-days{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:7px;padding:2px 2px 11px;scrollbar-width:thin}.wx-mini-day{flex:0 0 107px;scroll-snap-align:start}}
-@media(max-width:470px){.wx-rain-period-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* Keep the original daily forecast, make each day open a native Streamlit modal. */
+.wx-week-row:not(.wx-week-head){position:relative}
+.wx-week-row:not(.wx-week-head):hover{background:#21415a;cursor:pointer}
+.wx-week-row-click{position:absolute;inset:0;z-index:2;display:block;border-radius:7px}
+.wx-week-row-click:focus-visible{outline:3px solid #8fe9ee;outline-offset:-3px}
+.wx-week-row:not(.wx-week-head) .wx-daycell:after{content:"  ⤢";color:#78d8e9;font-size:.67rem}
+.wx-hourly-dialog-heading{font-size:.79rem;color:#bcd3e3;padding:0 0 8px}
 </style>
 """, unsafe_allow_html=True)
 
@@ -463,66 +443,6 @@ def day_name(day):
 
 
 
-def selected_day_from_url():
-    """One optional day query parameter, so mobile clicks open that day's rain."""
-    value = st.query_params.get("dia", "")
-    if not isinstance(value, str):
-        return None
-    return next((d for d in days if d.strftime("%Y-%m-%d") == value), None)
-
-
-def mini_week(selected):
-    cards = []
-    for d in days:
-        first = max(d, start)
-        n = max(0, int((d + pd.Timedelta(days=1) - first) / H))
-        temps = interval(T, first, n)
-        rain = interval(R, first, n, rain=True)
-        amount = stat(rain, "sum")
-        clouds, daylight = sky_interval(first, n)
-        kind, desc = sky_kind(amount, stat(rain, "max"), clouds, daylight)
-        today = d == now.tz_convert(TZ).normalize()
-        chosen = selected is not None and d == selected
-        label = "Hoje" if today else day_name(d)
-        low, high = fmt(stat(temps, "min"), "°"), fmt(stat(temps, "max"), "°")
-        classes = "wx-mini-day" + (" chosen" if chosen else "")
-        cards.append(
-            f'<a class="{classes}" href="?dia={d:%Y-%m-%d}#chuva-dia" '
-            f'aria-label="{escape(label)} {d:%d/%m}: detalhes de chuva" '
-            f'{"aria-current=page" if chosen else ""}>'
-            f'<span class="daytitle">{escape(label)}</span>'
-            f'<span class="daydate">{d:%d/%m}</span>'
-            f'<span class="dayicon">{symbol(kind, desc)}</span>'
-            f'<span class="daytemps">{low} / <em>{high}</em></span>'
-            f'<span class="dayopen">{"Selecionado" if chosen else "Ver chuva"}</span></a>'
-        )
-    return '<nav class="wx-mini-days" aria-label="Escolher dia para abrir chuva prevista">' + "".join(cards) + '</nav>'
-
-
-def mini_rain_detail(d):
-    first = max(d, start)
-    end = d + pd.Timedelta(days=1)
-    n = max(0, int((end - first) / H))
-    rain = interval(R, first, n, rain=True)
-    total = stat(rain, "sum")
-    blocks = []
-    for i, label in enumerate(PERIODS):
-        a = max(first, d + pd.Timedelta(hours=i*6))
-        b = d + pd.Timedelta(hours=(i+1)*6)
-        count = max(0, int((b-a)/H))
-        hourly = interval(R, a, count, rain=True)
-        mm = stat(hourly, "sum") if count else np.nan
-        blocks.append(f'<div><span>{escape(label)} · {i*6:02d}–{(i+1)*6:02d}h</span><b>{fmt(mm, " mm", 1)}</b></div>')
-    note = "Apenas horas futuras completas" if d == now.tz_convert(TZ).normalize() else "Dia completo"
-    return (
-        f'<section id="chuva-dia" class="wx-clicked-rain">'
-        f'<div class="wx-clicked-heading"><strong>💧 Chuva em {escape(day_name(d).replace("*", ""))} · {d:%d/%m}</strong>'
-        f'<b>{fmt(total, " mm", 1)}</b></div>'
-        f'<small>{note} · {int(rain.notna().sum())}/{n} horas cobertas · volume previsto, não observado</small>'
-        f'<div class="wx-rain-period-grid">{"".join(blocks)}</div></section>'
-    )
-
-
 def daily_table():
     periods_head = ''.join(f'<div class="wx-period wx-p{i}" role="columnheader">{label}</div>' for i,label in enumerate(PERIODS))
     rows = ['<div class="wx-week-row wx-week-head" role="row"><div class="wx-daycell" role="columnheader">Dia</div>'
@@ -550,7 +470,10 @@ def daily_table():
                     +''.join(icons)
                     +f'<div class="wx-week-temp" role="cell"><span class="wx-low">{fmt(stat(t,"min"),"°")}</span><span class="wx-sep">/</span><span class="wx-high">{fmt(stat(t,"max"),"°")}</span></div>'
                     +f'<div class="wx-week-rain {rain_cls}" role="cell">{fmt(amount,"",1)} <span class="wx-unit">mm</span>{bar}</div>'
-                    +f'<div class="wx-week-wind" role="cell">{fmt(stat(wind,"max"))} <span class="wx-unit">km/h</span><span class="wx-mobile-unit">vento máx.</span></div></div>')
+                    +f'<div class="wx-week-wind" role="cell">{fmt(stat(wind,"max"))} <span class="wx-unit">km/h</span><span class="wx-mobile-unit">vento máx.</span></div>'
+                    +f'<a class="wx-week-row-click" href="?dia={day:%Y-%m-%d}" target="_self" '
+                    +f'aria-label="Abrir previsão de chuva por hora de {day_name(day)} {day:%d/%m}" '
+                    +f'title="Clique para abrir o detalhamento por hora de {day:%d/%m}"></a></div>')
     return '<div class="wx-week" role="table" aria-label="Previsão diária">'+''.join(rows)+'</div>'
 
 
@@ -573,6 +496,22 @@ def detailed_day(day):
     return ('<div class="wx-detail-wrap"><table class="wx-detail" aria-label="Previsão por hora"><thead><tr>'
             '<th>Hora</th><th>Tempo</th><th>Temp.</th><th>Chuva (mm)</th><th>Prob.</th><th>Vento (km/h)</th><th>Rajada (km/h)</th></tr></thead>'
             '<tbody>'+''.join(rows)+'</tbody></table></div>')
+
+
+def _clear_hourly_day():
+    """Remove the requested day so closing the popup does not reopen it."""
+    if "dia" in st.query_params:
+        del st.query_params["dia"]
+
+
+@st.dialog("Previsão de chuva por hora", width="large", on_dismiss=_clear_hourly_day)
+def show_hourly_dialog(day):
+    st.caption(f"Ajuricaba/RS · {day_name(day).replace('*', '')} · {day:%d/%m/%Y}")
+    st.markdown(detailed_day(day), unsafe_allow_html=True)
+    st.caption("Chuva prevista para cada hora, não volume observado. Probabilidade exibida somente quando calibrada.")
+    if st.button("Fechar detalhes", key="close_hourly_dialog"):
+        _clear_hourly_day()
+        st.rerun()
 
 
 def station_card(station,now,compact=False):
@@ -632,11 +571,10 @@ with overview:
          'Em cada período: temperatura média e chuva acumulada. * Hoje: somente horas futuras completas. '
          'Chuva diária: âmbar ≥25 mm, coral ≥50 mm; barras até 50 mm. Por período: âmbar ≥10 mm e coral ≥25 mm. '
          'Cores indicam volume previsto, não alerta oficial. Vento = maior velocidade horária. — = indisponível.</div>')
-    st.markdown("**Previsão detalhada por hora**")
-    day = st.selectbox("Escolha o dia",days,format_func=lambda d:f"{day_name(d)} · {d:%d/%m}",key="detail_day")
-    html(detailed_day(day))
-    html('<div class="wx-note">Chuva refere-se à hora que começa no horário exibido. Probabilidade horária somente quando calibrada. '
-         'Símbolos são estimativas de chuva/nebulosidade, não confirmação de tempestades. Concordância entre famílias não é probabilidade de acerto; a faixa não é intervalo de confiança.</div>')
+    requested_day = st.query_params.get("dia", "")
+    selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
+    if selected_day is not None:
+        show_hourly_dialog(selected_day)
     if sky_updated and C.get("cloud_cover",pd.Series(dtype=float)).notna().any():
         source_names = sorted(set(C.loc[C["cloud_cover"].notna(),"source"].dropna()))
         st.caption("Nebulosidade complementar, sem calibração local: " + " · ".join(source_names) + f". Coleta {localtime(sky_updated)}. As fontes alternativas não alteram chuva, temperatura ou pesos.")
