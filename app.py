@@ -12,6 +12,7 @@ from station_live import read_observations
 from line26_live import get_recent_observation
 from defesa_rs_live import get_nearby
 from regional_rain_context import regional_references
+from regional_rain_archive import recent_history, read_json as read_regional_json
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -588,6 +589,30 @@ with summary:
             st.warning("Fonte regional indisponível: " + region_report.get("state", "Sem diagnóstico"))
     else:
         st.info("Ative a consulta para visualizar chuva realmente medida em Panambi e Ijuí. Não são sensores instalados em Ajuricaba.")
+    st.subheader("Histórico regional · medições arquivadas")
+    st.caption("Dados horários observados em Panambi e Ijuí, não em Ajuricaba. Cada ponto é um acumulado móvel de uma hora, portanto NÃO some os pontos para calcular chuva diária.")
+    regional_days = st.selectbox("Período do histórico regional", [1, 3, 7, 30], index=2,
+                                format_func=lambda value: f"Últimos {value} dia(s)",
+                                key="regional_history_days")
+    regional_status = read_regional_json(DATA / "regional_rain_status.json")
+    if regional_status:
+        st.caption("Última tentativa de coleta: " + localtime(regional_status.get("checked_utc"))
+                   + " · Estado: " + str(regional_status.get("state", "indisponível"))
+                   + " · Amostras válidas na tentativa: " + str(regional_status.get("valid_samples", 0)))
+    regional_archive = recent_history(root=DATA / "regional_observations",
+                                      days=regional_days, now=pd.Timestamp.now(tz="UTC"))
+    if regional_archive:
+        hist = pd.DataFrame(regional_archive)
+        values = hist.pivot_table(index="time", columns="city", values="rain_1h_mm",
+                                  aggfunc="last").sort_index()
+        st.line_chart(values, use_container_width=True)
+        st.caption("Linhas conectam apenas as observações disponíveis; não interprete trechos sem amostragem como chuva medida. Horários de Brasília.")
+        st.dataframe(hist.rename(columns={"time": "Horário",
+                                           "city": "Estação", "rain_1h_mm": "Chuva da última hora (mm)",
+                                           "station_code": "Código"}).sort_values("Horário", ascending=False),
+                     hide_index=True, use_container_width=True)
+    else:
+        st.info("Ainda não existem medições regionais arquivadas neste período. Dados ausentes não representam 0 mm.")
     st.divider()
     if pd.notna(rain24):
         wet = r24[r24 >= .2]
