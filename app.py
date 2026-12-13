@@ -22,7 +22,7 @@ H = pd.Timedelta(hours=1)
 
 st.markdown("""
 <style>
-:root{--wx-bg:#0d1828;--wx-panel:#14243a;--wx-line:#2b425d;--wx-text:#edf6ff;--wx-muted:#a9bfd4;--wx-rain:#65d7f6;--wx-amber:#ffd27d;--wx-coral:#ffac91;--wx-mint:#91e0cb;--wx-violet:#c4b9ff;--wx-cool:#91caff}
+:root{--wx-bg:#101c2d;--wx-panel:#1c3047;--wx-panel-2:#253e56;--wx-line:#496680;--wx-text:#f4f9fe;--wx-muted:#cfdeec;--wx-rain:#78dbfa;--wx-amber:#ffda92;--wx-coral:#ffb49f;--wx-mint:#91eccc;--wx-violet:#ddc5ff;--wx-cool:#a5d9ff}
 .block-container{box-sizing:border-box;max-width:1320px;width:100%;margin-inline:auto;padding:4.5rem clamp(12px,2.5vw,32px) 2rem!important}
 section[data-testid="stMain"] .block-container{padding-top:4.5rem!important}
 .wx-shell,.wx-station,.wx-week{box-sizing:border-box;max-width:100%;min-width:0;scroll-margin-top:4.5rem}
@@ -150,6 +150,177 @@ section[data-testid="stMain"] .block-container{padding-top:4.5rem!important}
 .wx-week-row-click:focus-visible{outline:3px solid #8fe9ee;outline-offset:-3px}
 .wx-week-row:not(.wx-week-head) .wx-daycell:after{content:"  ⤢";color:#78d8e9;font-size:.67rem}
 .wx-hourly-dialog-heading{font-size:.79rem;color:#bcd3e3;padding:0 0 8px}
+
+/* LEGIBILITY V3 - scoped high-contrast refinements; preserve all weather semantics. */
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"]{
+  background:var(--wx-bg)!important;
+  color:var(--wx-text)!important;
+}
+[data-testid="stSidebar"]{background:#16283c!important;color:var(--wx-text)!important}
+[data-testid="stHeader"]{background:rgba(16,28,45,.96)!important}
+[data-testid="stMarkdownContainer"],[data-testid="stMarkdownContainer"] p,
+[data-testid="stCaptionContainer"],[data-testid="stWidgetLabel"]{
+  color:var(--wx-text);
+}
+[data-testid="stCaptionContainer"],.stCaption{
+  color:var(--wx-muted)!important;
+}
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3{color:#f8fbff!important;letter-spacing:-.012em}
+[role="tablist"]{border-bottom:1px solid #53748e}
+[role="tablist"] [role="tab"]{
+  color:#dceaf5!important;
+  font-weight:650!important;
+  min-height:42px;
+  border-radius:8px 8px 0 0;
+}
+[role="tablist"] [role="tab"][aria-selected="true"]{
+  color:#f8fcff!important;
+  background:#29435c!important;
+  box-shadow:inset 0 -3px 0 #78dbfa;
+}
+[role="tablist"] [role="tab"]:hover{background:#263e56!important;color:#fff!important}
+[data-baseweb="select"]>div, [data-baseweb="input"]>div,
+[data-baseweb="textarea"]>div{
+  background:#243e58!important;
+  border-color:#617f98!important;
+  color:#f4f9fe!important;
+}
+[data-baseweb="select"] *,[data-baseweb="input"] input,[data-baseweb="textarea"] textarea{
+  color:#f4f9fe!important;
+}
+[data-testid="stExpander"]{border-color:#4f6f88!important;background:#182c42!important;border-radius:10px}
+[data-testid="stExpander"] summary{color:#f4f9fe!important;font-weight:630}
+.stButton button{border:1px solid #6286a2!important;background:#274660!important;color:#f7fcff!important}
+.stButton button:hover{background:#305875!important;border-color:#82d9ff!important}
+.stButton button:focus-visible, [role="tab"]:focus-visible, [data-baseweb="select"]:focus-within{
+  outline:3px solid #91eccc!important;
+  outline-offset:2px;
+}
+a:focus-visible{outline:3px solid #91eccc;outline-offset:2px}
+/* Current conditions and station summaries. */
+.wx-shell{
+  background:linear-gradient(115deg,#203954 0%,#25445d 57%,#1b4555 100%);
+  border:1px solid #66859a;
+  color:var(--wx-text);
+  box-shadow:0 6px 22px #050f1b24;
+}
+.wx-city,.wx-label,.wx-station-title{color:#fff}
+.wx-sub,.wx-update,.wx-metric small,.wx-range,.wx-range span,
+.wx-station-sub,.wx-station-cell small,.wx-station-foot,
+.wx-station-inline span{color:#d7e6f2}
+.wx-metric b,.wx-station-cell b{font-weight:730}
+.wx-brand{color:#a2f2d8}
+.wx-range{border-top-color:#7492a7}
+.wx-agree-unknown,.wx-missing-value{color:#d2deea!important}
+.wx-count{background:#ffffff1b;color:#eaf5ff;border:1px solid #ffffff28}
+.wx-station{background:#1b3048;border-color:#52718b;color:#f2f9ff}
+.wx-station-compact{color:#e5f0fa}
+.wx-station-stale b{color:#e0ebf5}
+.wx-station-cell{border-left-color:#58738d}
+/* Seven-day table: brighter labels and clearly distinct row strips. */
+.wx-week{
+  background:#14263b!important;
+  border:1px solid #4d6c87!important;
+  box-shadow:0 4px 18px #050f1b22;
+  color:#f4f9fe!important;
+}
+.wx-week-row{
+  background:#14263b;
+  border-bottom:1px solid #3d5a76;
+  min-height:62px;
+}
+.wx-week-row:not(.wx-week-head):nth-child(even){background:#253e56!important}
+.wx-week-row:not(.wx-week-head):nth-child(odd){background:#172b41!important}
+.wx-week-row.wx-today{background:#2a475d!important;box-shadow:inset 4px 0 0 #83e5fa}
+.wx-week-row:not(.wx-week-head):hover{background:#325470!important}
+.wx-week-head{
+  background:#2d4966!important;
+  color:#edf5fc!important;
+  font-size:.79rem;
+  font-weight:730;
+  border-bottom:1px solid #7990a7;
+}
+.wx-week-head .wx-period,.wx-week-head .wx-week-temp,
+.wx-week-head .wx-week-rain,.wx-week-head .wx-week-wind{
+  color:#e9f3fc!important;
+  font-size:.77rem;
+  font-weight:700;
+}
+.wx-daycell{color:#f7fcff!important;font-size:.94rem;font-weight:740}
+.wx-daycell small{color:#d2e1ef!important;font-size:.76rem}
+.wx-week-temp,.wx-week-rain{font-size:1.01rem;font-weight:770}
+.wx-week-wind{color:#e2ccff!important;font-size:.92rem;font-weight:660}
+.wx-period-temp{color:#f4f9fe;font-weight:720;font-size:.85rem}
+.wx-period-amount{color:#a1e9fa;font-size:.77rem;font-weight:650}
+.wx-period-label,.wx-mobile-unit{color:#d4e1ee!important}
+.wx-unit,.wx-sep{color:#d2e1ee!important}
+.wx-low{color:#a9dcff!important}
+.wx-high{color:#ffdd90!important}
+.wx-dry{color:#c9d7e6!important}
+.wx-wet{color:#8ce1fc!important}
+.wx-missing{color:#bfcfe0!important}
+.wx-week-rain{color:#83dffd!important}
+.wx-rain-bar{background:#39536b;height:5px;border-radius:6px}
+.wx-rain-bar>span{background:#78dbfa;border-radius:6px}
+.wx-rain-bar.wx-rain-heavy>span{background:var(--wx-amber)}
+.wx-rain-bar.wx-rain-very>span{background:var(--wx-coral)}
+.wx-period .wx-symbol svg{filter:drop-shadow(0 1px 2px #08132170)}
+.wx-note{color:#d2e0ec!important;font-size:.8rem;line-height:1.6}
+/* Hourly modal: bold legible headers, alternating rows, less muted data. */
+div[data-testid="stDialog"] [role="dialog"],
+div[role="dialog"]{
+  background:#172b42!important;
+  border:1px solid #6a88a2!important;
+  box-shadow:0 12px 45px #020b17aa;
+}
+div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
+.wx-detail-wrap{border:1px solid #466681;border-radius:10px;overflow-x:auto;background:#15283d}
+.wx-detail{
+  font-size:.96rem!important;
+  color:#f7fbff!important;
+  border-collapse:separate!important;
+  border-spacing:0!important;
+}
+.wx-detail thead tr{background:#304d6b!important}
+.wx-detail tbody tr:nth-child(odd){background:#172c44!important}
+.wx-detail tbody tr:nth-child(even){background:#28425d!important}
+.wx-detail tbody tr:hover{background:#385a78!important}
+.wx-detail th,.wx-detail td{
+  padding:12px 10px!important;
+  border-bottom:1px solid #476782!important;
+  color:#f7fbff;
+}
+.wx-detail th{
+  color:#eaf4ff!important;
+  background:transparent!important;
+  font-size:.79rem;
+  font-weight:750;
+}
+.wx-detail .wx-prob{color:#9af1d5!important;font-weight:700}
+.wx-detail .wx-wind{color:#e0c4ff!important;font-weight:680}
+.wx-detail .wx-temp-cool{color:#a9dcff!important}
+.wx-detail .wx-temp-warm,.wx-detail .wx-temp-hot{color:#ffda92!important}
+.wx-detail td.wx-dry{color:#d2dfec!important}
+.wx-detail td.wx-rain-heavy{color:#ffda92!important}
+.wx-detail td.wx-rain-very{color:#ffb49f!important}
+.wx-detail .wx-symbol svg{width:32px;height:32px}
+@media(max-width:860px){
+  .wx-week-row{min-height:74px}
+  .wx-week-temp,.wx-week-rain{font-size:.86rem}
+  .wx-week-wind{font-size:.82rem}
+  .wx-period-temp{font-size:.8rem}
+  .wx-period-amount{font-size:.71rem}
+  .wx-detail{font-size:.87rem!important}
+  .wx-detail th,.wx-detail td{padding:9px 8px!important}
+}
+@media(max-width:470px){
+  .wx-daycell{font-size:.82rem}
+  .wx-week-rain,.wx-week-temp{font-size:.8rem}
+  .wx-week-wind{font-size:.76rem}
+  .wx-note{font-size:.77rem}
+}
 </style>
 """, unsafe_allow_html=True)
 
