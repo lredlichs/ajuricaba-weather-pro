@@ -1,7 +1,7 @@
 """Offline tests for the optional Linha 26 WeatherLink parser."""
 import unittest
 import pandas as pd
-from line26_live import parse_current, get_recent_observation
+from line26_live import parse_current, get_recent_observation, current_temperature
 
 NOW = pd.Timestamp("2026-12-12T23:00:00Z")
 
@@ -51,6 +51,75 @@ class Linha26Tests(unittest.TestCase):
 
     def test_no_credentials_skips_network(self):
         self.assertEqual(get_recent_observation()["state"], "Credenciais nao configuradas")
+
+
+    def test_temperature_from_outdoor_iss_fahrenheit(self):
+        ts = int(pd.Timestamp("2026-12-12T22:55:00Z").timestamp())
+        response = {"sensors": [{
+            "lsid": 456, "data_structure_type": 10,
+            "data": [{"ts": ts, "temp": 68.0, "hum": 93}],
+        }]}
+        parsed = parse_current(response, now=NOW)
+        self.assertEqual(parsed["state"], "Recente")
+        self.assertEqual(parsed["temperature_c"], 20.0)
+        self.assertIsNone(parsed["rain_today_mm"])
+        self.assertEqual(current_temperature(parsed, now=NOW)[0], 20.0)
+
+    def test_indoor_temperature_is_never_claimed_as_outdoor(self):
+        ts = int(pd.Timestamp("2026-12-12T22:55:00Z").timestamp())
+        response = {"sensors": [{
+            "lsid": 999, "data_structure_type": 21,
+            "data": [{"ts": ts, "temp": 75.0}],
+        }]}
+        parsed = parse_current(response, now=NOW)
+        self.assertIsNone(parsed["temperature_c"])
+        self.assertIsNone(current_temperature(parsed, now=NOW)[0])
+
+    def test_legacy_outdoor_temperature_converted(self):
+        ts = int(pd.Timestamp("2026-12-12T22:55:00Z").timestamp())
+        response = {"sensors": [{
+            "lsid": 111, "data_structure_type": 2,
+            "data": [{"ts": ts, "temp_out": 77.0, "temp_in": 99.0}],
+        }]}
+        self.assertEqual(parse_current(response, now=NOW)["temperature_c"], 25.0)
+
+    def test_current_temperature_expires_even_with_cached_response(self):
+        ts = int(pd.Timestamp("2026-12-12T22:55:00Z").timestamp())
+        response = {"sensors": [{
+            "lsid": 456, "data_structure_type": 10,
+            "data": [{"ts": ts, "temp": 68.0}],
+        }]}
+        parsed = parse_current(response, now=NOW)
+        after = NOW + pd.Timedelta(minutes=35)
+        self.assertIsNone(current_temperature(parsed, now=after)[0])
+
+    def test_temperature_and_rain_keep_independent_timestamps(self):
+        temp_ts = int(pd.Timestamp("2026-12-12T22:59:00Z").timestamp())
+        rain_ts = int(pd.Timestamp("2026-12-12T22:45:00Z").timestamp())
+        response = {"sensors": [
+            {"lsid": 321, "data_structure_type": 10,
+             "data": [{"ts": temp_ts, "temp": 70.0}]},
+            {"lsid": 789, "data_structure_type": 10,
+             "data": [{"ts": rain_ts, "rainfall_daily_mm": 0.0}]},
+        ]}
+        parsed = parse_current(response, now=NOW)
+        self.assertAlmostEqual(parsed["temperature_c"], 21.1, places=1)
+        self.assertEqual(parsed["rain_today_mm"], 0.0)
+        self.assertNotEqual(parsed["observed_utc"], parsed["temperature_observed_utc"])
+
+    def test_invalid_temperature_value_is_unavailable(self):
+        ts = int(pd.Timestamp("2026-12-12T22:59:00Z").timestamp())
+        response = {"sensors": [{
+            "lsid": 456, "data_structure_type": 10,
+            "data": [{"ts": ts, "temp": 250}],
+        }]}
+        self.assertIsNone(parse_current(response, now=NOW)["temperature_c"])
+
+    def test_missing_credentials_produce_no_temperature(self):
+        response = get_recent_observation()
+        self.assertIsNone(response["temperature_c"])
+        self.assertIsNone(current_temperature(response, now=NOW)[0])
+
 
 
 if __name__ == "__main__":
