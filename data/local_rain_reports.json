@@ -12,8 +12,8 @@
       "measured_rain_mm": null,
       "measured_intensity_mm_h": null,
       "gauge_verified": false,
-      "intensity_description": null,
-      "note": "Usuario informou que comecou a chover. Nao classificar como pluviometro nem usar na calibracao quantitativa."
+      "intensity_description": "fraca",
+      "note": "Usuário confirmou que a chuva começou com intensidade fraca. Horário aproximado informado em conversa; intensidade qualitativa, não medida. Não classificar como pluviômetro nem usar na calibração quantitativa."
     }
   ]
 }
