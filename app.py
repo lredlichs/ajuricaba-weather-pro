@@ -11,6 +11,7 @@ from sky import collect_sky
 from station_live import read_observations
 from line26_live import get_recent_observation
 from defesa_rs_live import get_nearby
+from regional_rain_context import regional_references
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -556,6 +557,38 @@ with overview:
     st.caption("Previsões, não medições atuais. Consulte os [avisos oficiais do INMET](https://alertas2.inmet.gov.br/).")
 
 with summary:
+    st.subheader("Chuva regional observada × previsão de Ajuricaba")
+    st.caption("Comparação de contexto: sensores de outros municípios observam horas passadas; a previsão abaixo representa horas futuras em Ajuricaba. Não é medição local nem avaliação direta de acerto.")
+    recent_three = interval(R, start, 3, rain=True)
+    future_rain = stat(recent_three, "sum")
+    st.metric("Previsão Ajuricaba · próximas 3 horas completas",
+              fmt(future_rain, " mm", 1))
+    if st.toggle("Consultar Panambi e Ijuí agora", key="regional_rain_enabled"):
+        @st.cache_data(ttl=300, show_spinner=False)
+        def _regional_rain_cached():
+            return get_nearby()
+        region_report = _regional_rain_cached()
+        references = regional_references(region_report, now=pd.Timestamp.now(tz="UTC"))
+        for city_ref in references:
+            with st.container(border=True):
+                col1, col2 = st.columns([3, 2])
+                with col1:
+                    st.write(f"**{city_ref['city']} · {city_ref['code']}**")
+                    distance = city_ref.get("distance_km")
+                    distance_str = fmt(distance, " km", 1) if distance is not None else "distância indisponível"
+                    st.caption(f"Distância até Ajuricaba: {distance_str} · {city_ref['state']}")
+                    if city_ref.get("observed_local"):
+                        st.caption("Leitura: " + localtime(city_ref["observed_local"]))
+                with col2:
+                    st.metric("Chuva observada · última hora",
+                              fmt(city_ref.get("rain_1h_mm"), " mm", 1))
+                    st.caption("Últimas 3 horas: " + fmt(city_ref.get("rain_3h_mm"), " mm", 1))
+        st.caption("Somente leituras recentes e homologadas são quantificadas. Traço (—) significa sem medição válida, nunca 0 mm. Consulta externa em cache de 5 minutos.")
+        if region_report.get("state") != "Consulta realizada":
+            st.warning("Fonte regional indisponível: " + region_report.get("state", "Sem diagnóstico"))
+    else:
+        st.info("Ative a consulta para visualizar chuva realmente medida em Panambi e Ijuí. Não são sensores instalados em Ajuricaba.")
+    st.divider()
     if pd.notna(rain24):
         wet = r24[r24 >= .2]
         st.write(f"**Chuva estimada nas próximas 24h completas:** {fmt(rain24,' mm',1)}.")
