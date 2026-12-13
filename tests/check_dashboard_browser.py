@@ -53,7 +53,7 @@ def check_layout(browser,width,height,label):
     page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1)
     page.goto(URL,wait_until="domcontentloaded")
     page.locator(".wx-shell").wait_for(timeout=60000)
-    page.locator(".wx-mini-days").wait_for(timeout=60000)
+    page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-station-compact").wait_for(timeout=60000)
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
@@ -64,14 +64,14 @@ def check_layout(browser,width,height,label):
         const result={heroTop:hero.getBoundingClientRect().top,
             headerBottom:header?header.getBoundingClientRect().bottom:0,
             viewport:document.documentElement.clientWidth, overflow:[], cells:[]};
-        for(const node of document.querySelectorAll('.wx-shell,.wx-station-compact,.wx-mini-days')){
+        for(const node of document.querySelectorAll('.wx-shell,.wx-station-compact,.wx-week')){
             const r=node.getBoundingClientRect();
-            if(r.left < -1 || r.right > result.viewport+1 || (node.scrollWidth > node.clientWidth+2 && !node.classList.contains("wx-mini-days")))
+            if(r.left < -1 || r.right > result.viewport+1 || node.scrollWidth > node.clientWidth+2)
                 result.overflow.push({className:node.className,left:r.left,right:r.right,scroll:node.scrollWidth,client:node.clientWidth});
         }
-        for(const node of document.querySelectorAll('.wx-mini-day,.wx-metric,.wx-head,.wx-range')){
-            const r=node.getBoundingClientRect(), row=node.closest('.wx-mini-days,.wx-shell').getBoundingClientRect();
-            if((!node.classList.contains("wx-mini-day") && (r.left<row.left-1 || r.right>row.right+1)) || node.scrollWidth>node.clientWidth+3)
+        for(const node of document.querySelectorAll('.wx-week-row:not(.wx-week-head) .wx-period-data,.wx-week-row:not(.wx-week-head) .wx-week-temp,.wx-week-row:not(.wx-week-head) .wx-week-rain,.wx-week-row:not(.wx-week-head) .wx-week-wind,.wx-metric,.wx-head,.wx-range')){
+            const r=node.getBoundingClientRect(), row=node.closest('.wx-week-row,.wx-shell').getBoundingClientRect();
+            if(r.left<row.left-1 || r.right>row.right+1 || node.scrollWidth>node.clientWidth+3)
                 result.cells.push({className:node.className,width:r.width,scroll:node.scrollWidth,client:node.clientWidth});
         }
         return result;
@@ -80,12 +80,8 @@ def check_layout(browser,width,height,label):
     assert data["heroTop"]>=data["headerBottom"]-1, f"Header clipped: {data}"
     assert not data["overflow"],f"Horizontal section overflow: {data}"
     assert not data["cells"],f"Forecast cell overflow: {data}"
-    assert page.locator(".wx-mini-day").count()==7
+    assert page.locator(".wx-week-row:not(.wx-week-head)").count()==7
     assert page.get_by_role("radio",name="Windy").count()==1
-    page.locator(".wx-mini-day").nth(1).click()
-    page.locator(".wx-clicked-rain").wait_for(timeout=60000)
-    assert "dia=" in page.url
-    assert page.locator('[data-testid="stException"]').count()==0
     page.get_by_role("tab",name="Estação",exact=True).click()
     page.locator(".wx-station-grid").wait_for(timeout=10000)
     page.screenshot(path=str(OUTPUT/f"{label}-station.png"))
