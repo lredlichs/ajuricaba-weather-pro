@@ -10,6 +10,7 @@ from collect import read_json, frame_payload
 from sky import collect_sky
 from station_live import read_observations
 from line26_live import get_recent_observation
+from defesa_rs_live import get_nearby
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -843,6 +844,29 @@ with station_tab:
     else:
         st.info("Integração preparada, ainda sem credenciais autorizadas. O painel não mostra chuva fictícia nem usa esta fonte na previsão.")
         st.caption("Configuração reservada ao responsável: Streamlit Secrets [weatherlink], com api_key e api_secret. Não publique credenciais no GitHub.")
+    st.divider()
+    st.subheader("Defesa Civil RS · chuva observada nas proximidades")
+    st.caption("Estações públicas em raio de 90 km, ordenadas pela distância até Ajuricaba. Cada leitura mantém seu município de origem. Não substitui a medição local.")
+    @st.cache_data(ttl=300, show_spinner=False)
+    def _defesa_rs_cached():
+        return get_nearby()
+    if st.toggle("Consultar estações públicas da Defesa Civil", key="defesa_rs_enabled"):
+        defesa = _defesa_rs_cached()
+        st.write("**Consulta:**", defesa.get("state", "Indisponível"))
+        nearby = defesa.get("stations", [])
+        if nearby:
+            rows = [{"Estação": item.get("name"), "Distância (km)": item.get("distance_km"),
+                     "Situação": item.get("state"), "Observação": item.get("observed_local") or "—",
+                     "5 min (mm)": item.get("rain_5m_mm"), "1 h (mm)": item.get("rain_1h_mm"),
+                     "3 h (mm)": item.get("rain_3h_mm"), "24 h (mm)": item.get("rain_24h_mm")}
+                    for item in nearby]
+            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+            st.caption("Acumulados só são exibidos quando a leitura é recente e homologada. Ausência de leitura NÃO significa 0 mm. Horários conforme informados pela rede.")
+        else:
+            st.info("Nenhuma estação próxima disponível na resposta da API. Isso não significa ausência de chuva.")
+    else:
+        st.caption("Consulta externa opcional para reduzir requisições. Atualização de cache a cada 5 minutos.")
+    st.markdown("[Rede Hidrometeorológica da Defesa Civil RS](https://redehidrometeorologica.defesacivil.rs.gov.br/) · [Documentação da API](https://sistemas.defesacivil.rs.gov.br/api-redehidrometeorologica)")
     st.divider()
     st.subheader("Rede observacional próxima · Ajuricaba e Ijuí")
     st.caption("Fontes adicionais para conferência independente. Estes links NÃO substituem a observação B843, não integram o consenso dos modelos e não são leituras automáticas deste aplicativo.")
