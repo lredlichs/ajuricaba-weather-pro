@@ -1,10 +1,10 @@
 {
-  "generated_utc": "2026-12-12T16:12:20.428504+00:00",
+  "generated_utc": "2026-12-13T07:45:19.241423+00:00",
   "models": [
-    "ecmwf_ifs",
     "ncep_gfs_global",
-    "cmc_gem_gdps",
-    "icon_global"
+    "icon_global",
+    "ecmwf_ifs",
+    "cmc_gem_gdps"
   ],
   "errors": {},
   "valid_hours": 192,
