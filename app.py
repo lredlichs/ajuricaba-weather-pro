@@ -805,6 +805,28 @@ with station_tab:
     st.caption("Medições atrasadas são exibidas apenas como histórico. Nenhum dado de outro município, previsão ou reanálise é apresentado como observação B843.")
     st.markdown("[Consultar estação oficial INMET](https://tempo.inmet.gov.br/TabelaEstacoes/B843)")
 
+    st.divider()
+    st.subheader("Rede observacional próxima · Ajuricaba e Ijuí")
+    st.caption("Fontes adicionais para conferência independente. Estes links NÃO substituem a observação B843, não integram o consenso dos modelos e não são leituras automáticas deste aplicativo.")
+    nearby_sources = [
+        {"Local": "Ajuricaba · Linha 26", "Estação": "SIMAGRORS064-FETAG",
+         "Rede": "WeatherLink / Estações RS", "Identificador": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
+         "Estado no aplicativo": "Consulta externa; horário e leitura devem ser conferidos"},
+        {"Local": "Ijuí · Pé de Oliva, Floresta", "Estação": "Pé de Oliva",
+         "Rede": "Weather Underground / Estações RS", "Identificador": "IIJU3",
+         "Estado no aplicativo": "Consulta externa; horário e leitura devem ser conferidos"},
+        {"Local": "Ijuí · Arroio Leão", "Estação": "Arroio Leão",
+         "Rede": "Weather Underground / Estações RS", "Identificador": "IIJU7",
+         "Estado no aplicativo": "Consulta externa; horário e leitura devem ser conferidos"},
+        {"Local": "Ijuí · pluviômetros", "Estação": "Rede Cemaden",
+         "Rede": "Cemaden / Mapa Interativo", "Identificador": "Consultar equipamentos no mapa",
+         "Estado no aplicativo": "Dados brutos; atualização e localização dependem de conferência"},
+    ]
+    st.dataframe(pd.DataFrame(nearby_sources),hide_index=True,use_container_width=True)
+    st.markdown("[Estações RS — observações particulares](https://www.estacoesrs.com/estacoes) · [Cemaden — mapa e pluviômetros](https://mapainterativo.cemaden.gov.br/)")
+    st.info("Para validar chuva local: confira a data/hora da leitura, acumulação diária em mm, proximidade real da estação e continuidade das medições. Uma estação em Ijuí pode registrar chuva enquanto Ajuricaba permanece seca.")
+
+
 
 with radar_tab:
     st.subheader("Radar meteorológico · Noroeste do RS")
