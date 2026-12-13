@@ -9,6 +9,7 @@ from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collec
 from collect import read_json, frame_payload
 from sky import collect_sky
 from station_live import read_observations
+from line26_live import get_recent_observation
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -805,6 +806,35 @@ with station_tab:
     st.caption("Medições atrasadas são exibidas apenas como histórico. Nenhum dado de outro município, previsão ou reanálise é apresentado como observação B843.")
     st.markdown("[Consultar estação oficial INMET](https://tempo.inmet.gov.br/TabelaEstacoes/B843)")
 
+    st.divider()
+    st.subheader("Linha 26 · leitura autorizada WeatherLink")
+    st.caption("Observação independente da B843. Consulta opcional à API WeatherLink v2; exige conta com permissão para a estação.")
+    try:
+        weatherlink = st.secrets.get("weatherlink", {})
+        api_key = weatherlink.get("api_key")
+        api_secret = weatherlink.get("api_secret")
+    except Exception:
+        api_key = api_secret = None
+    if api_key and api_secret:
+        @st.cache_data(ttl=300, show_spinner=False)
+        def _line26_cached(key, secret):
+            return get_recent_observation(key, secret)
+        line26 = _line26_cached(api_key, api_secret)
+        st.write("**Situação:**", line26.get("state", "Indisponível"))
+        if line26.get("state") == "Recente":
+            st.caption("Medição: " + localtime(line26.get("observed_utc"))
+                       + " · Origem: WeatherLink v2 · Separada do consenso meteorológico.")
+            amount = line26.get("rain_today_mm")
+            rate = line26.get("rain_rate_mm_h")
+            c1, c2 = st.columns(2)
+            c1.metric("Acumulado informado pelo sensor", fmt(amount, " mm", 2))
+            c2.metric("Intensidade informada", fmt(rate, " mm/h", 2))
+            st.caption("O período do acumulado depende da configuração e do campo enviado pela estação; não presumir dia civil de Ajuricaba.")
+        else:
+            st.info("Não há observação recente de chuva autorizada. Nenhum valor zero foi presumido.")
+    else:
+        st.info("Integração preparada, ainda sem credenciais autorizadas. O painel não mostra chuva fictícia nem usa esta fonte na previsão.")
+        st.caption("Configuração reservada ao responsável: Streamlit Secrets [weatherlink], com api_key e api_secret. Não publique credenciais no GitHub.")
     st.divider()
     st.subheader("Rede observacional próxima · Ajuricaba e Ijuí")
     st.caption("Fontes adicionais para conferência independente. Estes links NÃO substituem a observação B843, não integram o consenso dos modelos e não são leituras automáticas deste aplicativo.")
