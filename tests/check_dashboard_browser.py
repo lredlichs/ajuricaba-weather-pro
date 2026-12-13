@@ -53,6 +53,12 @@ def check_layout(browser,width,height,label):
     page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1)
     page.goto(URL,wait_until="domcontentloaded")
     page.locator(".wx-shell").wait_for(timeout=60000)
+    page.locator(".wx-local-temperature").wait_for(timeout=60000)
+    assert page.locator(".wx-forecast-origin").count() == 1
+    assert "Temperatura prevista" in page.locator(".wx-forecast-origin").inner_text()
+    assert "Temperatura medida" in page.locator(".wx-local-temperature").inner_text()
+    # CI has no WeatherLink credentials. Never present invented measured values.
+    assert "Indisponível" in page.locator(".wx-local-temperature").inner_text()
     page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-station-compact").wait_for(timeout=60000)
     page.evaluate("document.fonts.ready")
