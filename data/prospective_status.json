@@ -1,24 +1,24 @@
 {
-  "generated_utc": "2026-12-13T08:34:40.039159+00:00",
+  "generated_utc": "2026-12-13T15:56:20.585475+00:00",
   "models": [
-    "ecmwf_ifs",
     "ncep_gfs_global",
+    "ecmwf_ifs",
     "ecmwf_aifs025_single",
-    "icon_global",
     "cmc_gem_gdps",
-    "ukmo_global_deterministic_10km",
-    "jma_gsm"
+    "icon_global",
+    "jma_gsm",
+    "ukmo_global_deterministic_10km"
   ],
   "errors": {},
   "coverage": {
-    "ecmwf_ifs": {
+    "ncep_gfs_global": {
       "temperature_2m": 174,
       "precipitation": 174,
       "relative_humidity_2m": 174,
       "wind_speed_10m": 174,
       "wind_gusts_10m": 174
     },
-    "ncep_gfs_global": {
+    "ecmwf_ifs": {
       "temperature_2m": 174,
       "precipitation": 174,
       "relative_humidity_2m": 174,
@@ -32,13 +32,6 @@
       "wind_speed_10m": 174,
       "wind_gusts_10m": 0
     },
-    "icon_global": {
-      "temperature_2m": 159,
-      "precipitation": 159,
-      "relative_humidity_2m": 159,
-      "wind_speed_10m": 159,
-      "wind_gusts_10m": 159
-    },
     "cmc_gem_gdps": {
       "temperature_2m": 174,
       "precipitation": 174,
@@ -46,12 +39,12 @@
       "wind_speed_10m": 174,
       "wind_gusts_10m": 174
     },
-    "ukmo_global_deterministic_10km": {
-      "temperature_2m": 147,
-      "precipitation": 147,
-      "relative_humidity_2m": 147,
-      "wind_speed_10m": 147,
-      "wind_gusts_10m": 147
+    "icon_global": {
+      "temperature_2m": 152,
+      "precipitation": 152,
+      "relative_humidity_2m": 152,
+      "wind_speed_10m": 152,
+      "wind_gusts_10m": 152
     },
     "jma_gsm": {
       "temperature_2m": 174,
@@ -59,9 +52,16 @@
       "relative_humidity_2m": 174,
       "wind_speed_10m": 174,
       "wind_gusts_10m": 0
+    },
+    "ukmo_global_deterministic_10km": {
+      "temperature_2m": 152,
+      "precipitation": 152,
+      "relative_humidity_2m": 152,
+      "wind_speed_10m": 152,
+      "wind_gusts_10m": 152
     }
   },
   "state": "Previsão arquivada",
-  "snapshot": "20261213T083440039159Z.json",
-  "snapshot_count": 4
+  "snapshot": "20261213T155620585475Z.json",
+  "snapshot_count": 5
 }
