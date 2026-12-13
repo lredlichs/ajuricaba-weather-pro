@@ -621,16 +621,32 @@ station_payload=read_json(DATA/"station_latest.json")
 # Compute age at render time; a stale file cannot imply live measurements.
 html(station_card(station_payload,now,compact=True))
 
-overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão + radar", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
+overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
-    html('<div class="wx-forecast-header"><b>Próximos 7 dias</b><span>Toque em um dia para consultar a chuva</span></div>')
-    picked = selected_day_from_url()
-    html(mini_week(picked))
-    if picked is not None:
-        html(mini_rain_detail(picked))
-        with st.expander("Previsão por hora do dia escolhido", expanded=False):
-            html(detailed_day(picked))
-    st.caption("Valores previstos. Hoje inclui somente horas futuras completas; horas sem dados aparecem como indisponíveis.")
+    html('<div class="wx-section-heading">Previsão para os próximos 7 dias'
+         '<span class="wx-legend"><span class="wx-wet"><i></i>Chuva</span>'
+         '<span class="wx-rain-heavy"><i></i>25+ mm/dia</span>'
+         '<span class="wx-rain-very"><i></i>50+ mm/dia</span></span></div>')
+    html(daily_table())
+    html('<div class="wx-note">Madrugada 00–06h · Manhã 06–12h · Tarde 12–18h · Noite 18–24h. '
+         'Em cada período: temperatura média e chuva acumulada. * Hoje: somente horas futuras completas. '
+         'Chuva diária: âmbar ≥25 mm, coral ≥50 mm; barras até 50 mm. Por período: âmbar ≥10 mm e coral ≥25 mm. '
+         'Cores indicam volume previsto, não alerta oficial. Vento = maior velocidade horária. — = indisponível.</div>')
+    st.markdown("**Previsão detalhada por hora**")
+    day = st.selectbox("Escolha o dia",days,format_func=lambda d:f"{day_name(d)} · {d:%d/%m}",key="detail_day")
+    html(detailed_day(day))
+    html('<div class="wx-note">Chuva refere-se à hora que começa no horário exibido. Probabilidade horária somente quando calibrada. '
+         'Símbolos são estimativas de chuva/nebulosidade, não confirmação de tempestades. Concordância entre famílias não é probabilidade de acerto; a faixa não é intervalo de confiança.</div>')
+    if sky_updated and C.get("cloud_cover",pd.Series(dtype=float)).notna().any():
+        source_names = sorted(set(C.loc[C["cloud_cover"].notna(),"source"].dropna()))
+        st.caption("Nebulosidade complementar, sem calibração local: " + " · ".join(source_names) + f". Coleta {localtime(sky_updated)}. As fontes alternativas não alteram chuva, temperatura ou pesos.")
+    else:
+        st.caption("Nebulosidade complementar indisponível. Símbolo de gota riscada indica ausência de chuva relevante, não céu aberto.")
+    if sky_errors:
+        with st.expander("Diagnóstico da nebulosidade"):
+            st.json(sky_errors)
+    st.caption("Previsões, não medições atuais. Consulte os [avisos oficiais do INMET](https://alertas2.inmet.gov.br/).")
+
     st.markdown("---")
     html('<div class="wx-radar-header"><b>Radar meteorológico · Windy</b><span>Ajuricaba/RS · imagens de chuva</span></div>')
     radar_source = st.radio("Radar", ["Windy", "RainViewer"], key="home_radar_source",
