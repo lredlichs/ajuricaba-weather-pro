@@ -12,6 +12,7 @@ from station_live import read_observations
 from line26_live import get_recent_observation
 from defesa_rs_live import get_nearby
 from regional_rain_context import regional_references
+from forecast_attention import evaluate_attention
 from regional_rain_archive import recent_history, read_json as read_regional_json
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
@@ -141,6 +142,34 @@ section[data-testid="stMain"] .block-container{padding-top:4.5rem!important}
  .wx-period-data{flex-direction:column;align-items:center;gap:1px}
  .wx-station-inline{font-size:.69rem}
 }
+
+/* Compact home with seven actionable daily weather cards. */
+.wx-forecast-header,.wx-radar-header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;margin:4px 0 9px}
+.wx-forecast-header b,.wx-radar-header b{font-size:1.02rem;color:#eff8ff}
+.wx-forecast-header span,.wx-radar-header span{font-size:.73rem;color:#b1c8d9}
+.wx-mini-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;margin:0 0 8px}
+.wx-mini-day{min-width:0;min-height:111px;background:linear-gradient(150deg,#162b42,#172c42);border:1px solid #34516b;border-radius:13px;padding:9px 4px;display:flex;align-items:center;justify-content:space-between;flex-direction:column;gap:3px;text-decoration:none!important;color:#eef8ff!important;text-align:center}
+.wx-mini-day:hover{background:#1d3c55;border-color:#79dcef}
+.wx-mini-day:focus-visible{outline:3px solid #91e0cb;outline-offset:2px}
+.wx-mini-day.chosen{background:#1c4054;border-color:#78dfed}
+.wx-mini-day .daytitle{font-weight:740;font-size:.8rem}
+.wx-mini-day .daydate{font-size:.68rem;color:#a9c7d8}
+.wx-mini-day .dayicon{height:30px;display:flex;align-items:center;justify-content:center}
+.wx-mini-day .dayicon .wx-symbol svg{height:31px;width:31px}
+.wx-mini-day .daytemps{font-weight:700;font-size:.82rem;white-space:nowrap}
+.wx-mini-day .daytemps em{font-style:normal;color:#ffcb85}
+.wx-mini-day .dayopen{font-size:.65rem;color:#9cd5e9}
+.wx-clicked-rain{margin:8px 0 12px;padding:12px;border-radius:12px;background:#132d43;border:1px solid #376581}
+.wx-clicked-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.wx-clicked-heading strong{font-size:.93rem;color:#f0f9ff}
+.wx-clicked-heading b{font-size:1.37rem;color:#89e2fa}
+.wx-clicked-rain small{color:#abc9db;font-size:.72rem}
+.wx-rain-period-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:11px}
+.wx-rain-period-grid>div{border:1px solid #35566d;border-radius:8px;background:#14283e;padding:8px}
+.wx-rain-period-grid span{display:block;color:#b1cade;font-size:.69rem}
+.wx-rain-period-grid b{font-size:.89rem}
+@media(max-width:900px){.wx-mini-days{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:7px;padding:2px 2px 11px;scrollbar-width:thin}.wx-mini-day{flex:0 0 107px;scroll-snap-align:start}}
+@media(max-width:470px){.wx-rain-period-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -433,6 +462,67 @@ def day_name(day):
     return "Hoje*" if day == local_today else ("Amanhã" if day == local_today+pd.Timedelta(days=1) else SHORT_DAYS[day.weekday()])
 
 
+
+def selected_day_from_url():
+    """One optional day query parameter, so mobile clicks open that day's rain."""
+    value = st.query_params.get("dia", "")
+    if not isinstance(value, str):
+        return None
+    return next((d for d in days if d.strftime("%Y-%m-%d") == value), None)
+
+
+def mini_week(selected):
+    cards = []
+    for d in days:
+        first = max(d, start)
+        n = max(0, int((d + pd.Timedelta(days=1) - first) / H))
+        temps = interval(T, first, n)
+        rain = interval(R, first, n, rain=True)
+        amount = stat(rain, "sum")
+        clouds, daylight = sky_interval(first, n)
+        kind, desc = sky_kind(amount, stat(rain, "max"), clouds, daylight)
+        today = d == now.tz_convert(TZ).normalize()
+        chosen = selected is not None and d == selected
+        label = "Hoje" if today else day_name(d)
+        low, high = fmt(stat(temps, "min"), "°"), fmt(stat(temps, "max"), "°")
+        classes = "wx-mini-day" + (" chosen" if chosen else "")
+        cards.append(
+            f'<a class="{classes}" href="?dia={d:%Y-%m-%d}#chuva-dia" '
+            f'aria-label="{escape(label)} {d:%d/%m}: detalhes de chuva" '
+            f'{"aria-current=page" if chosen else ""}>'
+            f'<span class="daytitle">{escape(label)}</span>'
+            f'<span class="daydate">{d:%d/%m}</span>'
+            f'<span class="dayicon">{symbol(kind, desc)}</span>'
+            f'<span class="daytemps">{low} / <em>{high}</em></span>'
+            f'<span class="dayopen">{"Selecionado" if chosen else "Ver chuva"}</span></a>'
+        )
+    return '<nav class="wx-mini-days" aria-label="Escolher dia para abrir chuva prevista">' + "".join(cards) + '</nav>'
+
+
+def mini_rain_detail(d):
+    first = max(d, start)
+    end = d + pd.Timedelta(days=1)
+    n = max(0, int((end - first) / H))
+    rain = interval(R, first, n, rain=True)
+    total = stat(rain, "sum")
+    blocks = []
+    for i, label in enumerate(PERIODS):
+        a = max(first, d + pd.Timedelta(hours=i*6))
+        b = d + pd.Timedelta(hours=(i+1)*6)
+        count = max(0, int((b-a)/H))
+        hourly = interval(R, a, count, rain=True)
+        mm = stat(hourly, "sum") if count else np.nan
+        blocks.append(f'<div><span>{escape(label)} · {i*6:02d}–{(i+1)*6:02d}h</span><b>{fmt(mm, " mm", 1)}</b></div>')
+    note = "Apenas horas futuras completas" if d == now.tz_convert(TZ).normalize() else "Dia completo"
+    return (
+        f'<section id="chuva-dia" class="wx-clicked-rain">'
+        f'<div class="wx-clicked-heading"><strong>💧 Chuva em {escape(day_name(d).replace("*", ""))} · {d:%d/%m}</strong>'
+        f'<b>{fmt(total, " mm", 1)}</b></div>'
+        f'<small>{note} · {int(rain.notna().sum())}/{n} horas cobertas · volume previsto, não observado</small>'
+        f'<div class="wx-rain-period-grid">{"".join(blocks)}</div></section>'
+    )
+
+
 def daily_table():
     periods_head = ''.join(f'<div class="wx-period wx-p{i}" role="columnheader">{label}</div>' for i,label in enumerate(PERIODS))
     rows = ['<div class="wx-week-row wx-week-head" role="row"><div class="wx-daycell" role="columnheader">Dia</div>'
@@ -531,31 +621,54 @@ station_payload=read_json(DATA/"station_latest.json")
 # Compute age at render time; a stale file cannot imply live measurements.
 html(station_card(station_payload,now,compact=True))
 
-overview, radar_tab, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Radar", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
+overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão + radar", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
-    html('<div class="wx-section-heading">Previsão para os próximos 7 dias'
-         '<span class="wx-legend"><span class="wx-wet"><i></i>Chuva</span>'
-         '<span class="wx-rain-heavy"><i></i>25+ mm/dia</span>'
-         '<span class="wx-rain-very"><i></i>50+ mm/dia</span></span></div>')
-    html(daily_table())
-    html('<div class="wx-note">Madrugada 00–06h · Manhã 06–12h · Tarde 12–18h · Noite 18–24h. '
-         'Em cada período: temperatura média e chuva acumulada. * Hoje: somente horas futuras completas. '
-         'Chuva diária: âmbar ≥25 mm, coral ≥50 mm; barras até 50 mm. Por período: âmbar ≥10 mm e coral ≥25 mm. '
-         'Cores indicam volume previsto, não alerta oficial. Vento = maior velocidade horária. — = indisponível.</div>')
-    st.markdown("**Previsão detalhada por hora**")
-    day = st.selectbox("Escolha o dia",days,format_func=lambda d:f"{day_name(d)} · {d:%d/%m}",key="detail_day")
-    html(detailed_day(day))
-    html('<div class="wx-note">Chuva refere-se à hora que começa no horário exibido. Probabilidade horária somente quando calibrada. '
-         'Símbolos são estimativas de chuva/nebulosidade, não confirmação de tempestades. Concordância entre famílias não é probabilidade de acerto; a faixa não é intervalo de confiança.</div>')
-    if sky_updated and C.get("cloud_cover",pd.Series(dtype=float)).notna().any():
-        source_names = sorted(set(C.loc[C["cloud_cover"].notna(),"source"].dropna()))
-        st.caption("Nebulosidade complementar, sem calibração local: " + " · ".join(source_names) + f". Coleta {localtime(sky_updated)}. As fontes alternativas não alteram chuva, temperatura ou pesos.")
+    html('<div class="wx-forecast-header"><b>Próximos 7 dias</b><span>Toque em um dia para consultar a chuva</span></div>')
+    picked = selected_day_from_url()
+    html(mini_week(picked))
+    if picked is not None:
+        html(mini_rain_detail(picked))
+        with st.expander("Previsão por hora do dia escolhido", expanded=False):
+            html(detailed_day(picked))
+    st.caption("Valores previstos. Hoje inclui somente horas futuras completas; horas sem dados aparecem como indisponíveis.")
+    st.markdown("---")
+    html('<div class="wx-radar-header"><b>Radar meteorológico · Windy</b><span>Ajuricaba/RS · imagens de chuva</span></div>')
+    radar_source = st.radio("Radar", ["Windy", "RainViewer"], key="home_radar_source",
+                            horizontal=True, label_visibility="collapsed")
+    if radar_source == "Windy":
+        windy_embed = ("https://embed.windy.com/embed2.html"
+                       "?lat=-28.2208&lon=-53.6736&detailLat=-28.2208&detailLon=-53.6736"
+                       "&width=960&height=520&zoom=8&level=surface&overlay=radar&product=radar"
+                       "&menu=&message=&marker=true&calendar=now&pressure=&type=map"
+                       "&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1")
+        component_iframe(windy_embed, height=490, scrolling=False)
+        st.caption("Radar Windy incorporado, centrado em Ajuricaba. A cobertura e o período exibidos são definidos pelo Windy.")
     else:
-        st.caption("Nebulosidade complementar indisponível. Símbolo de gota riscada indica ausência de chuva relevante, não céu aberto.")
-    if sky_errors:
-        with st.expander("Diagnóstico da nebulosidade"):
-            st.json(sky_errors)
-    st.caption("Previsões, não medições atuais. Consulte os [avisos oficiais do INMET](https://alertas2.inmet.gov.br/).")
+        try:
+            map_html = (Path(__file__).resolve().parent / "radar.html").read_text(encoding="utf-8")
+            component_html(map_html, height=560, scrolling=False)
+        except OSError:
+            st.warning("Mapa RainViewer indisponível.")
+    st.markdown("[Abrir Windy completo e seus alertas](https://www.windy.com/-Weather-radar-radar?radar,-28.221,-53.674,8)"
+                " · [RainViewer](https://www.rainviewer.com/)")
+    st.caption("O radar é uma observação regional, não uma previsão de milímetros. Ausência de ecos não garante ausência de chuva.")
+    st.markdown("**Atenção para as próximas 24 horas**")
+    attention = evaluate_attention(
+        r24.tolist(), g24.tolist(), age
+    )
+    if attention["status"] == "atenção":
+        for signal in attention["signals"]:
+            st.warning(f"**{signal['label']}:** {fmt(signal['value'], '', 1)} {signal['unit']} (previsão experimental)")
+    elif attention["status"] == "sem_limite_atingido":
+        st.info("Nenhum limite experimental atingido nos dados disponíveis. Isso não significa ausência de risco.")
+    else:
+        st.info("Avisos experimentais indisponíveis: previsão desatualizada ou incompleta.")
+    st.caption("Estes são sinais do nosso algoritmo, NÃO notificações do Windy nem avisos oficiais."
+               " Critérios: 15 mm em 6h, 35 mm em 24h ou rajadas de 60 km/h.")
+    st.markdown("[Consultar meus alertas no Windy](https://www.windy.com/)"
+                " · [Avisos oficiais INMET](https://alertas2.inmet.gov.br/)"
+                " · [Defesa Civil RS](https://www.defesacivil.rs.gov.br/)")
+
 
 with summary:
     st.subheader("Chuva regional observada × previsão de Ajuricaba")
@@ -948,17 +1061,3 @@ with station_tab:
 
 
 
-with radar_tab:
-    st.subheader("Radar meteorológico · Noroeste do RS")
-    st.caption("Imagens observadas de precipitação, independentes da previsão dos sete modelos. Círculo de 50 km em torno de Ajuricaba, para referência de distância; não indica alcance de radar nem alerta.")
-    if st.toggle("Carregar mapa animado",key="radar_enabled",help="Carrega as imagens externas somente quando solicitado."):
-        try:
-            radar_html=(Path(__file__).resolve().parent/"radar.html").read_text(encoding="utf-8")
-            component_html(radar_html,height=600,scrolling=True)
-        except OSError:
-            st.warning("Arquivo do radar indisponível. Utilize as fontes externas abaixo.")
-    else:
-        st.info("Ative o mapa para acompanhar o mosaico de radar, as imagens anteriores e a cobertura.")
-    st.caption("RainViewer: mosaico de imagens anteriores, aproximadamente a cada 10 minutos quando disponíveis. Zoom de origem limitado a 7; o mapa pode ampliar a imagem sem criar resolução adicional. Não é previsão de chuva futura.")
-    st.markdown("[Radar RainViewer](https://www.rainviewer.com/br/radars/brazil.html) · [REDEMET – radar oficial de Santiago](https://www.redemet.aer.mil.br/) · [Avisos oficiais INMET](https://alertas2.inmet.gov.br/)")
-    st.warning("A cobertura local e a transmissão dos radares podem falhar. Não utilize ausência de ecos como garantia de tempo seguro. Acompanhe os avisos oficiais.")
