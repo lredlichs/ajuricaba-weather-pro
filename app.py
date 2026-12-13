@@ -9,7 +9,7 @@ from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collec
 from collect import read_json, frame_payload
 from sky import collect_sky
 from station_live import read_observations
-from line26_live import get_recent_observation
+from line26_live import get_recent_observation, current_temperature
 from defesa_rs_live import get_nearby
 from regional_rain_context import regional_references
 from forecast_attention import evaluate_attention
@@ -321,6 +321,23 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
   .wx-week-wind{font-size:.76rem}
   .wx-note{font-size:.77rem}
 }
+
+/* Distinguish station-measured outdoor temperature from modeled forecasts. */
+.wx-forecast-origin{font-size:.73rem;color:#d4e9f8;line-height:1.3;margin:2px 0 3px;font-weight:650}
+.wx-local-temperature{
+  display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;
+  margin:3px 0 9px;padding:9px 12px;background:#0b3043cc;
+  border:1px solid #5790a8;border-radius:10px;color:#f7fdff;
+}
+.wx-local-temperature-label{font-size:.78rem;font-weight:760;letter-spacing:.01em;color:#e8f9ff}
+.wx-local-temperature-meta{font-size:.72rem;color:#cfebf7;line-height:1.45}
+.wx-local-temperature-value{font-size:1.47rem;font-weight:800;color:#a0f4d8;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wx-local-temperature-value.wx-unavailable{font-size:1.07rem;color:#d7e6ef}
+@media(max-width:500px){
+  .wx-local-temperature{padding:9px 10px}
+  .wx-local-temperature-value{font-size:1.34rem}
+  .wx-local-temperature-meta{font-size:.69rem}
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -589,6 +606,45 @@ policy_tip = "UKMO: temperatura, umidade e rajadas; JMA: vento. Uso seletivo por
 source_html = (f'<div class="wx-source-line"><span class="wx-count {"wx-sources-ok" if active_count == 7 and age <= 8 else "wx-sources-partial"}">{active_count}/7 fontes coletadas</span>'
                f'<span class="wx-count wx-trial" title="{escape(policy_tip)}">{"Uso seletivo" if policy_live else "Coleta anterior"}</span></div>')
 
+# Local measurements are queried independently of the modeled forecast.
+# WeatherLink access requires station permissions and secrets; never invent a reading.
+try:
+    weatherlink_secrets = st.secrets.get("weatherlink", {})
+    line26_api_key = weatherlink_secrets.get("api_key")
+    line26_api_secret = weatherlink_secrets.get("api_secret")
+except Exception:
+    line26_api_key = line26_api_secret = None
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def _line26_cached(api_key, api_secret):
+    return get_recent_observation(api_key, api_secret)
+
+
+line26 = (_line26_cached(line26_api_key, line26_api_secret)
+          if line26_api_key and line26_api_secret
+          else {"state": "Credenciais nao configuradas"})
+local_temp, local_temp_time = current_temperature(line26, now=now)
+if local_temp is not None:
+    local_temp_value = fmt(local_temp, " °C", 1)
+    local_temp_meta = "Medida em " + localtime(local_temp_time) + " · WeatherLink · até 30 min"
+    local_temp_class = "wx-local-temperature-value"
+elif line26_api_key and line26_api_secret:
+    local_temp_value = "Indisponível"
+    local_temp_meta = "Sem temperatura medida recente nesta consulta · " + str(line26.get("state", "indisponível"))
+    local_temp_class = "wx-local-temperature-value wx-unavailable"
+else:
+    local_temp_value = "Indisponível"
+    local_temp_meta = "Acesso autorizado ao WeatherLink ainda não configurado"
+    local_temp_class = "wx-local-temperature-value wx-unavailable"
+
+local_temp_html = (
+    '<div class="wx-local-temperature" role="group" aria-label="Temperatura realmente medida na Linha 26">'
+    '<div><div class="wx-local-temperature-label">🌡️ Temperatura medida · Linha 26 (Ajuricaba)</div>'
+    f'<div class="wx-local-temperature-meta">{escape(local_temp_meta)}</div></div>'
+    f'<strong class="{local_temp_class}">{escape(local_temp_value)}</strong></div>'
+)
+
 metrics = [("💧","Chuva em 24h",fmt(rain24," mm",1)),("◉","Umidade",fmt(u24.iloc[0],"%")),
            ("↝","Vento",fmt(w24.iloc[0]," km/h")),("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
 metric_classes = ["wx-metric-rain","wx-metric-humidity","wx-metric-wind",
@@ -599,9 +655,10 @@ html(f'<section class="wx-shell"><div class="wx-head"><div>'
      f'<div class="wx-brand">WEATHER PRO · MULTIMODELOS</div><div class="wx-city">Ajuricaba / RS</div></div>'
      f'<div class="wx-update">Coleta {localtime(generated)} · Brasília{source_html}</div></div>'
      f'<div class="wx-overview"><div class="wx-now">{icon}<div><div class="wx-temp {temperature_class(t24.iloc[0])}">{fmt(t24.iloc[0],"°C")}</div>'
+     f'<div class="wx-forecast-origin">Temperatura prevista · modelos · próxima hora</div>'
      f'<div class="wx-label">{escape(label)}</div>'
      f'<div class="wx-sub">Previsão {start:%d/%m às %Hh} · {fmt(low,"°")} / {fmt(high,"°")} em 24h</div></div></div>'
-     f'<div class="wx-metrics">{metrics_html}</div></div>{range_html}</section>')
+     f'<div class="wx-metrics">{metrics_html}</div></div>{local_temp_html}{range_html}</section>')
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
@@ -1105,41 +1162,36 @@ with station_tab:
 
     st.divider()
     st.subheader("Linha 26 · leitura autorizada WeatherLink")
-    st.caption("Observação independente da B843. Consulta opcional à API WeatherLink v2; exige conta com permissão para a estação.")
-    try:
-        weatherlink = st.secrets.get("weatherlink", {})
-        api_key = weatherlink.get("api_key")
-        api_secret = weatherlink.get("api_secret")
-    except Exception:
-        api_key = api_secret = None
-    if api_key and api_secret:
-        @st.cache_data(ttl=300, show_spinner=False)
-        def _line26_cached(key, secret):
-            return get_recent_observation(key, secret)
-        line26 = _line26_cached(api_key, api_secret)
-        st.write("**Situação:**", line26.get("state", "Indisponível"))
-        if line26.get("state") == "Recente":
-            st.caption("Medição: " + localtime(line26.get("observed_utc"))
-                       + " · Origem: WeatherLink v2 · Separada do consenso meteorológico.")
-            amount = line26.get("rain_today_mm")
-            rate = line26.get("rain_rate_mm_h")
-            c1, c2 = st.columns(2)
-            c1.metric("Acumulado diário informado", fmt(amount, " mm", 2))
-            c2.metric("Intensidade atual informada", fmt(rate, " mm/h", 2))
-            c3, c4 = st.columns(2)
-            c3.metric("Últimos 15 minutos", fmt(line26.get("rain_15m_mm"), " mm", 2))
-            c4.metric("Últimos 60 minutos", fmt(line26.get("rain_60m_mm"), " mm", 2))
-            if line26.get("age_minutes") is not None:
-                st.caption(f"Idade da última leitura: {line26['age_minutes']:.0f} min · máximo permitido 30 min.")
-            st.caption("Acumulado diário omitido se a leitura pertence a outro dia local. A definição de dia depende do sensor; confirme sua configuração na WeatherLink.")
-            with st.expander("Campos e identificação da leitura WeatherLink"):
-                st.json({"sensor_lsid": line26.get("sensor_lsid"),
-                         "source_fields": line26.get("source_fields", {})})
-        else:
-            st.info("Não há observação recente de chuva autorizada. Nenhum valor zero foi presumido.")
+    st.caption("Observações externas da Linha 26, independentes da B843 e dos sete modelos. A API WeatherLink requer permissão expressa para esta estação.")
+    st.write("**Situação da consulta:**", line26.get("state", "Indisponível"))
+    if local_temp is not None:
+        st.metric("Temperatura externa medida", fmt(local_temp, " °C", 1))
+        st.caption("Horário da temperatura: " + localtime(local_temp_time) + " · Fonte: WeatherLink v2")
     else:
-        st.info("Integração preparada, ainda sem credenciais autorizadas. O painel não mostra chuva fictícia nem usa esta fonte na previsão.")
-        st.caption("Configuração reservada ao responsável: Streamlit Secrets [weatherlink], com api_key e api_secret. Não publique credenciais no GitHub.")
+        st.info("Temperatura externa local não disponível. O painel nunca troca uma medição ausente pela previsão dos modelos.")
+
+    rain_available = any(line26.get(field) is not None for field in
+                         ("rain_today_mm", "rain_rate_mm_h", "rain_15m_mm", "rain_60m_mm"))
+    if line26.get("state") == "Recente" and rain_available:
+        if line26.get("observed_utc"):
+            st.caption("Horário das observações de chuva: " + localtime(line26["observed_utc"]))
+        rain_cols = st.columns(2)
+        rain_cols[0].metric("Acumulado diário informado", fmt(line26.get("rain_today_mm"), " mm", 2))
+        rain_cols[1].metric("Intensidade informada", fmt(line26.get("rain_rate_mm_h"), " mm/h", 2))
+        rain_cols = st.columns(2)
+        rain_cols[0].metric("Últimos 15 minutos", fmt(line26.get("rain_15m_mm"), " mm", 2))
+        rain_cols[1].metric("Últimos 60 minutos", fmt(line26.get("rain_60m_mm"), " mm", 2))
+        st.caption("Acumulado diário não exibido se pertence a outro dia local. Valores dependem da configuração do sensor.")
+    else:
+        st.caption("Sem observação recente de chuva nesta conexão; campo indisponível não significa 0 mm.")
+    if line26_api_key and line26_api_secret:
+        with st.expander("Identificação dos sensores e origem dos campos"):
+            st.json({"rain_sensor_lsid": line26.get("sensor_lsid"),
+                     "temperature_sensor_lsid": line26.get("temperature_sensor_lsid"),
+                     "temperature_source_field": line26.get("temperature_source_field"),
+                     "source_fields": line26.get("source_fields", {})})
+    else:
+        st.caption("Para ativar o acesso, o responsável deve configurar [weatherlink] api_key e api_secret nos Secrets do Streamlit. Nunca incluir chaves no GitHub.")
     st.divider()
     st.subheader("Defesa Civil RS · chuva observada nas proximidades")
     st.caption("Estações públicas em raio de 90 km, ordenadas pela distância até Ajuricaba. Cada leitura mantém seu município de origem. Não substitui a medição local.")
