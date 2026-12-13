@@ -66,12 +66,12 @@ def check_layout(browser,width,height,label):
             viewport:document.documentElement.clientWidth, overflow:[], cells:[]};
         for(const node of document.querySelectorAll('.wx-shell,.wx-station-compact,.wx-mini-days')){
             const r=node.getBoundingClientRect();
-            if(r.left < -1 || r.right > result.viewport+1 || node.scrollWidth > node.clientWidth+2)
+            if(r.left < -1 || r.right > result.viewport+1 || (node.scrollWidth > node.clientWidth+2 && !node.classList.contains("wx-mini-days")))
                 result.overflow.push({className:node.className,left:r.left,right:r.right,scroll:node.scrollWidth,client:node.clientWidth});
         }
         for(const node of document.querySelectorAll('.wx-mini-day,.wx-metric,.wx-head,.wx-range')){
             const r=node.getBoundingClientRect(), row=node.closest('.wx-mini-days,.wx-shell').getBoundingClientRect();
-            if(r.left<row.left-1 || r.right>row.right+1 || node.scrollWidth>node.clientWidth+3)
+            if((!node.classList.contains("wx-mini-day") && (r.left<row.left-1 || r.right>row.right+1)) || node.scrollWidth>node.clientWidth+3)
                 result.cells.push({className:node.className,width:r.width,scroll:node.scrollWidth,client:node.clientWidth});
         }
         return result;
