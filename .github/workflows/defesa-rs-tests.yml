@@ -31,3 +31,29 @@ jobs:
         run: python -m py_compile defesa_rs_live.py test_defesa_rs_live.py app.py
       - name: Run offline tests
         run: python -m unittest -v test_defesa_rs_live.py
+      - name: Probe public provider once (non-blocking)
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import json
+          import requests
+          from defesa_rs_live import URL, TAGS_QUERY, parse_nearby
+          try:
+              response = requests.post(URL, json={"query": TAGS_QUERY}, timeout=(7, 20))
+              print("HTTP status:", response.status_code)
+              response.raise_for_status()
+              raw = response.json()
+              if raw.get("errors"):
+                  print("API returned GraphQL errors:", [e.get("extensions", {}).get("code", "UNKNOWN") for e in raw["errors"]])
+              else:
+                  meta = parse_nearby(raw)
+                  print("Nearby station count:", meta.get("station_count"))
+                  print("Parse status:", meta.get("state"))
+                  for station in meta.get("stations", []):
+                      print(json.dumps({field: station.get(field) for field in
+                          ("code", "name", "distance_km", "state", "observed_local",
+                           "rain_5m_mm", "rain_1h_mm", "rain_3h_mm", "rain_24h_mm")}, ensure_ascii=False))
+          except Exception as exc:
+              print("Provider probe failed:", type(exc).__name__)
+              raise
+          PY
