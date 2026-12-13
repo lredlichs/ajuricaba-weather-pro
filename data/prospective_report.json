@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "generated_utc": "2026-12-12T16:45:51.629557+00:00",
+  "generated_utc": "2026-12-13T15:56:23.909803+00:00",
   "station": "B843",
-  "snapshot_count": 3,
+  "snapshot_count": 5,
   "lead_window_hours": 3,
   "daily_lead_reference": "end_of_local_day",
   "first_issue": "2026-12-12T16:33:37.006364+00:00",
-  "last_issue": "2026-12-12T16:45:49.144440+00:00",
+  "last_issue": "2026-12-13T15:56:20.585475+00:00",
   "observation_last": null,
   "groups": [
     {
@@ -793,6 +793,8 @@
     }
   ],
   "notice": "Shadow trial only. Baseline is raw consensus of available original families, not the calibrated panel. No automatic promotion.",
-  "observation_sources": [],
+  "observation_sources": [
+    "INMET ZIP 2026 (extração parcial)"
+  ],
   "observation_issues": []
 }
