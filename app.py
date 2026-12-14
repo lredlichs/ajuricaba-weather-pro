@@ -10,6 +10,8 @@ from collect import read_json, frame_payload
 from sky import collect_sky
 from station_live import read_observations
 from line26_live import get_recent_observation
+from line26_public import fetch_public
+from local_weather_display import local_observations
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
 # The optional local-temperature adapter must never take down the forecast UI.
 try:
@@ -399,6 +401,17 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 .wx-week.wx-compact-week .wx-compact-view.wx-dry{color:#d1e4f0!important}
 @media(max-width:960px){.wx-week.wx-compact-week .wx-compact-view{flex:0 0 90px;text-align:right;font-size:.79rem}}
 @media(max-width:480px){.wx-week.wx-compact-week .wx-compact-view{flex-basis:81px;font-size:.72rem}}
+/* Station observations: two independent Ajuricaba sources; not forecasts. */
+.wx-local-observation-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 12px}
+.wx-local-observation{min-width:0;border:1px solid #52758e;border-radius:12px;padding:12px 14px;background:#1b3049;color:#f1f8ff}
+.wx-local-observation-head{display:flex;justify-content:space-between;align-items:center;gap:5px 10px;flex-wrap:wrap;margin-bottom:5px}
+.wx-local-observation-head strong{font-size:.91rem}
+.wx-local-observation-state{font-size:.70rem;color:#a4ecf3}
+.wx-local-observation-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.wx-local-observation-values small{display:block;color:#bfd2e2;font-size:.67rem}
+.wx-local-observation-values b{display:block;color:#f2faff;font-size:1.07rem;font-variant-numeric:tabular-nums}
+.wx-local-observation-foot{font-size:.70rem;color:#c2d5e3;margin-top:8px;line-height:1.45}
+@media(max-width:760px){.wx-local-observation-grid{grid-template-columns:1fr}.wx-local-observation{padding:10px 12px}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -685,6 +698,17 @@ def _line26_cached(api_key, api_secret):
 line26 = (_line26_cached(line26_api_key, line26_api_secret)
           if line26_api_key and line26_api_secret
           else {"state": "Credenciais nao configuradas"})
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _line26_public_cached():
+    return fetch_public()
+
+
+# No account needed; when the public station is absent, it simply stays unavailable.
+line26_public = _line26_public_cached()
+local_station_data = read_json(DATA / "station_latest.json")
+local_sources = local_observations(line26, line26_public, local_station_data, now=now)
 local_temp, local_temp_time = current_temperature(line26, now=now)
 if local_temp is not None:
     local_temp_value = fmt(local_temp, " °C", 1)
@@ -696,7 +720,7 @@ elif line26_api_key and line26_api_secret:
     local_temp_class = "wx-local-temperature-value wx-unavailable"
 else:
     local_temp_value = "Indisponível"
-    local_temp_meta = "Acesso autorizado ao WeatherLink ainda não configurado"
+    local_temp_meta = "WeatherLink direto não configurado; verificando dados públicos da Linha 26 abaixo"
     local_temp_class = "wx-local-temperature-value wx-unavailable"
 
 local_temp_html = (
@@ -834,6 +858,31 @@ def show_hourly_dialog(day):
         st.rerun()
 
 
+
+def local_station_cards(rows):
+    """Instrumental station cards for readings from Ajuricaba only."""
+    cards = []
+    for row in rows:
+        label = escape(row["label"])
+        state = escape(row["state"])
+        timestamp = localtime(row.get("timestamp")) if row.get("timestamp") else "Sem leitura válida de hoje"
+        rain = fmt(row.get("rain_today_mm"), " mm", 1)
+        temp = fmt(row.get("temperature_c"), " °C", 1)
+        hum = fmt(row.get("humidity_pct"), "%", 0)
+        source = escape(row["source"])
+        cards.append(
+            f'<section class="wx-local-observation" role="group" aria-label="{label}">'
+            f'<div class="wx-local-observation-head"><strong>📍 {label}</strong>'
+            f'<span class="wx-local-observation-state">{state}</span></div>'
+            f'<div class="wx-local-observation-values">'
+            f'<div><small>Chuva hoje</small><b>{rain}</b></div>'
+            f'<div><small>Temperatura medida</small><b>{temp}</b></div>'
+            f'<div><small>Umidade</small><b>{hum}</b></div>'
+            f'</div><div class="wx-local-observation-foot">{source} · '
+            f'{escape(timestamp)} · — significa indisponível, não 0 mm</div></section>'
+        )
+    return '<div class="wx-local-observation-grid" aria-label="Medições locais em Ajuricaba">' + ''.join(cards) + '</div>'
+
 def station_card(station,now,compact=False):
     last=station.get("last_observed_utc")
     try:
@@ -876,9 +925,14 @@ def station_card(station,now,compact=False):
             f'<div class="wx-station-foot">{escape(foot)} · Observações horárias, não previsões.</div></section>')
 
 
-station_payload=read_json(DATA/"station_latest.json")
-# Compute age at render time; a stale file cannot imply live measurements.
-html(station_card(station_payload,now,compact=True))
+station_payload=local_station_data
+# Show verified same-day observations from both Ajuricaba stations.
+# Never substitute Panambi/Ijui or a forecast for a local rain measurement.
+html(local_station_cards(local_sources))
+# Keep INMET historical link in the Station tab but avoid duplicating the stale banner.
+if not any(row.get("rain_today_mm") is not None or row.get("temperature_c") is not None
+           for row in local_sources):
+    html(station_card(station_payload,now,compact=True))
 
 overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
