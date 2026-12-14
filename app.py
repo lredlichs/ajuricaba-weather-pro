@@ -737,26 +737,6 @@ local_sources = [
 # Observations and forecasts are deliberately separate in the main header.
 station = local_sources[0] if local_sources else {}
 
-# Read the centralized observation cache; page visits never call the INMET
-# mirror directly. The scheduled collector honors rate limits.
-b843 = read_json(DATA / "b843_display.json")
-if b843.get("station") != "B843":
-    b843 = {}
-
-b843_time = b843.get("last_observed_utc")
-try:
-    stamp = pd.Timestamp(b843_time)
-    same_day = pd.notna(stamp) and stamp.tzinfo is not None and stamp.tz_convert(TZ).date() == now.tz_convert(TZ).date() and stamp <= now
-    recent = same_day and 0 <= (now-stamp).total_seconds() <= 10800
-except (ValueError, TypeError):
-    same_day = recent = False
-values = b843.get("latest", {}) if same_day else {}
-rain = b843.get("today_rain", {})
-total = rain.get("mm") if (
-    same_day and rain.get("date") == now.tz_convert(TZ).strftime("%Y-%m-%d")
-    and rain.get("valid_hours") == rain.get("expected_hours")
-) else None
-
 def station_card(name, timestamp, source, state, temp, rain, humidity, extra=""):
     return (
         f'<div style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
@@ -773,12 +753,16 @@ station_cards = station_card(
     "Linha 26 · SIMAGRORS064", station.get("timestamp"),
     station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
     station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct")
-) + station_card(
-    "INMET · B843", b843_time, b843.get("source", "API INMET"),
-    ("Última leitura de hoje" if recent else "Última leitura de hoje · atrasada" if same_day else "Sem leitura de hoje"),
-    values.get("temperature_2m"), total, values.get("relative_humidity_2m"),
-    f'<div style="font-size:.78rem;margin-top:8px">Chuva na hora da leitura: {fmt(values.get("precipitation")," mm",1)} · Vento: {fmt(values.get("wind_speed_10m")," km/h",1)} · Rajada: {fmt(values.get("wind_gusts_10m")," km/h",1)}</div>'
+) + (
+    '<div style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
+    '<div style="color:#91D9E9;font-weight:700">INMET · B843</div>'
+    '<div style="font-size:.78rem;opacity:.85">Ajuricaba / RS</div>'
+    '<div style="font-size:1.35rem;font-weight:700;color:#7DD3FC;margin:16px 0 10px">Integração em desenvolvimento</div>'
+    '<div style="font-size:.88rem;opacity:.9">Aguardando autorização de acesso à API oficial do INMET.</div>'
+    '<div style="font-size:.78rem;opacity:.85;margin-top:10px">Coleta automática suspensa.</div>'
+    '<div style="margin-top:12px"><a href="https://tempo.inmet.gov.br/TabelaEstacoes/B843" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Consultar dados no portal oficial do INMET</a></div></div>'
 )
+
 today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
 # Precipitation timestamps mark the end of an hour. Exclude the current
 # partially elapsed hour, which would overlap the observed accumulation.
@@ -801,15 +785,6 @@ html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
      f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
      f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
      f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
-
-if b843.get("live_issues"):
-    with st.expander("Diagnóstico da conexão B843"):
-        for issue in b843["live_issues"]:
-            st.text(issue)
-        if b843.get("checked_utc"):
-            st.caption(f"Última consulta central: {localtime(b843['checked_utc'])}")
-        if b843.get("mirror_not_before_utc"):
-            st.caption(f"Agência Sertão: pausa até {localtime(b843['mirror_not_before_utc'])}, no mínimo.")
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
