@@ -726,7 +726,14 @@ def _line26_public_cached():
 
 # No account needed; when the public station is absent, it simply stays unavailable.
 line26_public = _line26_public_cached()
-local_sources = local_observations(line26, line26_public, now=now)
+# Streamlit Cloud may retain the pre-migration local_weather_display module in
+# memory after deploying app.py. Pass a neutral third argument so both the old
+# required-inmet signature and the current optional-inmet signature are safe.
+# Filter strictly to Linha 26 even if the cached older module returns B843.
+local_sources = [
+    item for item in local_observations(line26, line26_public, {}, now=now)
+    if isinstance(item, dict) and item.get("code") == "SIMAGRORS064"
+]
 metrics = [("◉","Umidade",fmt(u24.iloc[0],"%")),
            ("↝","Vento",fmt(w24.iloc[0]," km/h")),
            ("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
