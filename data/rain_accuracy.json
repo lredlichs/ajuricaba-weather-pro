@@ -4,11 +4,19 @@
   "start_date": "2026-12-14",
   "days": {
     "2026-12-15": {
-      "issued_utc": "2026-12-14T20:48:52.502991+00:00",
+      "issued_utc": "2026-12-14T21:02:22.046741+00:00",
       "forecast": {
         "icon_global": 8.5,
         "ncep_gfs_global": 0.7,
-        "jma_gsm": 4.44
+        "ecmwf_ifs": 3.7
+      },
+      "previous_model_forecast": {
+        "issued_utc": "2026-12-14T20:48:52.502991+00:00",
+        "forecast": {
+          "icon_global": 8.5,
+          "ncep_gfs_global": 0.7,
+          "jma_gsm": 4.44
+        }
       }
     },
     "2026-12-14": {
@@ -17,8 +25,8 @@
       "b843_hours": 17,
       "b843_expected": 24,
       "b843_through": "2026-12-14T20:00:00+00:00",
-      "line26_mm": 77.8,
-      "line26_through": "2026-12-14T20:46:00+00:00"
+      "line26_mm": 78.0,
+      "line26_through": "2026-12-14T21:00:00+00:00"
     }
   },
   "pending": {

@@ -1,5 +1,5 @@
 {
-  "attempted_utc": "2026-12-14T20:48:52.319151+00:00",
+  "attempted_utc": "2026-12-14T21:02:21.923886+00:00",
   "location": {
     "station": "SIMAGRORS064-FETAG-LINHA 26",
     "lat": -28.2208,
@@ -9,12 +9,12 @@
   "mode": "forecast",
   "forecast_errors": {},
   "forecast_counts": {
-    "jma_gsm": {
+    "ecmwf_ifs": {
       "temperature_2m": 192,
       "precipitation": 192,
       "relative_humidity_2m": 192,
       "wind_speed_10m": 192,
-      "wind_gusts_10m": 0
+      "wind_gusts_10m": 192
     },
     "icon_global": {
       "temperature_2m": 181,
@@ -30,6 +30,13 @@
       "wind_speed_10m": 192,
       "wind_gusts_10m": 192
     }
+  },
+  "ensemble": {
+    "model": "ecmwf_ifs025",
+    "generated_utc": "2026-12-14T21:02:22.531134+00:00",
+    "members": 51,
+    "state": "Dados coletados",
+    "complete_windows": 65
   },
   "forecast_state": "Dados coletados"
 }
