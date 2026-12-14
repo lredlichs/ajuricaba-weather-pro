@@ -10,6 +10,7 @@ from collect import read_json, frame_payload
 from sky import collect_sky
 from line26_live import get_recent_observation
 from line26_public import fetch_public
+from b843_wis2 import fetch_b843, MAX_AGE_MIN as B843_MAX_AGE
 from local_weather_display import local_observations
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
 # The optional local-temperature adapter must never take down the forecast UI.
@@ -654,9 +655,14 @@ def _line26_public_cached():
 
 
 
-def station_card(name, timestamp, source, state, temp, rain, humidity, extra=""):
+@st.cache_data(ttl=540, show_spinner=False)
+def _b843_cached(local_date):
+    return fetch_b843()
+
+
+def station_card(name, timestamp, source, state, temp, rain, humidity, extra="", card_class="wx-line26"):
     return (
-        f'<div class="wx-live-station" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
+        f'<div class="wx-live-station {card_class}" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
         f'<div style="color:#91D9E9;font-weight:700">{escape(name)}</div>'
         f'<div style="font-size:.78rem;opacity:.85">{escape("Medição: " + localtime(timestamp) if timestamp else "Sem horário de medição válido")}</div>'
         f'<div style="font-size:clamp(1.8rem,4vw,2.7rem);font-weight:750;color:#7DD3FC;margin:8px 0">{fmt(temp,"°C",1)}</div>'
@@ -673,6 +679,7 @@ def render_live_header():
     public = _line26_public_cached()
     direct = (_line26_cached(line26_api_key, line26_api_secret)
               if line26_api_key and line26_api_secret else {})
+    inmet = _b843_cached(pd.Timestamp.now(tz=TZ).date().isoformat())
     now = pd.Timestamp.now(tz="UTC")
     # Keep each observation from one source; avoid mixing different timestamps.
     candidates = []
@@ -713,16 +720,36 @@ def render_live_header():
         "Linha 26 · SIMAGRORS064", station.get("timestamp"),
         station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
         station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct"), extra=extra
-    ) + (
-        '<div class="wx-inmet-pending" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
-        '<div style="color:#91D9E9;font-weight:700">INMET · B843</div>'
-        '<div style="font-size:.78rem;opacity:.85">Ajuricaba / RS</div>'
-        '<div style="font-size:1.35rem;font-weight:700;color:#7DD3FC;margin:16px 0 10px">Integração em desenvolvimento</div>'
-        '<div style="font-size:.88rem;opacity:.9">Sem fonte alternativa validada para leituras recentes.</div>'
-        '<div style="font-size:.78rem;opacity:.85;margin-top:10px">Coleta automática suspensa. API oficial aguardando autorização.</div>'
-        '<div style="margin-top:12px"><a href="https://tempo.inmet.gov.br/TabelaEstacoes/B843" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Consultar dados no portal oficial do INMET</a></div>'
-        '<div style="margin-top:7px"><a href="https://agenciasertao.com/tempo/estacao-b843/" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Agência Sertão · fonte alternativa</a></div></div>'
     )
+    # B843 publishes hourly, normally about 20 minutes after the hour.
+    # Do not use the 30-minute cutoff of the faster Linha 26 station.
+    ib = dict(inmet) if isinstance(inmet, dict) else {}
+    ib_extra = ""
+    try:
+        ib_stamp = pd.Timestamp(ib.get("observed_utc"))
+        if (pd.isna(ib_stamp) or ib_stamp.tzinfo is None or ib_stamp > now
+                or ib_stamp.tz_convert(TZ).date() != now.tz_convert(TZ).date()):
+            ib_stamp = None
+    except (TypeError, ValueError, OverflowError):
+        ib_stamp = None
+    if ib.get("station") != "B843" or ib_stamp is None:
+        ib = {"source": "INMET via WIS2", "state": ib.get("state", "Sem leitura disponível")}
+    else:
+        ib_age = int((now - ib_stamp).total_seconds() / 60)
+        if ib_age > B843_MAX_AGE:
+            ib.update(temperature_c=None, humidity_pct=None, rain_hour_mm=None,
+                      state="Leitura horária atrasada")
+        ib_extra = (
+            f'<div style="font-size:.75rem;margin-top:8px">Idade da leitura: {ib_age} min · medição horária</div>'
+            f'<div style="font-size:.75rem;margin-top:4px">Chuva na última hora: {fmt(ib.get("rain_hour_mm"), " mm", 1)}'
+            f' · cobertura do dia: {ib.get("valid_hours", 0)}/{ib.get("expected_hours", 0)} h</div>'
+        )
+    station_cards += station_card(
+        "INMET · B843", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
+        ib.get("state", "Sem leitura"), ib.get("temperature_c"), ib.get("rain_today_mm"),
+        ib.get("humidity_pct"), extra=ib_extra, card_class="wx-b843"
+    )
+
 
     today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
     # Precipitation timestamps mark the end of an hour. Exclude the current

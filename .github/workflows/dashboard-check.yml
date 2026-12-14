@@ -9,6 +9,9 @@ on:
       - collect.py
       - tests/test_rain_model_display.py
       - line26_public.py
+      - b843_wis2.py
+      - tests/test_b843_wis2.py
+      - requirements.txt
       - line26_live.py
       - test_line26_live.py
       - local_weather_display.py
@@ -35,8 +38,8 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Validate Python and theme
         run: |
-          python -m py_compile app.py collect.py engine.py operational.py sky.py line26_live.py line26_public.py local_weather_display.py rain_model_display.py
-          python -m unittest -v test_local_weather_display.py test_line26_live.py tests/test_rain_model_display.py
+          python -m py_compile app.py collect.py engine.py operational.py sky.py line26_live.py line26_public.py local_weather_display.py rain_model_display.py b843_wis2.py
+          python -m unittest -v test_local_weather_display.py test_line26_live.py tests/test_rain_model_display.py tests/test_b843_wis2.py
           python -c "import tomllib; tomllib.load(open('.streamlit/config.toml', 'rb'))"
       - name: Install dashboard and browser dependencies
         run: |
@@ -61,32 +64,27 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install observation dependencies
-        run: python -m pip install 'pandas>=2.2,<3' 'requests>=2.32,<3'
-      - name: Check Linha 26 and public WIS2 B843
+        run: python -m pip install -r requirements.txt
+      - name: Verify both actual station observations
         run: |
-          python - <<'PY'
+          python -u - <<'PY'
           import json
           import pandas as pd
-          import requests
           from line26_public import fetch_public
-          print("LINHA26:", json.dumps(fetch_public(), ensure_ascii=False), flush=True)
-          # Public, documented WIS2 OGC endpoint, not the restricted INMET API.
+          from b843_wis2 import fetch_b843
+          line26 = fetch_public()
+          ib = fetch_b843()
+          print("LINHA26:", json.dumps(line26, ensure_ascii=False), flush=True)
+          print("B843:", json.dumps(ib, ensure_ascii=False), flush=True)
           now = pd.Timestamp.now(tz="UTC")
-          url = "https://wis2bra.inmet.gov.br/oapi/collections/urn:wmo:md:br-inmet:synop/items"
-          params = {"f": "json", "wigos_station_identifier": "0-76-0-4300208000000644", "limit": 100, "sortby": "-resultTime", "datetime": f"{(now-pd.Timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ')}/{now.strftime('%Y-%m-%dT%H:%M:%SZ')}"}
-          try:
-              r = requests.get(url, params=params, timeout=(8, 20), headers={"Accept": "application/geo+json, application/json", "User-Agent": "AjuricabaWeatherPRO/1.0 public observation verification"})
-              print("B843 WIS2 HTTP:", r.status_code, flush=True)
-              if r.ok:
-                  body = r.json()
-                  features = body.get("features", [])
-                  print("B843 WIS2 matches:", body.get("numberMatched"), "returned:", len(features), flush=True)
-                  for feat in features[:50]:
-                      p = feat.get("properties", {})
-                      if p.get("wigos_station_identifier") == params["wigos_station_identifier"]:
-                          print("B843 WIS2 observation:", json.dumps(p, ensure_ascii=False)[:1500], flush=True)
-                  if not features:
-                      print("B843 WIS2 no observation in last 3 hours", flush=True)
-          except (requests.RequestException, ValueError, TypeError) as exc:
-              print("B843 WIS2 unavailable:", str(exc)[:350], flush=True)
+          for name, record, limit, fields in (
+              ("Linha 26", line26, 30, ("temperature_c", "relative_humidity_pct", "rain_today_mm")),
+              ("B843", ib, 120, ("temperature_c", "humidity_pct", "rain_hour_mm")),
+          ):
+              assert record.get("observed_utc"), f"{name}: no timestamp"
+              age = (now - pd.Timestamp(record["observed_utc"])).total_seconds() / 60
+              assert -5 <= age <= limit, f"{name}: delayed measurement {age:.1f} min"
+              assert all(record.get(k) is not None for k in fields), f"{name}: missing measurements"
+          if ib["expected_hours"]:
+              assert ib["rain_today_mm"] is not None and ib["valid_hours"] == ib["expected_hours"], "B843: incomplete local-day rain"
           PY

@@ -51,6 +51,16 @@ def prepare(folder):
         '"observed_utc": stamp.isoformat(), "rain_today_mm": 12.4, '
         '"temperature_c": 21.5, "relative_humidity_pct": 87}\n',
         encoding="utf-8")
+    (folder/"b843_wis2.py").write_text(
+        'import pandas as pd\n'
+        'MAX_AGE_MIN = 120\n'
+        'def fetch_b843():\n'
+        '    stamp = pd.Timestamp.now(tz="UTC").floor("h")\n'
+        '    return {"station": "B843", "source": "INMET via WIS2", '
+        '"observed_utc": stamp.isoformat(), "rain_today_mm": 75.2, '
+        '"temperature_c": 20.4, "humidity_pct": 95, "rain_hour_mm": .6, '
+        '"valid_hours": 17, "expected_hours": 17, "state": "Leitura horária recente"}\n',
+        encoding="utf-8")
 
 
 def check_layout(browser,width,height,label):
@@ -59,14 +69,15 @@ def check_layout(browser,width,height,label):
     page.locator(".wx-shell").wait_for(timeout=60000)
     page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-live-grid").wait_for(timeout=60000)
-    assert page.locator(".wx-live-station").count() == 1
-    assert page.locator(".wx-inmet-pending").count() == 1
-    live_text = page.locator(".wx-live-station").inner_text()
+    assert page.locator(".wx-live-station").count() == 2
+    assert page.locator(".wx-inmet-pending").count() == 0
+    live_text = page.locator(".wx-line26").inner_text()
     assert "Linha 26" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
     assert "Leitura recente" in live_text
     assert "Idade da leitura" in live_text
     assert "Consulta automática a cada 10 min" in page.locator(".wx-shell").inner_text()
-    assert "Coleta automática suspensa" in page.locator(".wx-inmet-pending").inner_text()
+    ib = page.locator(".wx-b843").inner_text()
+    assert all(s in ib for s in ("B843", "20,4", "75,2", "95%", "0,6", "17/17 h", "WIS2")), ib
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"
