@@ -6,6 +6,9 @@ on:
     paths:
       - app.py
       - forecast_attention.py
+      - line26_public.py
+      - local_weather_display.py
+      - test_local_weather_display.py
       - test_forecast_attention.py
       - radar.html
       - tests/check_dashboard_browser.py
@@ -27,8 +30,8 @@ jobs:
           python-version: '3.12'
       - name: Validate Python and theme
         run: |
-          python -m py_compile app.py forecast_attention.py test_forecast_attention.py
-          python -m unittest -v test_forecast_attention.py
+          python -m py_compile app.py forecast_attention.py test_forecast_attention.py line26_public.py local_weather_display.py test_local_weather_display.py
+          python -m unittest -v test_forecast_attention.py test_local_weather_display.py
           python -c "import tomllib; tomllib.load(open('.streamlit/config.toml', 'rb'))"
       - name: Install dashboard and browser dependencies
         run: |
