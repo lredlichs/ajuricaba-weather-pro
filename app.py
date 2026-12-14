@@ -743,9 +743,19 @@ def b843_live():
         from station_live import fetch_recent, summarize
         checked_now = pd.Timestamp.now(tz="UTC")
         obs, status = fetch_recent(checked_now)
-        if not obs.empty:
+        if not obs.empty and checked_now - obs.index.max() <= pd.Timedelta(hours=3):
             result = summarize(obs, checked_now)
             result["source"] = "API oficial INMET"
+            return result
+    except Exception:
+        pass
+    try:
+        from station_live import fetch_sertao, summarize
+        checked_now = pd.Timestamp.now(tz="UTC")
+        obs = fetch_sertao(checked_now)
+        if not obs.empty:
+            result = summarize(obs, checked_now)
+            result["source"] = "Agência Sertão · dados INMET"
             return result
     except Exception:
         pass
