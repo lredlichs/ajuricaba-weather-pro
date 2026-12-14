@@ -1,50 +1,60 @@
 # Ajuricaba Weather PRO
 
-Sistema meteorológico experimental de uso não comercial, focado na estação INMET B843, Ajuricaba/RS. Latitude -28,2208, longitude -53,6736, altitude 416 m. **Não é um serviço de alerta oficial.**
+Previsão experimental de Ajuricaba/RS com **ICON, GFS e JMA**, comparados separadamente. A única estação usada para medições exibidas e para verificar acertos de chuva é a **SIMAGRORS064-FETAG-LINHA 26**, Ajuricaba, UUID `2fd50acd-d02b-4b69-9214-0fa4de00f703`. Não é serviço de alerta meteorológico oficial.
 
-## Executar
+## Rodar
 
 ```bash
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
-python collect.py --calibrate
+python -m unittest -v test_local_weather_display.py test_line26_live.py
+python line26_daily.py
+python daily_rain_audit.py
+python collect.py
 streamlit run app.py
 ```
 
-No Streamlit Community Cloud, selecione este repositório, branch `main`, arquivo `app.py` e Python 3.12. Nenhuma chave é necessária para as fontes iniciais. O painel é experimental; não disponibilize comercialmente sem verificar os termos e limites de cada fonte.
+No Streamlit Community Cloud, aponte para este repositório, branch `main`, arquivo `app.py`, Python 3.12.
 
-## Método
+## Previsão e apresentação
 
-- Previsão operacional com ICON Global, GFS Global e JMA GSM, consultados individualmente via Open-Meteo. A chuva é exibida separadamente por modelo, sem média e sem eliminar um modelo por divergir dos demais.
-- Hora UTC no processamento; horário de Brasília no painel. Controle físico, ausência nunca tratada como zero, chuva horária referente ao período que termina no horário indicado.
-- Calibração a 1, 3, 5 e 7 dias via Previous Runs API, usando somente observações B843 como referência, e não previsões históricas/reanálise. Divisão cronológica 60/20/20 com intervalos de 7 dias; exigência de amostras mínimas, comparações nas mesmas horas e seleção de correções por validação. O período final é uma verificação retrospectiva para ativação de ajustes, não um teste prospectivo independente. A superioridade futura precisa ser demonstrada em novos períodos.
-- Correção de viés, pesos por erro e regressão logística para probabilidade horária de chuva >=0,2 mm quando há amostras e desempenho melhores que a climatologia. Não extrapolamos probabilidade horária para diária.
-- A previsão operacional utiliza a antecedência histórica mais próxima de cada hora futura; isso é uma aproximação, não a identificação da hora de inicialização de cada rodada.
-- Dispersão entre modelos brutos não é intervalo de confiança. Sem probabilidade calculada, o painel não inventa percentual.
-- API INMET experimental, com fallback para ZIP anual oficial. Se ambos falharem, baixar o CSV B843 em https://portal.inmet.gov.br/dadoshistoricos e executar `python collect.py --calibrate --station-csv caminho.csv`.
-- O histórico atual pode não conter medições recentes. Erros, cobertura, períodos e data da última coleta são mostrados no painel.
-- Os arquivos data/latest.json, data/calibration.json e data/diagnostics.json são resultados derivados, gerados somente após coleta real. O painel tenta coleta ao vivo caso a cópia local esteja ausente ou desatualizada; não confundir valores previstos com observações.
+- Somente ICON Global, GFS Global e JMA GSM na previsão operacional, via Open-Meteo. A chuva de cada modelo aparece separadamente. Não se elimina um modelo apenas porque diverge.
+- Observações da Linha 26 vêm do WeatherLink v2 com acesso autorizado, ou da republicação pública no [Estações RS](https://www.estacoesrs.com/estacoes). A republicação não é fonte oficial e pode atrasar.
+- Os horários operacionais estão em UTC, exibidos em `America/Sao_Paulo`. A chuva horária da Open-Meteo se refere à hora que **termina** no instante exibido.
+- O antigo histórico de B843 fica apenas como arquivo legado; seu coletor agendado e sua calibração estão desativados, e ele não é usado nos acertos, nem aparece na aba inicial.
+- A previsão operacional conserva o algoritmo de ICON/GFS/JMA sem alteração de pesos. Modelos são previsões, não pluviômetros.
 
-## Fontes
+## Chuva observada e auditoria de ontem
 
-- https://open-meteo.com/en/docs
-- https://open-meteo.com/en/docs/previous-runs-api
-- https://portal.inmet.gov.br/dadoshistoricos
-- https://alertas2.inmet.gov.br/
-- https://www.defesacivil.rs.gov.br/
+`line26_daily.py` salva `data/line26_daily.json`, com a identidade explícita da Linha 26, timestamp, fonte e cobertura:
 
-## Comparativo diário de chuva
+- Coleta de leitura de chuva acumulada do dia pela fonte pública ou WeatherLink autenticado. A execução perto de **23h55 de Brasília** captura uma leitura indicativa do dia, identificada como `coverage: near-midnight`, `verified: false`. Ela **não comprova 24 horas** de medições e nunca entra no ranking oficial. Se não houver leitura, o dia fica ausente, nunca é lançado como 0 mm.
+- O endpoint WeatherLink v2 Historic, quando **acessível e com dados válidos**, pode fornecer o histórico completo de um dia. A rotina exige intervalos sucessivos sem lacunas, mesmo sensor, unidades válidas e 24 horas do dia local, marcando `coverage: 24/24` e `verified: true`.
+- Histórico WeatherLink v2 depende de permissão/plano da estação e só pode ser consultado com credenciais fornecidas pelo responsável. Não contornamos autenticação nem inventamos históricos faltantes.
+- `daily_rain_audit.py` cruza apenas dias verificados com três previsões completas ICON/GFS/JMA obtidas via `precipitation_previous_day1` (Open-Meteo Previous Runs). É uma previsão com 24h de antecedência em **cada hora válida**, não necessariamente uma única rodada emitida no dia anterior.
+- A aba 2 mostra a chuva de ontem, indicando se é observação integral ou amostra parcial; o comparativo diário registra erro absoluto por modelo, vencedor exclusivo, dias empatados, erro médio e falsos alarmes (limiar 1 mm/dia). Um dia só conta no ranking quando todas as entradas estão completas.
+- As previsões antigas não são apagadas, mas nenhum resultado anterior baseado em B843 é reaproveitado como evidência de acerto para a Linha 26.
 
-A aba **Acerto diário da chuva** apresenta os dias completos desde **01/12/2026**. As três colunas de previsão usam `precipitation_previous_day1` da [Open-Meteo Previous Runs](https://open-meteo.com/en/docs/previous-runs-api): série com antecedência de 24 horas para cada hora válida, composta de rodadas sucessivas. Não é uma única previsão diária emitida no dia anterior.
+### Credenciais autorizadas (opcionais)
 
-O dia vai de 00h a 24h em `America/Sao_Paulo`. A precipitação horária corresponde à hora que termina no instante informado; a soma inclui 01h até 00h do dia seguinte. Exigimos 24 valores válidos por modelo e 24 medições da mesma estação local INMET B843. Dados ausentes permanecem ausentes. Valores parciais da Linha 26, reanálise e estações de outros municípios não são usados para calcular o acerto diário.
+Em **GitHub Settings → Secrets and variables → Actions**, configurar, caso haja permissão:
 
-O ranking utiliza somente os dias com os três modelos e a observação completos, comparando erro absoluto em mm. Dias empatados ficam sem vencedor exclusivo. Acerto de ocorrência, chuva não prevista e falso alarme usam o limiar de 1 mm/dia. Sem medição local completa, a tabela mostra as previsões disponíveis e informa a pendência, sem afirmar qual modelo acertou mais.
-
-`daily_rain_audit.py` salva `data/rain_daily_backtest.json` de forma incremental, preservando os dados válidos e recuperando lacunas em consultas pequenas. O workflow **Daily rainfall comparison** atualiza a estação e o comparativo diariamente às **08h35 de Brasília** (sujeito à fila do GitHub Actions), além de permitir execução manual. O coletor de estação já existente continua arquivando medições horárias e consultando o arquivo oficial do INMET quando disponível.
-
-```bash
-python -m unittest discover -s tests -p test_daily_rain_audit.py -v
-python station_live.py
-python daily_rain_audit.py
+```text
+WEATHERLINK_API_KEY
+WEATHERLINK_API_SECRET
 ```
+
+Esses valores **não devem ser inseridos no repositório**. No ambiente de execução local, usar as mesmas variáveis de ambiente. O coletor tem limite de 6 dias históricos por execução e para ante erro HTTP 401, 403 ou 429.
+
+### Automação
+
+O GitHub Actions **Daily rainfall comparison** executa às **23h55** e **08h35** de Brasília (horários nominais sujeitos à fila do GitHub). Registra a observação Linha 26 em `data/line26_daily.json`, recupera as previsões e atualiza `data/rain_daily_backtest.json`. O workflow antigo da estação B843 foi desativado.
+
+## Fontes e limitações
+
+- [Open-Meteo Forecast](https://open-meteo.com/en/docs)
+- [Open-Meteo Previous Runs](https://open-meteo.com/en/docs/previous-runs-api)
+- [Estações RS](https://www.estacoesrs.com/estacoes)
+- [WeatherLink v2](https://weatherlink.github.io/v2-api/)
+- A coleta de 23h55 **não mede necessariamente os minutos seguintes até 24h**. Sem histórico exato, não se atribui vitória ou acerto.
+- A série histórica anterior a esta mudança só poderá ser recuperada se o WeatherLink Historic for autorizado e oferecer os intervalos necessários.
