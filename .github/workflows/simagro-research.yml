@@ -1,0 +1,32 @@
+name: SIMAGRO public source research (read-only)
+on:
+  pull_request:
+    paths:
+      - .github/workflows/simagro-research.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect public HTML and script URLs without trusting measurements
+        run: |
+          python - <<'PY'
+          import urllib.request, ssl, re, json
+          u='https://simagro.rs.gov.br/tabela-dados-observados'
+          ctx=ssl._create_unverified_context()
+          try:
+              raw=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),context=ctx,timeout=16).read(200000)
+              html=raw.decode('utf8','replace')
+              print('HTML length',len(html))
+              print('All script src:',re.findall(r'<script[^>]*?src=["\x27]([^"\x27]+)',html,re.I))
+              for pattern in [r'(?is)<script(?![^>]*src)[^>]*>(.*?)</script>',r'(?is)<select[^>]*>.*?</select>']:
+                  for group in re.findall(pattern,html)[:12]:
+                      print('BLOCK length',len(group),'snippet',re.sub(r'\s+',' ',group)[:10000])
+              for pattern in (r'(?i)(?:url\s*:|href\s*=|src\s*=)\s*["\x27]([^"\x27]{2,160})',r'(?i)(?:ajax|route|endpoint|estacoes|estacao|station|tabela|dado|api).{0,220}'):
+                  print('MATCHES',re.findall(pattern,html)[:45])
+          except Exception as e:
+              print('Unverified diagnostic unavailable:',type(e).__name__,str(e)[:230])
+          PY
