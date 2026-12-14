@@ -1038,6 +1038,12 @@ with analysis:
             st.warning("Ainda não existem dias com medição local completa e previsões "
                        "dos três modelos. Sem ranking: não é possível afirmar qual acertou mais.")
             observation_status = audit.get("observation_status", {})
+            history_access = observation_status.get("api_status", "")
+            if "Não configurado" in history_access:
+                st.caption("A Linha 26 está sendo lida pelo portal público, mas o "
+                           "histórico completo via WeatherLink ainda não está autorizado. "
+                           "As credenciais com acesso Pro/Pro+ são necessárias para "
+                           "validar os dias anteriores e liberar o ranking.")
             last_rain = observation_status.get("last_verified_rain_utc")
             if last_rain:
                 st.caption("Último registro de chuva verificado da Linha 26: "
