@@ -55,8 +55,9 @@ jobs:
             done
             exit 1
           fi
+      # INMET evaluation paused; forecast snapshots continue independently.
       - name: Restore observation cache
-        if: github.event_name != 'schedule' || github.event.schedule == '11 2 * * *'
+        if: ${{ false }}
         uses: actions/cache/restore@v4
         with:
           path: .research_cache/station
@@ -64,16 +65,16 @@ jobs:
           restore-keys: |
             prospective-station-v1-
       - name: Compare archived forecasts with observations
-        if: github.event_name != 'schedule' || github.event.schedule == '11 2 * * *'
+        if: ${{ false }}
         run: python -u prospective.py --evaluate
       - name: Save observation cache
-        if: always() && (github.event_name != 'schedule' || github.event.schedule == '11 2 * * *')
+        if: ${{ false }}
         uses: actions/cache/save@v4
         with:
           path: .research_cache/station
           key: prospective-station-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Publish evaluation report
-        if: github.event_name != 'schedule' || github.event.schedule == '11 2 * * *'
+        if: ${{ false }}
         run: |
           if [ -f data/prospective_report.json ]; then git add data/prospective_report.json; fi
           if ! git diff --cached --quiet; then
