@@ -964,7 +964,7 @@ def station_card(station,now,compact=False):
 
 station_payload = local_station_data
 
-overview, analysis = st.tabs(["Previsão", "Análises e comparação"])
+overview, analysis = st.tabs(["Previsão", "Acerto diário da chuva"])
 
 with overview:
     html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
@@ -983,116 +983,77 @@ with overview:
                "Previsão não é medição; horário e fonte aparecem em cada cartão.")
 
 with analysis:
-    st.subheader("Análises e comparação · Ajuricaba")
-    st.caption("Somente ICON, GFS e JMA compõem a previsão atual. "
-               "Os estudos anteriores permanecem disponíveis como histórico, "
-               "mas seus pesos antigos não são aplicados aos três modelos.")
+    st.subheader("Acerto diário da chuva · Ajuricaba")
+    st.caption("Desde 01/12/2026 · ICON, GFS e JMA · previsões para cada hora feitas "
+               "24 horas antes (Previous Runs). Dia local: 00h–24h, horário de Brasília. "
+               "A comparação exige 24 horas de medição real da mesma estação local.")
 
-    st.markdown("**Previsão horária**")
-    variable = st.selectbox("Variável", list(VARIABLES), format_func=VARIABLES.get,
-                            key="analysis_variable")
-    horizon = st.slider("Período à frente (horas)", 24, 168, 72, 24,
-                        key="analysis_horizon")
-    rain = variable == "precipitation"
-    index = pd.date_range(start + (H if rain else pd.Timedelta(0)),
-                          periods=horizon, freq="h")
-    individual = matrix[variable].reindex(index).reindex(columns=list(MODELS))
-    individual = individual.rename(columns={key: item[0] for key, item in MODELS.items()})
-    if not rain:
-        individual["Média dos modelos"] = column(f[variable]).reindex(index)
-    if individual.notna().any().any():
-        if rain:
-            st.line_chart(individual, use_container_width=True)
-            totals = individual.sum(min_count=horizon)
-            if totals.notna().any():
-                st.dataframe(totals.rename("Chuva prevista no período (mm)"),
-                             use_container_width=True)
-        else:
-            st.line_chart(individual, use_container_width=True)
-        with st.expander("Valores previstos por hora"):
-            st.dataframe(individual, use_container_width=True)
+    audit = read_json(DATA / "rain_daily_backtest.json")
+    if not audit or audit.get("start_local") != "2026-12-01":
+        st.info("Coleta histórica ainda não concluída. Nenhum resultado de acerto foi calculado.")
     else:
-        st.info("Nenhuma previsão disponível nesta variável e período.")
-    st.caption("Na chuva, ICON, GFS e JMA são exibidos individualmente, sem média. "
-               "Valores ausentes não são substituídos por zero.")
-
-    st.divider()
-    st.subheader("Precisão histórica · estação INMET B843")
-    st.caption("Resultados retrospectivos já arquivados. São comparações com medições reais "
-               "de Ajuricaba, mas com lacunas e sem garantia de desempenho futuro.")
-    research = read_json(DATA / "model_backtest.json")
-    if research.get("groups"):
-        lead = st.selectbox("Antecedência (dias)", [1, 3, 5, 7],
-                           key="research_lead")
-        metric = st.selectbox("Variável avaliada", list(VARIABLES),
-                             format_func=VARIABLES.get, key="research_metric")
-        study = research["groups"].get(f"{lead}:{metric}", {})
-        common = study.get("common_ranking", {})
-        raw_scores = common.get("scores", {})
-        history_names = research.get("models", {})
-        rows = []
-        for model_id, label in MODELS.items():
-            details = raw_scores.get(model_id)
-            if details:
-                rows.append({
-                    "Modelo": label[0],
-                    "MAE": details.get("MAE"),
-                    "RMSE": details.get("RMSE"),
-                    "Viés": details.get("bias"),
-                    "Amostras": details.get("n"),
-                    "CSI da chuva": details.get("CSI") if metric == "precipitation" else None,
+        results = audit.get("days", [])
+        scores = audit.get("scores", {})
+        common = int(audit.get("common_days", 0))
+        station_days = int(audit.get("observation_days", 0))
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Dias comparáveis", common)
+        c2.metric("Dias com medição completa", station_days)
+        c3.metric("Dias na tabela", len(results))
+        st.caption("Um dia só entra no ranking quando os três modelos e a chuva real "
+                   "têm dados completos. Chuva observada ausente nunca vira 0 mm.")
+        if common:
+            summary = []
+            for model in ("ICON", "GFS", "JMA"):
+                score = scores.get(model, {})
+                summary.append({
+                    "Modelo": model,
+                    "Erro médio (mm/dia)": score.get("daily_mae_mm"),
+                    "Dias com menor erro": score.get("winning_days"),
+                    "Acertou chuva ≥ 1 mm": score.get("hits"),
+                    "Não previu chuva": score.get("misses"),
+                    "Falso alarme": score.get("false_alarms"),
                 })
-        if rows:
-            st.dataframe(pd.DataFrame(rows).sort_values("MAE"),
-                         hide_index=True, use_container_width=True)
-            st.caption(f"Amostra comum: {common.get('n',0)} horas em "
-                       f"{common.get('days',0)} dias. MAE menor significa menor erro médio; "
-                       "para chuva, CSI maior significa melhor identificação de ocorrência.")
+            st.markdown("**Ranking entre dias comparáveis**")
+            st.dataframe(pd.DataFrame(summary).sort_values(
+                ["Erro médio (mm/dia)", "Modelo"], na_position="last"),
+                hide_index=True, use_container_width=True)
         else:
-            st.info("Amostra comum insuficiente para esses modelos e essa antecedência.")
-        with st.expander("Cobertura da validação"):
-            coverage = study.get("coverage", {})
-            restricted = {
-                MODELS[key][0]: value for key, value in coverage.items()
-                if key in MODELS
-            }
-            if restricted:
-                st.dataframe(pd.DataFrame.from_dict(restricted, orient="index"),
-                             use_container_width=True)
-            st.caption("Não confundir uma comparação de poucas horas com a precisão "
-                       "de chuva diária acumulada. Pesos antigos não são usados.")
-    else:
-        st.info("Estudo histórico ainda não disponível.")
+            st.warning("Ainda não existem dias com medição local completa e previsões "
+                       "dos três modelos. Sem ranking: não é possível afirmar qual acertou mais.")
 
-    st.divider()
-    st.subheader("Estação local · histórico INMET B843")
-    html(station_card(station_payload, now))
-    st.caption("Leituras instrumentais; podem estar atrasadas. "
-               "O cartão de Linha 26 permanece na aba Previsão.")
-    if station_payload.get("last_observed_utc"):
-        last_observed = pd.Timestamp(station_payload["last_observed_utc"])
-        days_observed = st.selectbox("Período observado", [1, 3, 7, 30],
-                                   index=2, key="observed_days")
-        observed = read_observations(last_observed-pd.Timedelta(days=days_observed),
-                                     last_observed)
-        if not observed.empty:
-            observed.index = observed.index.tz_convert(TZ)
-            observed_variable = st.selectbox("Medição", list(VARIABLES),
-                                             format_func=VARIABLES.get,
-                                             key="observed_variable")
-            series = observed[observed_variable].dropna()
-            if series.empty:
-                st.info("Nenhuma medição válida para essa variável.")
-            elif observed_variable == "precipitation":
-                st.bar_chart(series.rename(VARIABLES[observed_variable]))
-            else:
-                st.line_chart(series.rename(VARIABLES[observed_variable]))
-            with st.expander("Tabela de medições"):
-                st.dataframe(observed.rename(columns=VARIABLES)
-                             .sort_index(ascending=False), use_container_width=True)
-    st.caption("Estação Linha 26 e B843 são locais; nenhuma leitura regional é "
-               "misturada com as medições de Ajuricaba.")
-    with st.expander("Diagnóstico técnico da coleta"):
-        st.json({"previsao": diag.get("forecast_state"),
-                 "erros": diag.get("forecast_errors", {}),
-                 "politica": payload.get("policy_version")})
+        table_rows = []
+        for day in results:
+            models = day.get("models", {})
+            observed = day.get("observed_mm")
+            table_rows.append({
+                "Data": pd.Timestamp(day.get("date")).strftime("%d/%m/%Y"),
+                "Chuva real (mm)": observed,
+                "ICON (mm)": models.get("ICON"),
+                "GFS (mm)": models.get("GFS"),
+                "JMA (mm)": models.get("JMA"),
+                "Mais próximo": day.get("best") or "—",
+                "Situação": day.get("status", "—"),
+                "Estação": day.get("station") or "—",
+            })
+        st.markdown("**Comparativo dia a dia**")
+        if table_rows:
+            view = pd.DataFrame(table_rows).iloc[::-1].reset_index(drop=True)
+            st.dataframe(view, hide_index=True, use_container_width=True,
+                         column_config={
+                             "Chuva real (mm)": st.column_config.NumberColumn(format="%.1f"),
+                             "ICON (mm)": st.column_config.NumberColumn(format="%.1f"),
+                             "GFS (mm)": st.column_config.NumberColumn(format="%.1f"),
+                             "JMA (mm)": st.column_config.NumberColumn(format="%.1f"),
+                         })
+        else:
+            st.info("Nenhum dia completo processado até o momento.")
+        errors = audit.get("retrieval_errors", {})
+        if errors:
+            with st.expander("Falhas na recuperação de previsões"):
+                for model, message in errors.items():
+                    st.text(f"{model}: {message}")
+        st.caption("Fonte da previsão: Open-Meteo Previous Runs. Observação: somente "
+                   "pluviômetro local verificado (INMET B843; outras fontes só após "
+                   "validação de identidade, horário e cobertura). Um traço indica dado ausente. "
+                   "O ranking conta empates como sem vencedor. Nenhuma média é usada.")
