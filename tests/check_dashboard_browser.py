@@ -98,11 +98,16 @@ def check_layout(browser,width,height,label):
     second_bg = stripes.nth(1).evaluate("(el) => getComputedStyle(el).backgroundColor")
     assert first_bg != second_bg, f"Daily rows need readable zebra contrast: {first_bg}"
     assert page.locator(".wx-week-row-click").count()==7
-    rainfall = page.locator(".wx-week.wx-compact-week .wx-compact-view")
-    assert rainfall.count()==7, "Every daily row must display the predicted mm"
-    rain_texts = rainfall.all_inner_texts()
-    assert all("mm" in x or "—" in x for x in rain_texts), f"Rainfall values missing: {rain_texts}"
-    assert not any("Ver chuva" in x for x in rain_texts), "Placeholder must not replace the mm"
+    assert page.locator(".wx-compact-view").count() == 0, "Old single mean-rainfall label must be gone"
+    rows = page.locator(".wx-week.wx-compact-week .wx-week-row")
+    assert rows.count() == 7
+    assert page.locator(".wx-rain-models").count() == 7
+    assert page.locator(".wx-rain-models .wx-rain-model-line").count() == 21
+    for day in range(7):
+        texts = rows.nth(day).locator(".wx-rain-model-line").all_inner_texts()
+        assert len(texts) == 3 and all(m in t for m,t in zip(("ICON","GFS","JMA"),texts)), texts
+        assert all(("mm" in t or "—" in t) for t in texts), texts
+    assert "Chuva em 24h" not in page.locator(".wx-shell").inner_text()
     assert page.locator(".wx-detail").count()==0, "The hourly table must not appear on the home screen"
     assert page.get_by_role("radio", name="Windy").count() == 0
     assert page.locator("iframe[src*='windy'],iframe[src*='rainviewer']").count() == 0
@@ -114,6 +119,10 @@ def check_layout(browser,width,height,label):
         assert page.get_by_role("dialog").locator(".wx-detail").count()==1
         popup_rows = page.get_by_role("dialog").locator(".wx-detail tbody tr")
         assert popup_rows.count() > 1
+        hourly_headers = page.get_by_role("dialog").locator(".wx-detail thead th").all_inner_texts()
+        assert all(model in hourly_headers for model in ("ICON (mm)","GFS (mm)","JMA (mm)")), hourly_headers
+        assert "Chuva (mm)" not in hourly_headers, "No mean rain column in hourly popup"
+        assert page.get_by_role("dialog").locator(".wx-rain-day-total-models .wx-rain-model-line").count() == 3
         pop_bg_a = popup_rows.nth(0).evaluate("(el) => getComputedStyle(el).backgroundColor")
         pop_bg_b = popup_rows.nth(1).evaluate("(el) => getComputedStyle(el).backgroundColor")
         assert pop_bg_a != pop_bg_b, "Hourly modal rows must have alternating colors"
