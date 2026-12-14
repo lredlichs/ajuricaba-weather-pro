@@ -4,6 +4,7 @@ from pathlib import Path
 import pandas as pd
 from engine import VARIABLES, LAT, LON, ELEV
 from operational import collect_operational_models, forecast, POLICY_VERSION, specialist_usage
+from ensemble_rain import fetch_ensemble
 
 DATA = Path("data")
 
@@ -44,6 +45,10 @@ def main():
                    "forecast":{v:frame_payload(df) for v,df in out.items()},
                    "comparison":{v:frame_payload(df) for v,df in matrix.items()}}
         if any(df["consensus"].notna().any() for df in out.values()):
+            ens = fetch_ensemble()
+            payload["ensemble"] = ens
+            diagnostics["ensemble"] = {k:v for k,v in ens.items() if k != "windows"}
+            diagnostics["ensemble"]["complete_windows"] = len(ens.get("windows", {}))
             write_json(DATA/"latest.json", payload)
             diagnostics["forecast_state"] = "Dados coletados"
         else:

@@ -1,4 +1,4 @@
-"""Rain forecasts as independent ICON, GFS and JMA totals.
+"""Rain forecasts as independent ICON, GFS and ECMWF totals.
 
 The raw model comparison already carries hourly rainfall in mm, timestamped
 at the END of each one-hour interval (UTC internally, local timezone in UI).
@@ -10,9 +10,9 @@ import math
 
 import pandas as pd
 
-from operational import ICON, GFS, JMA
+from operational import ICON, GFS, ECMWF
 
-RAIN_MODELS = ((ICON, "ICON"), (GFS, "GFS"), (JMA, "JMA"))
+RAIN_MODELS = ((ICON, "ICON"), (GFS, "GFS"), (ECMWF, "ECMWF"))
 HOUR = pd.Timedelta(hours=1)
 
 

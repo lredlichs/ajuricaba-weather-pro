@@ -71,6 +71,11 @@ def capture_forecast(data, payload, now):
         if record.get("issued_utc"):
             if now >= start or utc(record["issued_utc"]) >= issued:
                 return False
+        if record.get("forecast") and set(record["forecast"]) != set(MODELS):
+            # Keep the original prospective forecast for audit; never score it
+            # in the new 3-model cohort or pretend ECMWF was available earlier.
+            record.setdefault("previous_model_forecast", {"issued_utc": record.get("issued_utc"),
+                                                           "forecast": record["forecast"]})
         record.update(issued_utc=issued.isoformat(),
                       forecast={m: round(totals[m], 4) for m in MODELS})
         return True
@@ -156,7 +161,8 @@ def eligible(day, record, now):
             return False
         if record.get("b843_hours") != int((end-start)/H) or utc(record["b843_through"]) != end:
             return False
-        return valid(record.get("b843_mm")) and all(valid(record.get("forecast", {}).get(m)) for m in MODELS)
+        return (valid(record.get("b843_mm")) and set(record.get("forecast", {})) == set(MODELS)
+                and all(valid(record["forecast"].get(m)) for m in MODELS))
     except (KeyError, ValueError, TypeError, OverflowError):
         return False
 

@@ -1,4 +1,4 @@
-"""Operational forecast using only ICON, GFS and JMA for Ajuricaba.
+"""Operational forecast using only ICON, GFS and ECMWF for Ajuricaba.
 
 Past multi-model calibration and research artifacts remain available to audit,
 but MUST NOT be applied to the new 3-model selection. A missing measurement or
@@ -14,17 +14,17 @@ from engine import VARIABLES, LIMITS, fetch_model
 
 ICON = "icon_global"
 GFS = "ncep_gfs_global"
-JMA = "jma_gsm"
+ECMWF = "ecmwf_ifs"
 
 # All three are independent operational sources, each counted once.
-BASE_MODELS = (ICON, GFS, JMA)
+BASE_MODELS = (ICON, GFS, ECMWF)
 MODELS = {
     ICON: ("DWD ICON", "DWD"),
     GFS: ("NOAA GFS", "NOAA"),
-    JMA: ("JMA GSM", "JMA"),
+    ECMWF: ("ECMWF IFS 9 km", "ECMWF"),
 }
 SPECIALISTS = {}
-POLICY_VERSION = "v4-icon-gfs-jma"
+POLICY_VERSION = "v5-icon-gfs-ecmwf"
 
 
 def collect_operational_models():
@@ -48,7 +48,7 @@ def collect_operational_models():
 
 
 def forecast(data, calibration=None, now=None):
-    """Mean of the available ICON, GFS and JMA forecasts; no old model weights.
+    """Mean of the available ICON, GFS and ECMWF forecasts; no old model weights.
 
     Preserve the historical forecast schema for the Streamlit dashboard, but
     label values as a raw 3-model mean, NOT a calibrated probability. Physical
@@ -79,7 +79,7 @@ def forecast(data, calibration=None, now=None):
         frame["models"] = valid
         frame["families"] = valid
         frame["status"] = np.where(
-            valid.eq(3), "Média de ICON, GFS e JMA",
+            valid.eq(3), "Média de ICON, GFS e ECMWF",
             np.where(valid.gt(0), "Dados parciais - menos de 3 modelos",
                      "Sem dados meteorológicos disponíveis"),
         )

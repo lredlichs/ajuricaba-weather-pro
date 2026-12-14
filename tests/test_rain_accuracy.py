@@ -46,7 +46,7 @@ class AccuracyTests(unittest.TestCase):
         self.assertTrue(eligible(DAY,r,NOW))
         self.assertNotIn(DAY,d["pending"])
         scores=ranking(d,NOW)
-        self.assertEqual([s["label"] for s in scores],["ICON","GFS","JMA"])
+        self.assertEqual([s["label"] for s in scores],["ICON","GFS","ECMWF"])
         self.assertEqual(scores[0]["percent"],100)
         self.assertEqual(scores[1]["percent"],100)
         self.assertEqual(scores[2]["percent"],0)

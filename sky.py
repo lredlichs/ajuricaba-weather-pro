@@ -5,7 +5,8 @@ import json
 import numpy as np
 import pandas as pd
 import requests
-from engine import LAT,LON,ELEV,TZ,MODELS
+from engine import LAT,LON,ELEV,TZ
+from operational import MODELS
 
 def fetch_sky_model(model):
     params = {"latitude":LAT,"longitude":LON,"elevation":ELEV,
@@ -62,7 +63,7 @@ def astronomical_daylight(idx):
 
 
 def collect_sky():
-    candidates = ["ecmwf_ifs","ncep_gfs_global","icon_global","cmc_gem_gdps"]
+    candidates = list(MODELS)
     data,errors = {},{}
     with ThreadPoolExecutor(max_workers=4) as executor:
         tasks = {executor.submit(fetch_sky_model,m):m for m in candidates}
@@ -80,18 +81,6 @@ def collect_sky():
     out["families"] = count
     out["cloud_cover"] = cloud.mean(axis=1).where(count>=2)
     out["source"] = np.where(count>=2,"Consenso multimodelos","")
-    # Explicitly identified fallback, not counted as an independent model vote.
-    fallback_used = False
-    if out.empty or out["cloud_cover"].isna().any() or len(out)<168:
-        try:
-            best = fetch_sky_model("best_match")
-            out = out.reindex(out.index.union(best.index))
-            fill = out["cloud_cover"].isna() & best["cloud_cover"].reindex(out.index).notna()
-            out.loc[fill,"cloud_cover"] = best["cloud_cover"].reindex(out.index).loc[fill]
-            out.loc[fill,"source"] = "Open-Meteo Best Match"
-            fallback_used = bool(fill.any())
-        except Exception as e:
-            errors["best_match"] = str(e)[:300]
     # If only one individual model is available, label its coverage as such.
     for m,d in data.items():
         values = d["cloud_cover"].reindex(out.index)
@@ -104,7 +93,7 @@ def collect_sky():
         out["is_day"] = pd.Series(dtype=float,index=out.index)
     out["families"] = out["families"].fillna(0).astype(int)
     out.index.name = "Horário"
-    return out.sort_index(),list(data)+(["best_match"] if fallback_used else []),pd.Timestamp.now(tz="UTC").isoformat(),errors
+    return out.sort_index(),list(data),pd.Timestamp.now(tz="UTC").isoformat(),errors
 
 
 def save_snapshot():

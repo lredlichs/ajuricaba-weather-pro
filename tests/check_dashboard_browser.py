@@ -41,6 +41,20 @@ def prepare(folder):
         else:
             for row in d.get("rows",[]):
                 row["time"]=(pd.Timestamp(row["time"])+shift).isoformat()
+        if groups:
+            # Test-only migration of the old fixture; no live snapshot relabeling.
+            d["policy_version"]="v5-icon-gfs-ecmwf"
+            d["models"]=["icon_global","ncep_gfs_global","ecmwf_ifs"]
+            for rows in d.get("comparison",{}).values():
+                for row in rows:
+                    if "jma_gsm" in row and "ecmwf_ifs" not in row:
+                        row["ecmwf_ifs"]=row.pop("jma_gsm")
+            local_start=now.tz_convert("America/Sao_Paulo").normalize().tz_convert("UTC")
+            windows={p.isoformat():{"members":51,"above":{"1":45,"10":30,"25":15,"50":5}}
+                     for p in pd.date_range(local_start,periods=8*24,freq="h")}
+            d["ensemble"]={"model":"ecmwf_ifs025","generated_utc":now.isoformat(),"members":51,"windows":windows}
+        else:
+            d["models"]=["icon_global","ncep_gfs_global","ecmwf_ifs"]
         path.write_text(json.dumps(d,ensure_ascii=False),encoding="utf-8")
     # Test-only completed-day ledger, never written to the live data directory.
     from datetime import timedelta
@@ -48,7 +62,7 @@ def prepare(folder):
     start = pd.Timestamp(day,tz="America/Sao_Paulo").tz_convert("UTC")
     end = start + pd.Timedelta(days=1)
     record = {"issued_utc":(start-pd.Timedelta(hours=4)).isoformat(),
-              "forecast":{"icon_global":25,"ncep_gfs_global":29,"jma_gsm":42},
+              "forecast":{"icon_global":25,"ncep_gfs_global":29,"ecmwf_ifs":42},
               "b843_mm":24,"b843_complete":True,"b843_hours":24,"b843_expected":24,
               "b843_through":end.isoformat(),"line26_mm":27,
               "line26_through":(end-pd.Timedelta(minutes=4)).isoformat()}
@@ -128,9 +142,11 @@ def check_layout(browser,width,height,label):
     assert rows.count() == 7
     assert page.locator(".wx-rain-models").count() == 7
     assert page.locator(".wx-rain-models .wx-rain-model-line").count() == 21
+    assert page.locator(".wx-rain-models .wx-ens-prob").count()==7
+    assert "59%" in page.locator(".wx-rain-models .wx-ens-prob").nth(1).inner_text()
     for day in range(7):
         texts = rows.nth(day).locator(".wx-rain-model-line").all_inner_texts()
-        assert len(texts) == 3 and all(m in t for m,t in zip(("ICON","GFS","JMA"),texts)), texts
+        assert len(texts) == 3 and all(m in t for m,t in zip(("ICON","GFS","ECMWF"),texts)), texts
         assert all(("mm" in t or "—" in t) for t in texts), texts
     assert "Chuva em 24h" not in page.locator(".wx-shell").inner_text()
     assert page.locator(".wx-detail").count()==0, "The hourly table must not appear on the home screen"
@@ -148,9 +164,10 @@ def check_layout(browser,width,height,label):
         popup_rows = page.get_by_role("dialog").locator(".wx-detail tbody tr")
         assert popup_rows.count() > 1
         hourly_headers = page.get_by_role("dialog").locator(".wx-detail thead th").all_inner_texts()
-        assert all(model in hourly_headers for model in ("ICON (mm)","GFS (mm)","JMA (mm)")), hourly_headers
+        assert all(model in hourly_headers for model in ("ICON (mm)","GFS (mm)","ECMWF (mm)")), hourly_headers
         assert "Chuva (mm)" not in hourly_headers, "No mean rain column in hourly popup"
         assert page.get_by_role("dialog").locator(".wx-rain-day-total-models .wx-rain-model-line").count() == 3
+        assert "ECMWF ENS" in page.get_by_role("dialog").locator(".wx-ens-prob").inner_text()
         pop_bg_a = popup_rows.nth(0).evaluate("(el) => getComputedStyle(el).backgroundColor")
         pop_bg_b = popup_rows.nth(1).evaluate("(el) => getComputedStyle(el).backgroundColor")
         assert pop_bg_a != pop_bg_b, "Hourly modal rows must have alternating colors"
@@ -164,7 +181,7 @@ def check_layout(browser,width,height,label):
         page.get_by_role("tab",name="Comparação e ranking").click()
         page.get_by_text("Comparação diária de chuva",exact=True).wait_for(timeout=20000)
         comparison=page.locator(".wx-model-ranking:visible").inner_text()
-        assert "1º · ICON" in comparison and "3º · JMA" in comparison, comparison
+        assert "1º · ICON" in comparison and "3º · ECMWF" in comparison, comparison
         assert page.get_by_text("Somente a B843",exact=False).is_visible()
         assert page.locator('[data-testid="stDataFrame"]:visible').count()==1
         page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"))

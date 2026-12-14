@@ -8,6 +8,7 @@ from operational import MODELS, POLICY_VERSION, collect_operational_models, fore
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
 from collect import read_json, frame_payload
 from sky import collect_sky
+from ensemble_rain import fetch_ensemble, get_probability
 from line26_live import get_recent_observation
 from line26_public import fetch_public
 from b843_wis2 import fetch_b843, MAX_AGE_MIN as B843_MAX_AGE
@@ -416,7 +417,7 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 .wx-rain-model-line b small{font-size:.65rem;font-weight:500}
 .wx-model-icon{background:rgba(77,181,224,.13);color:#a6e6ff}
 .wx-model-gfs{background:rgba(253,204,131,.12);color:#ffe0a0}
-.wx-model-jma{background:rgba(147,231,196,.12);color:#9feacf}
+.wx-model-ecmwf{background:rgba(147,231,196,.12);color:#9feacf}
 .wx-rain-divergence{font-size:.61rem;color:#ffd18d;text-align:center;font-weight:750;line-height:1.2}
 .wx-rain-day-total-models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
 .wx-rain-day-total-models .wx-rain-model-line{flex-direction:column;padding:9px}
@@ -498,7 +499,8 @@ def load_sky(now):
         stamp = pd.Timestamp(snapshot["generated_utc"])
         if pd.Timedelta(0) <= now-stamp <= 8*H:
             data = frame(snapshot.get("rows",[]))
-            if "cloud_cover" in data and data["cloud_cover"].notna().any():
+            if (set(snapshot.get("models",[])).issubset(MODELS)
+                    and "cloud_cover" in data and data["cloud_cover"].notna().any()):
                 return data,snapshot.get("models",[]),stamp.isoformat(),snapshot.get("errors",{})
     except (KeyError,ValueError,TypeError):
         pass
@@ -561,7 +563,7 @@ def live():
             "policy_version": POLICY_VERSION, "specialist_usage": specialist_usage(out),
             "forecast": {v: frame_payload(d) for v, d in out.items()},
             "comparison": {v: frame_payload(d) for v, d in matrix.items()},
-            "live_errors": errors}
+            "ensemble": fetch_ensemble(), "live_errors": errors}
 
 
 def usable(payload):
@@ -633,7 +635,7 @@ def temperature_class(value):
 
 active_count = len(set(payload.get("models", [])).intersection(MODELS))
 source_html = (f'<span class="wx-count {"wx-sources-ok" if active_count == 3 and age <= 8 else "wx-sources-partial"}">'
-               f'{active_count}/3 modelos: ICON · GFS · JMA</span>')
+               f'{active_count}/3 modelos: ICON · GFS · ECMWF</span>')
 
 # Local measurements are queried independently of the modeled forecast.
 # WeatherLink access requires station permissions and secrets; never invent a reading.
@@ -804,6 +806,10 @@ def individual_rain_cells(totals, unit="mm"):
     )
 
 
+def ensemble_probability(first, mm):
+    return get_probability(payload.get("ensemble", {}), first, mm, now=pd.Timestamp.now(tz="UTC"))
+
+
 def daily_table():
     """Seven-day view: three distinct rain accumulations, never their average."""
     rows = []
@@ -830,6 +836,10 @@ def daily_table():
                 'a previsão permanece visível e não foi excluída">⚠ Divergência</div>'
                 if outlier else "")
         cells = individual_rain_cells(totals)
+        probability = ensemble_probability(first, 10) if hours else None
+        ens_note = (f'<div class="wx-ens-prob" style="font-size:.69rem;color:#d9c7ff;padding:2px 5px" '
+                    f'title="ECMWF ENS global: chance de superar 10 mm no período indicado; 51 membros">'
+                    f'ENS &gt;10 mm: <strong>{fmt(probability,"%",0)}</strong></div>')
         accessible = "; ".join(
             f'{name}: {fmt(totals[model], " mm", 1) if totals[model] is not None else "indisponível"}'
             for model, name in RAIN_MODELS)
@@ -839,13 +849,13 @@ def daily_table():
             f'<div class="wx-compact-icon" aria-hidden="true">{icon_html}</div>'
             f'<div class="wx-week-temp"><span class="wx-low">{low}</span>'
             f'<span class="wx-sep">/</span><span class="wx-high">{high}</span></div>'
-            f'<div class="wx-rain-models" aria-label="Chuva prevista por modelo">{cells}{note}</div>'
+            f'<div class="wx-rain-models" aria-label="Chuva prevista por modelo">{cells}{note}{ens_note}</div>'
             f'<a class="wx-week-row-click" href="?dia={day:%Y-%m-%d}" target="_self" '
             f'aria-label="{escape(title)} {day:%d/%m}; {escape(accessible)}; abrir detalhes por hora" '
             f'title="Abrir previsão por hora de {day:%d/%m}"></a></div>'
         )
     return ('<div class="wx-week wx-compact-week" role="group" '
-            'aria-label="Previsão dos próximos sete dias; chuva separada por ICON GFS JMA">'
+            'aria-label="Previsão dos próximos sete dias; chuva separada por ICON GFS ECMWF">'
             + ''.join(rows) + '</div>')
 
 
@@ -866,6 +876,8 @@ def rain_day_detail(day):
             f'{individual_rain_cells(parts)}</div>')
     note = ("Hoje: somente horas futuras" if day == now.tz_convert(TZ).normalize()
             else "Dia completo (00h–24h)")
+    probabilities = " · ".join(f'&gt;{mm} mm: <b>{fmt(ensemble_probability(first, mm),"%",0)}</b>'
+                               for mm in (1,10,25,50))
     return (
         '<div class="wx-rain-day-overview"><div class="wx-rain-day-head">'
         f'<strong>💧 Chuva por modelo · {escape(day_name(day).replace("*", ""))} '
@@ -873,11 +885,13 @@ def rain_day_detail(day):
         f'<div class="wx-rain-day-total-models">{individual_rain_cells(totals)}</div>'
         f'<div class="wx-rain-day-sub">{note} · previsão, não medição local. '
         '— significa ausência de dados, nunca 0 mm.</div>'
+        f'<div class="wx-ens-prob" style="font-size:.8rem;color:#d9c7ff;margin:8px 0">'
+        f'ECMWF ENS · 51 membros · {probabilities}</div>'
         f'<div class="wx-rain-day-periods">{"".join(rows)}</div></div>')
 
 
 def detailed_day(day):
-    """Hourly precipitation columns are exclusively ICON, GFS and JMA."""
+    """Hourly precipitation columns are exclusively ICON, GFS and ECMWF."""
     first = max(day, start)
     hours = int((day+pd.Timedelta(days=1)-first)/H)
     t = interval(T,first,hours)
@@ -904,7 +918,7 @@ def detailed_day(day):
     return ('<div class="wx-detail-wrap"><table class="wx-detail" '
             'aria-label="Previsão de chuva por hora separada por modelo"><thead><tr>'
             '<th>Hora</th><th>Tempo</th><th>Temp.</th>'
-            '<th>ICON (mm)</th><th>GFS (mm)</th><th>JMA (mm)</th>'
+            '<th>ICON (mm)</th><th>GFS (mm)</th><th>ECMWF (mm)</th>'
             '<th>Vento (km/h)</th><th>Rajada (km/h)</th></tr></thead>'
             '<tbody>'+''.join(rows)+'</tbody></table></div>')
 
@@ -920,7 +934,7 @@ def show_hourly_dialog(day):
     st.caption(f"Ajuricaba/RS · {day_name(day).replace('*', '')} · {day:%d/%m/%Y}")
     st.markdown(rain_day_detail(day), unsafe_allow_html=True)
     st.markdown(detailed_day(day), unsafe_allow_html=True)
-    st.caption("Chuva prevista por ICON, GFS e JMA separadamente, sem média; não é medição local.")
+    st.caption("Chuva prevista por ICON, GFS e ECMWF separadamente, sem média; não é medição local.")
     if st.button("Fechar detalhes", key="close_hourly_dialog"):
         _clear_hourly_day()
         st.rerun()
@@ -931,7 +945,7 @@ def render_model_ranking(data):
     scores = accuracy_ranking(data)
     if not scores:
         html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · B843</strong>'
-             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · JMA — aguardando o primeiro dia completo com previsão anterior.</div></section>')
+             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF — aguardando o primeiro dia completo com previsão anterior.</div></section>')
         return
     cells = "".join(
         f'<div style="min-width:0"><small>{s["rank"]}º · {s["label"]}</small>'
@@ -947,7 +961,8 @@ def render_model_ranking(data):
 
 def render_comparison(data):
     st.subheader("Comparação diária de chuva")
-    st.caption("Somente a B843 (INMET) define o ranking. L26 é uma referência visual independente.")
+    st.caption("Somente a B843 (INMET) define o ranking. L26 é uma referência visual independente. "
+               "Nova seleção ICON/GFS/ECMWF: apenas dias com previsão anterior dos três atuais entram no ranking.")
     render_model_ranking(data)
     st.caption("Acerto = erro absoluto de até 2 mm ou 20% da chuva real (o maior dos dois). "
                "Desempate: menor erro médio absoluto. Dias incompletos ou sem os três modelos ficam fora.")
@@ -956,7 +971,7 @@ def render_comparison(data):
     for day, rec in sorted(data.get("days", {}).items(), reverse=True):
         evaluated = accuracy_eligible(day, rec, now)
         day_label = pd.Timestamp(day).strftime("%d/%m/%Y")
-        status = "Avaliado" if evaluated else ("Sem previsão anterior" if rec.get("b843_complete") else "Aguardando fechamento")
+        status = "Avaliado" if evaluated else ("Sem previsão anterior dos 3 atuais" if rec.get("b843_complete") else "Aguardando fechamento")
         def observed(value, stamp, complete=False):
             if value is None or pd.isna(value):
                 return "—"
@@ -995,10 +1010,11 @@ with tab_home:
     render_live_header()
     render_model_ranking(accuracy_data)
     html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
-         '<span>ICON · GFS · JMA em mm · toque no dia para ver cada hora</span></div>')
+         '<span>ICON · GFS · ECMWF em mm · toque no dia para ver cada hora</span></div>')
     html(daily_table())
-    st.caption("Chuva de ICON, GFS e JMA exibida separadamente, sem média. "
-               "Hoje: só horas futuras; toque em um dia para detalhes por hora.")
+    st.caption("Chuva de ICON, GFS e ECMWF IFS (9 km) separadamente, sem média. "
+               "ENS: chance bruta de superar 10 mm, calculada com 51 membros do IFS global (~25 km), "
+               "não é acerto histórico. Hoje: só horas futuras; toque no dia para ver os outros limiares.")
     requested_day = st.query_params.get("dia", "")
     selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
     if selected_day is not None:
