@@ -663,9 +663,20 @@ for m,total in totals24.items():
         family_totals.setdefault(MODELS[m][1],[]).append(float(total))
 family_amounts = pd.Series({family:float(np.mean(values)) for family,values in family_totals.items()},dtype=float)
 agree_label,agree_class,agree_n = agreement(family_amounts if age <= 8 else pd.Series(dtype=float))
-agree_tip = "Concordância qualitativa entre acumulados de 24h de famílias distintas; não mede a probabilidade de acerto. Mínimo de 3 famílias com cobertura completa. Alta: amplitude até 5 mm ou metade da mediana; moderada: até 15 mm ou a mediana; baixa: acima disso."
+centros_usados = sorted(family_amounts.index) if age <= 8 else []
+centros_explicacao = ", ".join(centros_usados) if centros_usados else "nenhum centro com dados completos"
+agree_tip = ("Comparamos a chuva prevista para 24h entre centros de previsão: "
+             + centros_explicacao + ". O ECMWF reúne IFS e AIFS e conta como um centro. "
+             "UKMO e JMA são usados em outras variáveis, não nesta concordância. "
+             "São necessários 3 centros com dados completos. "
+             "Alta: diferença até 5 mm ou metade da mediana; "
+             "moderada: até 15 mm ou a mediana; baixa: acima disso. "
+             "Não representa probabilidade de acerto.")
+centros_label = (f"{agree_n} centro de previsão" if agree_n == 1
+                 else f"{agree_n} centros de previsão" if agree_n > 1
+                 else "sem centros com dados completos")
 agree_html = (f'<span class="wx-agreement {agree_class}" title="{escape(agree_tip)}">'
-              f'<span class="wx-agreement-dot"></span>Concordância da chuva: <b>{agree_label}</b> · {agree_n} famílias</span>')
+              f'<span class="wx-agreement-dot"></span>Concordância da chuva: <b>{agree_label}</b> · {centros_label}</span>')
 if len(totals24) >= 2:
     rmin,rmax = totals24.min(),totals24.max()
     cls = "wx-range wx-warn" if agree_label == "Baixa" else "wx-range"
