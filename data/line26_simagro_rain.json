@@ -2,110 +2,294 @@
   "schema_version": 1,
   "station_code": "SIMAGRORS064",
   "station_label": "Linha 26 · Ajuricaba",
-  "source": "SIMAGRO-RS · exportação diária fornecida pelo usuário",
-  "source_url": "https://simagro.rs.gov.br/tabela-dados-observados?base=SIMAGRO-DAVIS",
-  "original_filename": "dados_dataContainer.csv",
+  "source": "SIMAGRO-RS · resposta JSON fornecida pelo usuário",
+  "source_url": "https://simagro.rs.gov.br/api/dados/diario/simagro_rs_davis/001D0A71875F/",
+  "original_filename": "Markdown colado.md",
   "import_date_local": "2026-12-14",
-  "time_basis": "Data/Hora (UTC), rótulo diário original; intervalo de fechamento e cobertura horária não confirmados",
-  "station_identity": "Estação selecionada conforme contexto do envio; CSV não inclui código de estação",
+  "time_basis": "Data (UTC conforme portal); fechamento local e cadência de 96 amostras ainda não confirmados",
+  "station_identity": "stid corresponde à estação selecionada pelo usuário e totais de dezembro conferem com a exportação anterior",
   "days": [
     {
-      "date": "2026-12-01",
-      "source_timestamp_utc": "2026-12-01T00:00:00.000Z",
+      "date": "2026-11-14",
+      "source_timestamp_utc": "2026-11-14T00:00:00",
       "mm": 0,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-15",
+      "source_timestamp_utc": "2026-11-15T00:00:00",
+      "mm": 0,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-16",
+      "source_timestamp_utc": "2026-11-16T00:00:00",
+      "mm": 0,
+      "prec_data_count": 52,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-17",
+      "source_timestamp_utc": "2026-11-17T00:00:00",
+      "mm": 0,
+      "prec_data_count": 83,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-18",
+      "source_timestamp_utc": "2026-11-18T00:00:00",
+      "mm": 41.6,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-19",
+      "source_timestamp_utc": "2026-11-19T00:00:00",
+      "mm": 0.8,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-20",
+      "source_timestamp_utc": "2026-11-20T00:00:00",
+      "mm": 0,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-21",
+      "source_timestamp_utc": "2026-11-21T00:00:00",
+      "mm": 56,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-22",
+      "source_timestamp_utc": "2026-11-22T00:00:00",
+      "mm": 32.2,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-23",
+      "source_timestamp_utc": "2026-11-23T00:00:00",
+      "mm": 0,
+      "prec_data_count": 94,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-24",
+      "source_timestamp_utc": "2026-11-24T00:00:00",
+      "mm": 33.2,
+      "prec_data_count": 68,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-25",
+      "source_timestamp_utc": "2026-11-25T00:00:00",
+      "mm": 44.4,
+      "prec_data_count": 94,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-26",
+      "source_timestamp_utc": "2026-11-26T00:00:00",
+      "mm": 0,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-27",
+      "source_timestamp_utc": "2026-11-27T00:00:00",
+      "mm": 0,
+      "prec_data_count": 94,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-28",
+      "source_timestamp_utc": "2026-11-28T00:00:00",
+      "mm": 21.4,
+      "prec_data_count": 92,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-29",
+      "source_timestamp_utc": "2026-11-29T00:00:00",
+      "mm": 0,
+      "prec_data_count": 95,
+      "expected_samples": 96,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-11-30",
+      "source_timestamp_utc": "2026-11-30T00:00:00",
+      "mm": 0,
+      "prec_data_count": 96,
+      "expected_samples": 96,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-01",
+      "source_timestamp_utc": "2026-12-01T00:00:00",
+      "mm": 0,
+      "prec_data_count": 96,
+      "expected_samples": 96,
       "partial": false,
       "verified_24h": false
     },
     {
       "date": "2026-12-02",
-      "source_timestamp_utc": "2026-12-02T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-02T00:00:00",
       "mm": 21.4,
-      "partial": false,
+      "prec_data_count": 95,
+      "expected_samples": 96,
+      "partial": true,
       "verified_24h": false
     },
     {
       "date": "2026-12-03",
-      "source_timestamp_utc": "2026-12-03T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-03T00:00:00",
       "mm": 0,
-      "partial": false,
+      "prec_data_count": 95,
+      "expected_samples": 96,
+      "partial": true,
       "verified_24h": false
     },
     {
       "date": "2026-12-04",
-      "source_timestamp_utc": "2026-12-04T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-04T00:00:00",
       "mm": 0,
-      "partial": false,
+      "prec_data_count": 94,
+      "expected_samples": 96,
+      "partial": true,
       "verified_24h": false
     },
     {
       "date": "2026-12-05",
-      "source_timestamp_utc": "2026-12-05T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-05T00:00:00",
       "mm": 0,
-      "partial": false,
+      "prec_data_count": 89,
+      "expected_samples": 96,
+      "partial": true,
       "verified_24h": false
     },
     {
       "date": "2026-12-06",
-      "source_timestamp_utc": "2026-12-06T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-06T00:00:00",
       "mm": 0,
-      "partial": false,
+      "prec_data_count": 95,
+      "expected_samples": 96,
+      "partial": true,
       "verified_24h": false
     },
     {
       "date": "2026-12-07",
-      "source_timestamp_utc": "2026-12-07T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-07T00:00:00",
       "mm": 0.6,
+      "prec_data_count": 96,
+      "expected_samples": 96,
       "partial": false,
       "verified_24h": false
     },
     {
       "date": "2026-12-08",
-      "source_timestamp_utc": "2026-12-08T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-08T00:00:00",
       "mm": 0.2,
+      "prec_data_count": 96,
+      "expected_samples": 96,
       "partial": false,
       "verified_24h": false
     },
     {
       "date": "2026-12-09",
-      "source_timestamp_utc": "2026-12-09T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-09T00:00:00",
       "mm": 1,
-      "partial": false,
+      "prec_data_count": 94,
+      "expected_samples": 96,
+      "partial": true,
       "verified_24h": false
     },
     {
       "date": "2026-12-10",
-      "source_timestamp_utc": "2026-12-10T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-10T00:00:00",
       "mm": 4.6,
-      "partial": false,
+      "prec_data_count": 91,
+      "expected_samples": 96,
+      "partial": true,
       "verified_24h": false
     },
     {
       "date": "2026-12-11",
-      "source_timestamp_utc": "2026-12-11T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-11T00:00:00",
       "mm": 0,
+      "prec_data_count": 96,
+      "expected_samples": 96,
       "partial": false,
       "verified_24h": false
     },
     {
       "date": "2026-12-12",
-      "source_timestamp_utc": "2026-12-12T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-12T00:00:00",
       "mm": 31.8,
+      "prec_data_count": 96,
+      "expected_samples": 96,
       "partial": false,
       "verified_24h": false
     },
     {
       "date": "2026-12-13",
-      "source_timestamp_utc": "2026-12-13T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-13T00:00:00",
       "mm": 16.4,
+      "prec_data_count": 96,
+      "expected_samples": 96,
       "partial": false,
       "verified_24h": false
     },
     {
       "date": "2026-12-14",
-      "source_timestamp_utc": "2026-12-14T00:00:00.000Z",
+      "source_timestamp_utc": "2026-12-14T00:00:00",
       "mm": 75.4,
+      "prec_data_count": 89,
+      "expected_samples": 96,
       "partial": true,
       "verified_24h": false
     }
-  ]
+  ],
+  "station_id": "001D0A71875F",
+  "collection_status": "Histórico inicial importado; coleta API ainda não validada",
+  "last_success_utc": null
 }
