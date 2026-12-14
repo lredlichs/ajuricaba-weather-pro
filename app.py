@@ -734,23 +734,39 @@ local_sources = [
     item for item in local_observations(line26, line26_public, {}, now=now)
     if isinstance(item, dict) and item.get("code") == "SIMAGRORS064"
 ]
-metrics = [("◉","Umidade",fmt(u24.iloc[0],"%")),
-           ("↝","Vento",fmt(w24.iloc[0]," km/h")),
-           ("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
-metric_classes = ["wx-metric-humidity","wx-metric-wind",
-                  "wx-metric-gust"+(" wx-gust-high" if pd.notna(gust24) and gust24>=60 else "")]
-metrics_html = ''.join(
-    f'<div class="wx-metric {metric_classes[i]}"><span class="wx-metric-icon">{ic}</span>'
-    f'<div><small>{k}</small><b class="{"wx-missing-value" if v=="—" else ""}">{v}</b></div></div>'
-    for i,(ic,k,v) in enumerate(metrics))
-html(f'<section class="wx-shell"><div class="wx-head"><div>'
-     f'<div class="wx-brand">WEATHER PRO · ICON + GFS + JMA</div><div class="wx-city">Ajuricaba / RS</div></div>'
-     f'<div class="wx-update">Coleta {localtime(generated)} · Brasília{source_html}</div></div>'
-     f'<div class="wx-overview"><div class="wx-now">{icon}<div><div class="wx-temp {temperature_class(t24.iloc[0])}">{fmt(t24.iloc[0],"°C")}</div>'
-     f'<div class="wx-forecast-origin">Temperatura prevista · ICON, GFS e JMA · próxima hora</div>'
-     f'<div class="wx-label">{escape(label)}</div>'
-     f'<div class="wx-sub">Previsão {start:%d/%m às %Hh} · {fmt(low,"°")} / {fmt(high,"°")} em 24h</div></div></div>'
-     f'<div class="wx-metrics">{metrics_html}</div></div>{range_html}</section>')
+# Observations and forecasts are deliberately separate in the main header.
+station = local_sources[0] if local_sources else {}
+station_time = localtime(station.get("timestamp"))
+station_temp = fmt(station.get("temperature_c"), "°C", 1)
+station_rain = fmt(station.get("rain_today_mm"), " mm", 1)
+station_humidity = fmt(station.get("humidity_pct"), "%")
+today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
+# Precipitation timestamps mark the end of an hour. Exclude the current
+# partially elapsed hour, which would overlap the observed accumulation.
+future_start = now.ceil("h").tz_convert(TZ)
+future_hours = max(0, int((today_end - future_start) / H))
+future_totals = (complete_totals(matrix["precipitation"], future_start, future_hours)
+                 if future_hours else {m: None for m, _ in RAIN_MODELS})
+future_cells = "".join(
+    f'<div><small style="color:{color};font-weight:700">{name}</small>'
+    f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">'
+    f'{fmt(future_totals.get(model), " mm", 1)}</div></div>'
+    for (model, name), color in zip(RAIN_MODELS, ("#7DD3FC", "#F6C76B", "#6EE7B7"))
+)
+html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
+     f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
+     f'<div style="color:#91D9E9;margin-top:10px">Condições reais · Linha 26</div></div>'
+     f'<div class="wx-update">{escape(station_time)}</div></div>'
+     f'<div style="font-size:clamp(2rem,5vw,3rem);font-weight:750;color:#7DD3FC;margin:10px 0">{station_temp}</div>'
+     f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">'
+     f'<div><small>Chuva acumulada hoje</small><div style="color:#7DD3FC;font-size:1.3rem;font-weight:700">{station_rain}</div></div>'
+     f'<div><small>Umidade real</small><div style="color:#6EE7B7;font-size:1.3rem;font-weight:700">{station_humidity}</div></div></div>'
+     f'<div style="font-size:.78rem;opacity:.8;margin-top:8px">{escape(station.get("source", "Estação indisponível"))} · {escape(station.get("state", "Sem leitura"))}</div>'
+     f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
+     f'<div style="font-weight:700;margin-bottom:12px">Chuva prevista para o restante do dia</div>'
+     f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
+     f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
+     f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
@@ -960,11 +976,7 @@ with overview:
     else:
         st.caption("ICON · GFS · JMA — aguardando dias completos da Linha 26; sem classificação.")
 
-    st.markdown("**Medições locais · Ajuricaba**")
-    html(local_station_cards(local_sources))
-    st.caption("Linha 26 (SIMAGRORS064): única estação observada. "
-               "Medições WeatherLink / Estações RS, com hora e origem. "
-               "Traço significa ausência de dados, não chuva zero.")
+
 
 with analysis:
     st.subheader("Acerto diário da chuva · Ajuricaba")
