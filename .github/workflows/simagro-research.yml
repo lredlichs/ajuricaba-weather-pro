@@ -65,4 +65,20 @@ jobs:
               print('STATION MATCHES',json.dumps(matches,ensure_ascii=False)[:8000])
           except Exception as e:
               print('STATION INSPECTION ERROR',type(e).__name__,str(e)[:280])
+          # Fixed station ID obtained from /api/stations_simagro:
+          # SIMAGRORS064 => 001D0A71875F (Ajuricaba - FETAG-RS_STR)
+          for kind in ['simagro_rs_davis','simagro_rs_dcs']:
+              endpoint='https://simagro.rs.gov.br/api/dados/diario/'+kind+'/001D0A71875F/20261201/20261213'
+              try:
+                  raw=urllib.request.urlopen(urllib.request.Request(endpoint,headers={'Accept':'application/json'}),context=ctx,timeout=22).read(500000)
+                  payload=json.loads(raw)
+                  print('DAILY QUERY',kind,'length',len(raw),'rows',len(payload) if isinstance(payload,list) else 'not-list')
+                  if isinstance(payload,list):
+                      print('DAILY KEYS',list(payload[0]) if payload and isinstance(payload[0],dict) else None)
+                      for day in payload[:15]:
+                          print('DAILY RECORD',json.dumps(day,ensure_ascii=False)[:1200])
+                  else:
+                      print('DAILY RESPONSE',str(payload)[:650])
+              except Exception as e:
+                  print('DAILY QUERY ERROR',kind,type(e).__name__,str(e)[:250])
           PY
