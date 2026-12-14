@@ -1,9 +1,9 @@
 {
-  "generated_utc": "2026-12-14T02:49:53.587527+00:00",
+  "generated_utc": "2026-12-14T02:52:40.648447+00:00",
   "station": "B843",
   "models": [
-    "icon_global",
     "ncep_gfs_global",
+    "icon_global",
     "jma_gsm"
   ],
   "calibration_generated_utc": "2026-12-13T20:24:53.638308+00:00",
