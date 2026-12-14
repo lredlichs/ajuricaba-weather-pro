@@ -22,6 +22,7 @@ from defesa_rs_live import get_nearby
 from regional_rain_context import regional_references
 from forecast_attention import evaluate_attention
 from regional_rain_archive import recent_history, read_json as read_regional_json
+from regional_hourly_history import recent_history as recent_hourly_rain, daily_coverage as hourly_rain_coverage
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -958,30 +959,46 @@ with summary:
             st.warning("Fonte regional indisponível: " + region_report.get("state", "Sem diagnóstico"))
     else:
         st.info("Ative a consulta para visualizar chuva realmente medida em Panambi e Ijuí. Não são sensores instalados em Ajuricaba.")
-    st.subheader("Histórico regional · medições arquivadas")
-    st.caption("Dados horários observados em Panambi e Ijuí, não em Ajuricaba. Cada ponto é um acumulado móvel de uma hora, portanto NÃO some os pontos para calcular chuva diária.")
+    st.subheader("Chuva regional · histórico instrumental")
+    st.caption("Estações de Panambi e Ijuí; os volumes horários medidos NÃO são medições de Ajuricaba. Fonte: Defesa Civil RS.")
     regional_days = st.selectbox("Período do histórico regional", [1, 3, 7, 30], index=2,
                                 format_func=lambda value: f"Últimos {value} dia(s)",
                                 key="regional_history_days")
-    regional_status = read_regional_json(DATA / "regional_rain_status.json")
-    if regional_status:
-        st.caption("Última tentativa de coleta: " + localtime(regional_status.get("checked_utc"))
-                   + " · Estado: " + str(regional_status.get("state", "indisponível"))
-                   + " · Amostras válidas na tentativa: " + str(regional_status.get("valid_samples", 0)))
-    regional_archive = recent_history(root=DATA / "regional_observations",
-                                      days=regional_days, now=pd.Timestamp.now(tz="UTC"))
-    if regional_archive:
-        hist = pd.DataFrame(regional_archive)
-        values = hist.pivot_table(index="time", columns="city", values="rain_1h_mm",
-                                  aggfunc="last").sort_index()
-        st.line_chart(values, use_container_width=True)
-        st.caption("Linhas conectam apenas as observações disponíveis; não interprete trechos sem amostragem como chuva medida. Horários de Brasília.")
-        st.dataframe(hist.rename(columns={"time": "Horário",
-                                           "city": "Estação", "rain_1h_mm": "Chuva da última hora (mm)",
-                                           "station_code": "Código"}).sort_values("Horário", ascending=False),
-                     hide_index=True, use_container_width=True)
+    regional_hourly_status = read_regional_json(DATA / "regional_hourly_status.json")
+    regional_archived = recent_hourly_rain(root=DATA / "regional_hourly",
+                                          days=regional_days,
+                                          now=pd.Timestamp.now(tz="UTC"))
+    if regional_hourly_status:
+        st.caption("Consulta histórica: " + localtime(regional_hourly_status.get("checked_utc"))
+                   + " · " + str(regional_hourly_status.get("status", "Indisponível"))
+                   + " · leituras horárias válidas: " + str(regional_hourly_status.get("valid_hourly_blocks", 0)))
+        if regional_hourly_status.get("request_errors"):
+            st.warning("Algumas consultas históricas falharam; os períodos sem medição permanecem ausentes.")
+    if regional_archived:
+        hourly_df = pd.DataFrame(regional_archived)
+        hourly_df = hourly_df.rename(columns={"time": "Hora", "city": "Estação",
+                                              "rain_hour_mm": "Chuva horária medida (mm)",
+                                              "station_code": "Código"})
+        st.dataframe(hourly_df.sort_values("Hora", ascending=False), hide_index=True, use_container_width=True)
+        st.caption("Cada valor é o acumulado de um único bloco de uma hora. Não há preenchimento artificial de lacunas.")
+        coverage = pd.DataFrame(hourly_rain_coverage(regional_archived))
+        if not coverage.empty:
+            coverage = coverage.rename(columns={"city": "Estação", "date_local": "Dia",
+                                                 "observed_hours": "Horas medidas",
+                                                 "rain_day_mm": "Chuva diária (mm)",
+                                                 "coverage": "Cobertura"})
+            st.dataframe(coverage, hide_index=True, use_container_width=True)
+            st.caption("Total diário aparece apenas com 24 horas medidas; dias incompletos ficam sem total.")
     else:
-        st.info("Ainda não existem medições regionais arquivadas neste período. Dados ausentes não representam 0 mm.")
+        st.info("Histórico por hora ainda indisponível. As consultas anteriores de acumulado móvel não são somadas.")
+        rolling = recent_history(root=DATA / "regional_observations",
+                                 days=regional_days, now=pd.Timestamp.now(tz="UTC"))
+        if rolling:
+            st.dataframe(pd.DataFrame(rolling).rename(columns={
+                "time": "Horário", "city": "Estação", "station_code": "Código",
+                "rain_1h_mm": "Chuva na última hora (mm)"}),
+                hide_index=True, use_container_width=True)
+            st.caption("Leituras pontuais com janela móvel de 1h. Não somar para estimar chuva diária.")
     st.divider()
     if pd.notna(rain24):
         wet = r24[r24 >= .2]
