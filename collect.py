@@ -189,19 +189,16 @@ def run_calibration(now, local_csv=None):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--calibrate", action="store_true")
-    parser.add_argument("--station-csv", help="Arquivo oficial da estação B843, opcional")
+    parser.add_argument("--station-csv", help="Legado INMET desativado (não utilizado)")
     args = parser.parse_args()
     now = pd.Timestamp.now(tz="UTC")
-    diagnostics = {"attempted_utc": now.isoformat(), "location": {"station":"B843","lat":LAT,"lon":LON,"elevation":ELEV}, "mode": "calibration" if args.calibrate else "forecast"}
+    diagnostics = {"attempted_utc": now.isoformat(), "location": {"station":"SIMAGRORS064-FETAG-LINHA 26","lat":LAT,"lon":LON,"elevation":ELEV}, "mode": "forecast"}
+    # Historical B843 calibration is discontinued. Forecasts stay independent.
+    diagnostics["history"] = {"state": "Calibração INMET desativada; "
+                                            "aguardando histórico completo Linha 26"}
     if args.calibrate:
-        try:
-            diagnostics["history"] = run_calibration(now, args.station_csv)
-        except Exception as e:
-            diagnostics["history"] = {"state":"Erro na coleta/calibração", "issues":[str(e)]}
-    else:
-        old = read_json(DATA/"diagnostics.json")
-        if old.get("history"):
-            diagnostics["history"] = old["history"]
+        diagnostics["history"]["note"] = ("--calibrate obsoleto: não consulta B843 nem "
+                                             "modifica a calibração existente")
     calibration = read_json(DATA/"calibration.json")
     if calibration:
         diagnostics["calibration_generated_utc"] = calibration.get("generated_utc")
@@ -212,7 +209,7 @@ def main():
         # Recompute time after collection; never present elapsed valid times as future forecasts.
         issued = pd.Timestamp.now(tz="UTC")
         out, matrix = forecast(forecasts, calibration, issued)
-        payload = {"generated_utc": issued.isoformat(), "station":"B843", "models":list(forecasts),
+        payload = {"generated_utc": issued.isoformat(), "station":"SIMAGRORS064-FETAG-LINHA 26", "models":list(forecasts),
                    "calibration_generated_utc":calibration.get("generated_utc"),
                    "policy_version":POLICY_VERSION, "specialist_usage":specialist_usage(out),
                    "forecast":{v:frame_payload(df) for v,df in out.items()},
