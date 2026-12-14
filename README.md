@@ -1,6 +1,6 @@
 # Ajuricaba Weather PRO
 
-Painel meteorológico de Ajuricaba/RS, em uma única tela: condições observadas da Linha 26 (SIMAGRORS064) e INMET B843, previsão de sete dias com ICON, GFS e JMA via Open-Meteo, e detalhes horários ao selecionar um dia. Não é um serviço oficial de alertas.
+Painel meteorológico de Ajuricaba/RS, em duas abas: condições observadas da Linha 26 (SIMAGRORS064) e INMET B843, previsão de sete dias com ICON, GFS e JMA via Open-Meteo, e detalhes horários ao selecionar um dia. Não é um serviço oficial de alertas.
 
 ## Executar
 
@@ -17,9 +17,9 @@ Streamlit Community Cloud: branch main, app.py, Python 3.12.
 ## Fontes e atualizações
 
 - Linha 26: republicação pública do WeatherLink em https://www.estacoesrs.com/estacoes, ou API WeatherLink v2 quando houver credenciais autorizadas. A tela consulta a fonte a cada dez minutos enquanto aberta. A hora da medição e sua idade são exibidas; a temperatura e umidade atrasadas por mais de 30 minutos não são apresentadas como atuais.
-- INMET B843: observações oficiais horárias distribuídas pelo WIS2 (cache público NOAA / Met Office), sem token, identificador WIGOS 0-76-0-4300208000000644. Decodificação BUFR com ecCodes, consulta a cada dez minutos com painel aberto, reutilização de arquivos válidos por ETag em memória. A chuva acumulada do dia soma exclusivamente horas completas desde meia-noite local; qualquer lacuna torna o total indisponível. Temperatura/umidade e chuva horária são ocultadas se a leitura tiver mais de 120 minutos. Não há arquivo histórico nem coletor permanente de observações.
+- INMET B843: observações oficiais horárias distribuídas pelo WIS2 (cache público NOAA / Met Office), sem token, identificador WIGOS 0-76-0-4300208000000644. Decodificação BUFR com ecCodes, consulta a cada dez minutos com painel aberto, reutilização de arquivos válidos por ETag em memória. A chuva acumulada do dia soma exclusivamente horas completas desde meia-noite local; qualquer lacuna torna o total indisponível. Temperatura/umidade e chuva horária são ocultadas se a leitura tiver mais de 120 minutos. O comparativo diário usa a mesma fonte, de forma independente do painel.
 - Previsão: ICON Global, GFS Global e JMA GSM; chuva separada por modelo, sem média na interface. Nebulosidade complementar para ícones.
-- O GitHub Actions mantém somente os snapshots atuais da previsão e da nebulosidade, com respectivos diagnósticos. Os dados de previsão são distintos das observações.
+- O GitHub Actions mantém os snapshots atuais da previsão e nebulosidade e um registro diário compacto de verificação. Coleta a cada seis horas, com duas execuções adicionais próximas da meia-noite local para fechar o dia.
 - Horários em America/Sao_Paulo na tela. A chuva horária prevista refere-se ao intervalo que termina na hora indicada.
 - Dados indisponíveis aparecem como traço, não zero. A republicação pública pode ter atraso.
 
@@ -35,4 +35,6 @@ api_secret = "..."
 
 Nunca incluir credenciais no código.
 
-Não há aba histórica, arquivo histórico, ranking, radar ou backtests na versão atual. Os arquivos do dia atual são consultados apenas para calcular o acumulado da B843; não são persistidos.
+## Comparação e ranking
+
+A partir de 14/12/2026. O ranking usa exclusivamente a B843 e apenas dias fechados com 24 horas medidas e previsão completa dos três modelos, registrada no dia anterior. O último snapshot completo anterior à meia-noite é congelado. Acerto: erro absoluto <= máximo de 2 mm e 20% da chuva observada. Ordenação por percentual de acertos, com desempate pelo menor erro médio absoluto; empates reais são mantidos. A Linha 26 aparece ao lado com o último acumulado publicado e horário, sem participar do ranking nem ser tratada como total diário confirmado. Não se inventam previsões antigas. Somente os acumulados diários são mantidos; as horas de chuva B843 de hoje e ontem ficam temporariamente no mesmo arquivo para lidar com a expiração do cache. Não há radar, backtests antigos nem outros históricos.

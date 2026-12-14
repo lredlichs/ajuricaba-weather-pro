@@ -12,6 +12,7 @@ from line26_live import get_recent_observation
 from line26_public import fetch_public
 from b843_wis2 import fetch_b843, MAX_AGE_MIN as B843_MAX_AGE
 from local_weather_display import local_observations
+from rain_accuracy import load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible, is_hit
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
 # The optional local-temperature adapter must never take down the forecast UI.
 try:
@@ -776,7 +777,6 @@ def render_live_header():
          f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
 
 
-render_live_header()
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
@@ -927,13 +927,83 @@ def show_hourly_dialog(day):
 
 
 
-html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
-     '<span>ICON · GFS · JMA em mm · toque no dia para ver cada hora</span></div>')
-html(daily_table())
-st.caption("Chuva de ICON, GFS e JMA exibida separadamente, sem média. "
-           "Hoje: só horas futuras; toque em um dia para detalhes por hora.")
-requested_day = st.query_params.get("dia", "")
-selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
-if selected_day is not None:
-    show_hourly_dialog(selected_day)
+def render_model_ranking(data):
+    scores = accuracy_ranking(data)
+    if not scores:
+        html('<section class="wx-shell wx-model-ranking"><strong>Ranking de chuva · B843</strong>'
+             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · JMA — aguardando o primeiro dia completo com previsão anterior.</div></section>')
+        return
+    cells = "".join(
+        f'<div style="min-width:0"><small>{s["rank"]}º · {s["label"]}</small>'
+        f'<div style="font-size:1.2rem;color:#91eccc;font-weight:700">{fmt(s["percent"],"%",0)}</div>'
+        f'<small>{s["hits"]}/{s["days"]} acertos · erro {fmt(s["mae"]," mm",1)}</small></div>'
+        for s in scores)
+    note = " · amostra inicial" if scores[0]["days"] < 7 else ""
+    html('<section class="wx-shell wx-model-ranking"><strong>Ranking de chuva · B843</strong>'
+         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px">'
+         f'{cells}</div><div style="font-size:.75rem;margin-top:8px">Previsões do dia anterior · '
+         f'{scores[0]["days"]} dias avaliados{note}</div></section>')
 
+
+def render_comparison(data):
+    st.subheader("Comparação diária de chuva")
+    st.caption("Somente a B843 (INMET) define o ranking. Linha 26 é uma referência visual independente.")
+    render_model_ranking(data)
+    scores = accuracy_ranking(data)
+    st.caption("Acerto = erro absoluto de até 2 mm ou 20% da chuva real (o maior dos dois). "
+               "Desempate: menor erro médio absoluto. Dias incompletos ou sem os três modelos ficam fora.")
+    now = pd.Timestamp.now(tz="UTC")
+    items = []
+    for day, rec in sorted(data.get("days", {}).items(), reverse=True):
+        evaluated = accuracy_eligible(day, rec, now)
+        day_label = pd.Timestamp(day).strftime("%d/%m/%Y")
+        status = "Avaliado" if evaluated else ("Sem previsão anterior" if rec.get("b843_complete") else "Aguardando fechamento")
+        def observed(value, stamp, complete=False):
+            if value is None or pd.isna(value):
+                return "—"
+            try:
+                local = pd.Timestamp(stamp).tz_convert(TZ)
+                suffix = "24 h" if complete else "até " + local.strftime("%H:%M")
+                return f'{fmt(value," mm",1)} · {suffix}'
+            except (ValueError,TypeError):
+                return fmt(value," mm",1)
+        row = {"Dia": day_label,
+               "IB · B843": observed(rec.get("b843_mm"),rec.get("b843_through"),rec.get("b843_complete") is True),
+               "Linha 26": observed(rec.get("line26_mm"),rec.get("line26_through"))}
+        for model,label in RAIN_MODELS:
+            predicted = rec.get("forecast",{}).get(model)
+            value = fmt(predicted," mm",1)
+            if evaluated:
+                delta = predicted - rec["b843_mm"]
+                sign = "+" if delta > 0 else ""
+                value += f' · {"✓" if is_hit(predicted,rec["b843_mm"]) else "×"} {sign}{fmt(delta," mm",1)}'
+            row[label] = value
+        row["Situação"] = status
+        items.append(row)
+    if items:
+        st.dataframe(pd.DataFrame(items), hide_index=True, width="stretch")
+    else:
+        st.info("Coleta diária iniciada. Os registros reais aparecerão após a primeira execução automática.")
+    st.caption("B843: soma de horas completas, de 00h a 24h. Linha 26: último acumulado publicado no dia, "
+               "com o horário da leitura; pode não incluir chuva após esse horário. "
+               "✓ = acerto; × = erro; sinal positivo indica previsão acima da B843. "
+               "Nenhum dia antigo é reconstruído com previsão atual.")
+
+
+accuracy_data = load_accuracy()
+tab_home, tab_comparison = st.tabs(["Previsão", "Comparação e ranking"])
+with tab_home:
+    render_live_header()
+    render_model_ranking(accuracy_data)
+    html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
+         '<span>ICON · GFS · JMA em mm · toque no dia para ver cada hora</span></div>')
+    html(daily_table())
+    st.caption("Chuva de ICON, GFS e JMA exibida separadamente, sem média. "
+               "Hoje: só horas futuras; toque em um dia para detalhes por hora.")
+    requested_day = st.query_params.get("dia", "")
+    selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
+    if selected_day is not None:
+        show_hourly_dialog(selected_day)
+
+with tab_comparison:
+    render_comparison(accuracy_data)

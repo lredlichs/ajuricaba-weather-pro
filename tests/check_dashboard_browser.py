@@ -42,6 +42,18 @@ def prepare(folder):
             for row in d.get("rows",[]):
                 row["time"]=(pd.Timestamp(row["time"])+shift).isoformat()
         path.write_text(json.dumps(d,ensure_ascii=False),encoding="utf-8")
+    # Test-only completed-day ledger, never written to the live data directory.
+    from datetime import timedelta
+    day = (now.tz_convert("America/Sao_Paulo").date() - timedelta(days=1)).isoformat()
+    start = pd.Timestamp(day,tz="America/Sao_Paulo").tz_convert("UTC")
+    end = start + pd.Timedelta(days=1)
+    record = {"issued_utc":(start-pd.Timedelta(hours=4)).isoformat(),
+              "forecast":{"icon_global":25,"ncep_gfs_global":29,"jma_gsm":42},
+              "b843_mm":24,"b843_complete":True,"b843_hours":24,"b843_expected":24,
+              "b843_through":end.isoformat(),"line26_mm":27,
+              "line26_through":(end-pd.Timedelta(minutes=4)).isoformat()}
+    (folder/"data"/"rain_accuracy.json").write_text(json.dumps(
+        {"schema":1,"station":"B843","days":{day:record},"pending":{}}),encoding="utf-8")
     # Deterministic, current station reading: no calls to the live network.
     (folder/"line26_public.py").write_text(
         'import pandas as pd\n'
@@ -123,7 +135,9 @@ def check_layout(browser,width,height,label):
     assert page.get_by_role("radio", name="Windy").count() == 0
     assert page.locator("iframe[src*='windy'],iframe[src*='rainviewer']").count() == 0
     tabs = page.get_by_role("tab")
-    assert tabs.count() == 0, "The dashboard must have one screen and no tabs"
+    assert tabs.count() == 2, "Exactly two tabs required"
+    rank_text=page.locator(".wx-model-ranking:visible").inner_text()
+    assert "1º · ICON" in rank_text and "100%" in rank_text and "B843" in rank_text, rank_text
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
@@ -144,6 +158,16 @@ def check_layout(browser,width,height,label):
         page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
         page.wait_for_url(lambda url: "dia=" not in url, timeout=15000)
         assert "dia=" not in page.url
+    if label in ("desktop", "mobile"):
+        page.get_by_role("tab",name="Comparação e ranking").click()
+        page.get_by_text("Comparação diária de chuva",exact=True).wait_for(timeout=20000)
+        comparison=page.locator(".wx-model-ranking:visible").inner_text()
+        assert "1º · ICON" in comparison and "3º · JMA" in comparison, comparison
+        assert page.get_by_text("Somente a B843",exact=False).is_visible()
+        assert page.locator('[data-testid="stDataFrame"]:visible').count()==1
+        page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"))
+        page.get_by_role("tab",name="Previsão").click()
+        page.locator(".wx-shell").first.wait_for(timeout=20000)
     page.close()
 
 

@@ -8,11 +8,16 @@ on:
       - 'engine.py'
       - 'operational.py'
       - 'collect.py'
+      - 'rain_accuracy.py'
+      - 'b843_wis2.py'
       - 'tests/**'
       - 'requirements.txt'
   workflow_dispatch:
   schedule:
     - cron: '17 */6 * * *'
+    # 23:50 and 00:45 in Brazil: late Linha 26 snapshot and B843 day closure.
+    - cron: '50 2 * * *'
+    - cron: '45 3 * * *'
 
 permissions:
   contents: write
@@ -39,13 +44,27 @@ jobs:
         run: |
           python -m compileall -q engine.py operational.py collect.py app.py tests
           python -m unittest discover -s tests -v
+      - name: Preserve previous forecast and collect station comparison
+        run: python rain_accuracy.py
       - name: Collect current forecast
+        if: github.event_name != 'schedule' || github.event.schedule == '17 */6 * * *'
         run: python collect.py
-      - name: Save current forecast
+      - name: Capture refreshed next-day forecast
+        if: github.event_name != 'schedule' || github.event.schedule == '17 */6 * * *'
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from collect import read_json, write_json
+          from rain_accuracy import load, capture_forecast, PATH
+          data = load()
+          capture_forecast(data, read_json("data/latest.json"), pd.Timestamp.now(tz="UTC"))
+          write_json(PATH, data)
+          PY
+      - name: Save current forecast and daily comparison
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/latest.json data/diagnostics.json
+          git add data/latest.json data/diagnostics.json data/rain_accuracy.json
           if ! git diff --cached --quiet; then
             git commit -m "Update weather forecast and diagnostic report"
             git pull --rebase origin main
@@ -59,5 +78,6 @@ jobs:
           path: |
             data/latest.json
             data/diagnostics.json
+            data/rain_accuracy.json
           if-no-files-found: ignore
           retention-days: 14

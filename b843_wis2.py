@@ -1,8 +1,8 @@
 """Read the official INMET B843 hourly BUFR messages from the public WIS2 cache.
 
-Only this station and the current local day are read. Successful immutable
-objects are cached in memory by S3 key and ETag. No observation files are
-stored, no credentials are needed, and missing measurements are never zeroed.
+Only this station and explicitly bounded time windows are read. Successful
+objects are cached in memory by S3 key and ETag. No credentials are needed,
+and missing measurements are never zeroed.
 """
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -147,10 +147,11 @@ def summarize(rows, now=None):
     return out
 
 
-def fetch_b843(now=None, session=None, loader=None):
-    """One narrow listing plus at most 24 current-day objects, reused by ETag."""
-    now = _now(now)
-    midnight = now.tz_convert(TZ).normalize().tz_convert("UTC")
+def fetch_rows(begin, end, session=None, loader=None):
+    """Read a bounded window of this station, using the validated BUFR decoder."""
+    begin, end = _now(begin), _now(end)
+    if end < begin or end - begin > pd.Timedelta(days=2):
+        return [], "Intervalo WIS2 inválido"
     client = session if session is not None else requests
     load = loader if loader is not None else _cached_object
     try:
@@ -159,16 +160,16 @@ def fetch_b843(now=None, session=None, loader=None):
         r.raise_for_status()
         root = ET.fromstring(r.content)
         if root.tag != "{" + NS["s"] + "}ListBucketResult" or root.findtext("s:IsTruncated", namespaces=NS) != "false":
-            return _empty("Catálogo WIS2 incompleto")
+            return [], "Catálogo WIS2 incompleto"
         selected = {}
         for item in root.findall("s:Contents", NS):
             key = item.findtext("s:Key", namespaces=NS)
             dt = _stamp(key)
-            if dt is not None and midnight <= dt <= now:
+            if dt is not None and begin <= dt <= end:
                 etag = item.findtext("s:ETag", namespaces=NS)
                 selected[dt] = (key, etag)
         if not selected:
-            return _empty("Sem medição disponível hoje")
+            return [], "Sem medição disponível"
 
         def safe_read(pair):
             key, etag = pair
@@ -182,7 +183,15 @@ def fetch_b843(now=None, session=None, loader=None):
         with ThreadPoolExecutor(max_workers=4) as pool:
             rows = [row for row in pool.map(safe_read, selected.values()) if row is not None]
         if not rows:
-            return _empty("Arquivos WIS2 indisponíveis ou não decodificados")
-        return summarize(rows, now=now)
+            return [], "Arquivos WIS2 indisponíveis ou não decodificados"
+        return rows, "Dados coletados"
     except (requests.RequestException, ET.ParseError, ValueError, TypeError, OSError):
-        return _empty("Consulta pública WIS2 indisponível")
+        return [], "Consulta pública WIS2 indisponível"
+
+
+def fetch_b843(now=None, session=None, loader=None):
+    """Live dashboard: current local day, no writes."""
+    now = _now(now)
+    midnight = now.tz_convert(TZ).normalize().tz_convert("UTC")
+    rows, state = fetch_rows(midnight, now, session=session, loader=loader)
+    return summarize(rows, now=now) if rows else _empty(state)
