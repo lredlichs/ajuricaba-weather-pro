@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   backtest:
+    # Paused until official INMET API access is authorized.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
