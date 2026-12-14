@@ -10,11 +10,6 @@ on:
       - tests/test_line26_daily.py
       - .github/workflows/daily-rain-audit.yml
   workflow_dispatch:
-  schedule:
-    # 08:35 in America/Sao_Paulo, after the previous local day is complete.
-    - cron: '35 11 * * *'
-    # 23:55 America/Sao_Paulo. Captura indicativa no fim do dia.
-    - cron: '55 2 * * *'
 
 permissions:
   contents: write
@@ -26,6 +21,8 @@ concurrency:
 
 jobs:
   compare:
+    # Paused: focus on current observations, no historical collection.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
