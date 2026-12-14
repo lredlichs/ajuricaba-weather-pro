@@ -393,6 +393,12 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
  .wx-week.wx-compact-week .wx-compact-view{flex-basis:67px;font-size:.65rem}
  .wx-rain-day-periods{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+/* Mobile-first rainfall totals: visible without opening details. */
+.wx-compact-view{font-size:.89rem;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.01em}
+.wx-week.wx-compact-week .wx-compact-view.wx-wet{color:#98eafa!important}
+.wx-week.wx-compact-week .wx-compact-view.wx-dry{color:#d1e4f0!important}
+@media(max-width:960px){.wx-week.wx-compact-week .wx-compact-view{flex:0 0 90px;text-align:right;font-size:.79rem}}
+@media(max-width:480px){.wx-week.wx-compact-week .wx-compact-view{flex-basis:81px;font-size:.72rem}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -727,7 +733,7 @@ def day_name(day):
 
 
 def daily_table():
-    """Minimal daily forecast. Rain details are revealed only after selecting a day."""
+    """Minimal daily forecast: display total mm and open hourly details on click."""
     rows = []
     for day in days:
         first = max(day, start)
@@ -736,6 +742,7 @@ def daily_table():
         temperatures = interval(T, first, hours)
         rain = interval(R, first, hours, rain=True)
         rain_amount = stat(rain, "sum")
+        rain_text = fmt(rain_amount, " mm", 1) if pd.notna(rain_amount) else "—"
         clouds, sunlight = sky_interval(first, hours)
         sky_type, sky_description = sky_kind(rain_amount, stat(rain, "max"), clouds, sunlight)
         icon_html = symbol(sky_type, sky_description)
@@ -749,9 +756,10 @@ def daily_table():
             f'<div class="wx-compact-icon" aria-hidden="true">{icon_html}</div>'
             f'<div class="wx-week-temp"><span class="wx-low">{low}</span><span class="wx-sep">/</span>'
             f'<span class="wx-high">{high}</span></div>'
-            f'<div class="wx-compact-view">💧 Ver chuva</div>'
+            f'<div class="wx-compact-view {rain_class(rain_amount)}" '
+            f'title="Acumulado de chuva previsto; clique para detalhes">💧 {rain_text}</div>'
             f'<a class="wx-week-row-click" href="?dia={day:%Y-%m-%d}" target="_self" '
-            f'aria-label="Abrir chuva prevista para {escape(title)} {day:%d/%m}" '
+            f'aria-label="Chuva prevista {rain_text} em {escape(title)} {day:%d/%m}; abrir detalhes por hora" '
             f'title="Abrir chuva prevista para {day:%d/%m}"></a></div>'
         )
     return ('<div class="wx-week wx-compact-week" role="group" '
@@ -875,9 +883,9 @@ html(station_card(station_payload,now,compact=True))
 overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
     html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
-         '<span>Toque no dia para ver os milímetros de chuva previstos</span></div>')
+         '<span>Chuva prevista em mm · toque no dia para ver os horários</span></div>')
     html(daily_table())
-    st.caption("Temperaturas previstas mínima / máxima. Clique no dia para ver chuva total, períodos e previsão por hora. Hoje mostra apenas as horas futuras.")
+    st.caption("Acumulados de chuva previstos (não medidos). Toque no dia para ver cada período e hora. Hoje inclui somente as horas futuras.")
 
     requested_day = st.query_params.get("dia", "")
     selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
