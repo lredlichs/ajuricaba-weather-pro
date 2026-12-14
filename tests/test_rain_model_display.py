@@ -1,0 +1,71 @@
+"""Validation of separately presented ICON, GFS, and JMA precipitation."""
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from operational import ICON, GFS, JMA
+from rain_model_display import RAIN_MODELS, complete_totals, high_outlier, hourly_model_rain
+
+
+class ModelRainDisplayTests(unittest.TestCase):
+    def setUp(self):
+        self.first = pd.Timestamp("2026-12-14T00:00:00-03:00")
+        self.time = pd.date_range(self.first + pd.Timedelta(hours=1), periods=24, freq="h")
+        self.data = pd.DataFrame({
+            ICON: [2.0] * 24, GFS: [1.0] * 24, JMA: [0.0] * 24
+        }, index=self.time)
+
+    def test_three_separate_sources_in_correct_order(self):
+        self.assertEqual(RAIN_MODELS, ((ICON, "ICON"), (GFS, "GFS"), (JMA, "JMA")))
+        totals = complete_totals(self.data, self.first, 24)
+        self.assertEqual(totals, {ICON: 48.0, GFS: 24.0, JMA: 0.0})
+
+    def test_end_of_hour_timestamps_preserved(self):
+        rows = hourly_model_rain(self.data, self.first, 24)
+        self.assertEqual(rows.index[0], self.first + pd.Timedelta(hours=1))
+        self.assertEqual(rows.index[-1], self.first + pd.Timedelta(hours=24))
+        self.assertEqual(rows.iloc[0][ICON], 2)
+
+    def test_missing_one_hour_invalidates_only_that_model(self):
+        self.data.loc[self.time[7], ICON] = np.nan
+        totals = complete_totals(self.data, self.first, 24)
+        self.assertIsNone(totals[ICON])
+        self.assertEqual(totals[GFS], 24.0)
+        self.assertEqual(totals[JMA], 0.0)
+
+    def test_partial_day_has_only_future_hours(self):
+        totals = complete_totals(self.data, self.first + pd.Timedelta(hours=10), 14)
+        self.assertEqual(totals[ICON], 28.0)
+        self.assertEqual(totals[GFS], 14.0)
+        self.assertEqual(totals[JMA], 0.0)
+
+    def test_no_sample_is_not_zero(self):
+        missing = pd.DataFrame(index=self.time)
+        totals = complete_totals(missing, self.first, 24)
+        self.assertEqual(totals, {ICON: None, GFS: None, JMA: None})
+
+    def test_genuine_zero_is_displayable(self):
+        totals = complete_totals(self.data, self.first, 24)
+        self.assertEqual(totals[JMA], 0.0)
+
+    def test_invalid_negative_and_extreme_are_missing(self):
+        self.data.loc[self.time[3], ICON] = -1
+        self.data.loc[self.time[4], GFS] = 300
+        totals = complete_totals(self.data, self.first, 24)
+        self.assertIsNone(totals[ICON])
+        self.assertIsNone(totals[GFS])
+        self.assertEqual(totals[JMA], 0.0)
+
+    def test_disagreement_highlight_does_not_remove_icon(self):
+        totals = {ICON: 88.3, GFS: 41.4, JMA: 41.19}
+        self.assertEqual(high_outlier(totals), ICON)
+        self.assertEqual(totals[ICON], 88.3)
+
+    def test_disagreement_requires_three_complete_models(self):
+        self.assertIsNone(high_outlier({ICON: 88.3, GFS: 41.4, JMA: None}))
+        self.assertIsNone(high_outlier({ICON: 52.0, GFS: 41.4, JMA: 41.19}))
+
+
+if __name__ == "__main__":
+    unittest.main()
