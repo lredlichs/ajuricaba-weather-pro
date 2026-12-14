@@ -1,0 +1,52 @@
+name: SIMAGRO Linha 26 rainfall
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - line26_simagro.py
+      - tests/test_line26_simagro.py
+      - .github/workflows/line26-simagro.yml
+  schedule:
+    - cron: '47 * * * *'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: line26-simagro-rain
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install HTTP dependency
+        run: python -m pip install 'requests>=2.32,<3'
+      - name: Check collector offline
+        run: |
+          python -m py_compile line26_simagro.py
+          python -m unittest discover -s tests -p test_line26_simagro.py -v
+      - name: Refresh official daily rainfall
+        run: python -u line26_simagro.py
+      - name: Save archive
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/line26_simagro_rain.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Refresh SIMAGRO Linha 26 rainfall"
+            for attempt in 1 2 3; do
+              git pull --rebase origin main && git push origin main && exit 0
+              sleep 3
+            done
+            exit 1
+          fi
