@@ -39,4 +39,30 @@ jobs:
                       print('SCRIPT MATCH',term,len(points),[re.sub(r'\\s+',' ',js[max(0,m.start()-100):m.start()+170]) for m in points[:6]])
               except Exception as e:
                   print('SCRIPT ERROR',resource,type(e).__name__,str(e)[:160])
+          try:
+              tabla=urllib.request.urlopen('https://simagro.rs.gov.br/static/dados_observados/tabela.js',context=ctx,timeout=15).read().decode('utf8','replace')
+              search=urllib.request.urlopen('https://simagro.rs.gov.br/static/dados_observados/search.js',context=ctx,timeout=15).read().decode('utf8','replace')
+              print('TABELA FULL JS',tabla)
+              print('SEARCH JS relevant',search[:3300])
+              u='https://simagro.rs.gov.br/api/stations_simagro'
+              raw=urllib.request.urlopen(urllib.request.Request(u,headers={'Accept':'application/json'}),context=ctx,timeout=15).read(1500000).decode('utf8','replace')
+              data=json.loads(raw)
+              print('STATIONS LIST STATUS',len(raw),'type',type(data).__name__,'sample',str(data)[:550])
+              matches=[]
+              def walk(obj, path=''):
+                  if len(matches)>20:
+                      return
+                  if isinstance(obj, dict):
+                      if any(q in json.dumps(obj,ensure_ascii=False).lower() for q in ['simagrors064','linha 26','ajuricaba']):
+                          if len(json.dumps(obj))<1000:
+                              matches.append((path,obj))
+                      for k,v in obj.items():
+                          if isinstance(v,(dict,list)):walk(v,path+'/'+str(k))
+                  elif isinstance(obj,list):
+                      for i,v in enumerate(obj):
+                          walk(v,path+'/'+str(i))
+              walk(data)
+              print('STATION MATCHES',json.dumps(matches,ensure_ascii=False)[:8000])
+          except Exception as e:
+              print('STATION INSPECTION ERROR',type(e).__name__,str(e)[:280])
           PY
