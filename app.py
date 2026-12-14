@@ -959,7 +959,7 @@ def local_station_cards(rows):
         )
     return '<div class="wx-local-observation-grid" aria-label="Medições locais em Ajuricaba">' + ''.join(cards) + '</div>'
 
-overview, analysis = st.tabs(["Previsão", "Acerto diário da chuva"])
+overview, analysis = st.tabs(["Previsão", "Chuvas e acerto diário"])
 
 with overview:
     html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
@@ -997,6 +997,76 @@ with overview:
 
 
 with analysis:
+    st.subheader("Controle de chuvas · Linha 26")
+    rain_archive = read_json(DATA / "line26_simagro_rain.json")
+    archive_rows = []
+    if rain_archive.get("station_code") == "SIMAGRORS064":
+        for entry in rain_archive.get("days", []):
+            if not isinstance(entry, dict):
+                continue
+            try:
+                day_stamp = pd.Timestamp(entry["date"])
+                amount = float(entry["mm"])
+                if pd.isna(day_stamp) or not np.isfinite(amount) or not 0 <= amount <= 1000:
+                    continue
+                archive_rows.append({"date": day_stamp.date().isoformat(), "mm": amount,
+                                     "partial": entry.get("partial") is True})
+            except (KeyError, ValueError, TypeError):
+                continue
+    local_date = now.tz_convert(TZ).date().isoformat()
+    rain_frame = pd.DataFrame(archive_rows, columns=["date", "mm", "partial"])
+    if not rain_frame.empty:
+        rain_frame = rain_frame.drop_duplicates("date", keep="last").sort_values("date")
+        rain_frame = rain_frame[rain_frame["date"] <= local_date]
+    months = sorted(set(rain_frame["date"].str[:7]) | {local_date[:7]}, reverse=True)
+    selected_month = st.selectbox("Mês de referência", months, format_func=lambda value:
+                                  pd.Timestamp(value + "-01").strftime("%m/%Y"),
+                                  key="line26_rain_month")
+    month_rows = rain_frame[rain_frame["date"].str.startswith(selected_month)]
+    month_start = pd.Timestamp(selected_month + "-01")
+    end = min(month_start + pd.offsets.MonthEnd(0), pd.Timestamp(local_date))
+    expected = pd.date_range(month_start, end, freq="D") if end >= month_start else []
+    month_total = month_rows["mm"].sum() if not month_rows.empty else None
+    year_rows = rain_frame[rain_frame["date"].str.startswith(selected_month[:4])]
+    annual_total = year_rows["mm"].sum() if not year_rows.empty else None
+    rainy_days = int((month_rows["mm"] > 0).sum())
+    maximum = month_rows["mm"].max() if not month_rows.empty else None
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Soma dos registros do mês", fmt(month_total, " mm", 1))
+    c2.metric("Dias com chuva (>0 mm)", rainy_days if not month_rows.empty else "—")
+    c3.metric("Maior registro diário", fmt(maximum, " mm", 1))
+    c4.metric("Soma dos registros do ano", fmt(annual_total, " mm", 1))
+    st.caption(f"SIMAGRO-RS · CSV importado · {len(month_rows)}/{len(expected)} datas disponíveis "
+               "no período decorrido. Totais são somas dos registros disponíveis, não uma "
+               "garantia de cobertura integral. Datas conforme o arquivo original (UTC).")
+    if not month_rows.empty:
+        chart_data = month_rows.set_index("date")[["mm"]].rename(columns={"mm": "Chuva (mm)"})
+        st.bar_chart(chart_data, color="#38A8DB", height=220)
+        by_day = {row["date"]: row for row in month_rows.to_dict("records")}
+        daily_table_rows = []
+        for stamp in reversed(list(expected)):
+            key = stamp.date().isoformat()
+            row = by_day.get(key)
+            status = ("Sem registro" if row is None else
+                      "Parcial na exportação" if row["partial"] else
+                      "Total diário publicado")
+            daily_table_rows.append({"Data": stamp.strftime("%d/%m/%Y"),
+                                     "Chuva (mm)": row["mm"] if row else None,
+                                     "Situação": status})
+        st.dataframe(pd.DataFrame(daily_table_rows), hide_index=True,
+                     use_container_width=True,
+                     column_config={"Chuva (mm)": st.column_config.NumberColumn(format="%.1f")})
+        st.download_button("Baixar registros do mês (CSV)",
+                           data=month_rows.to_csv(index=False).encode("utf-8"),
+                           file_name=f"linha26_chuvas_{selected_month}.csv",
+                           mime="text/csv", key="line26_rain_csv")
+    else:
+        st.info("Nenhum registro diário do SIMAGRO importado para este mês.")
+    st.caption("A atualização deste arquivo é manual por enquanto. O último dia do "
+               "CSV pode ser parcial; a cobertura horária e o fechamento em horário "
+               "de Brasília ainda não foram confirmados. Os registros não alteram o ranking.")
+    st.divider()
+
     st.subheader("Acerto diário da chuva · Ajuricaba")
     st.caption("Desde 13/12/2026 · ICON, GFS e JMA · previsões com antecedência de "
                "24 horas por hora válida, de rodadas sucessivas (Previous Runs). "
