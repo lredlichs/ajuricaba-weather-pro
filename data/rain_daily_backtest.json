@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "start_local": "2026-12-01",
-  "generated_utc": "2026-12-14T02:49:44.882041+00:00",
+  "generated_utc": "2026-12-14T10:25:49.710086+00:00",
   "method": "Open-Meteo Previous Runs: previous_day1, 24h de antecedência em cada hora válida",
   "time_basis": "Dia local 00:00-24:00 America/Sao_Paulo; precipitação termina na hora indicada",
-  "observed_source_policy": "Somente pluviômetro local com 24/24 horas verificadas; nunca reanálise",
+  "observed_source_policy": "Somente histórico verificado Linha 26 (24/24); capturas públicas parciais não entram no ranking",
   "rain_threshold_mm": 1.0,
   "days": [
     {
@@ -186,6 +186,21 @@
       "errors_mm": {},
       "best": null,
       "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-13",
+      "models": {
+        "ICON": 18.6,
+        "GFS": 39.2,
+        "JMA": 33.78
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
     }
   ],
   "scores": {
@@ -215,21 +230,20 @@
     }
   },
   "common_days": 0,
-  "retrieval_errors": {
-    "JMA": "2026-12-10 a 2026-12-12: HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-  },
+  "retrieval_errors": {},
   "available_models": {
-    "ICON": 12,
-    "GFS": 12,
-    "JMA": 12
+    "ICON": 13,
+    "GFS": 13,
+    "JMA": 13
   },
   "observation_days": 0,
   "observation_status": {
-    "station": "INMET B843",
-    "last_verified_rain_utc": "2026-11-30T23:00:00+00:00",
-    "station_checked_utc": "2026-12-14T02:49:44.451896+00:00",
-    "state": "Sem dados recentes",
-    "api_status": "HTTP 204: resposta sem observações",
-    "issues": []
+    "station": "SIMAGRORS064-FETAG-LINHA 26",
+    "last_verified_rain_utc": null,
+    "station_checked_utc": "2026-12-14T10:25:47.776594+00:00",
+    "state": "Amostra recebida",
+    "api_status": "Não configurado (histórico requer WeatherLink Pro/Pro+)",
+    "issues": [],
+    "provisional_days": 0
   }
 }

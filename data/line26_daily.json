@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "station": "SIMAGRORS064-FETAG-LINHA 26",
+  "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
+  "days": [],
+  "samples": [
+    {
+      "date": "2026-12-14",
+      "observed_utc": "2026-12-14T10:24:00+00:00",
+      "mm": 52.4,
+      "source": "Estações RS (republicação WeatherLink)"
+    }
+  ],
+  "checked_utc": "2026-12-14T10:25:47.776594+00:00",
+  "last_sample_utc": "2026-12-14T10:24:00+00:00",
+  "last_sample_mm": 52.4,
+  "history_access": "Não configurado (histórico requer WeatherLink Pro/Pro+)",
+  "state": "Amostra recebida",
+  "issues": []
+}
