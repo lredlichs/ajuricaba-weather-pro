@@ -717,8 +717,8 @@ def render_live_header():
                     extra = f'<div style="font-size:.75rem;margin-top:8px">Última leitura disponível: há {minutes} min</div>'
             except (ValueError, TypeError, OverflowError):
                 pass
-    station_cards = station_card(
-        "Linha 26 · SIMAGRORS064", station.get("timestamp"),
+    l26_card = station_card(
+        "L26 · SIMAGRORS064", station.get("timestamp"),
         station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
         station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct"), extra=extra
     )
@@ -745,11 +745,11 @@ def render_live_header():
             f'<div style="font-size:.75rem;margin-top:4px">Chuva na última hora: {fmt(ib.get("rain_hour_mm"), " mm", 1)}'
             f' · cobertura do dia: {ib.get("valid_hours", 0)}/{ib.get("expected_hours", 0)} h</div>'
         )
-    station_cards += station_card(
-        "INMET · B843", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
+    station_cards = station_card(
+        "IB · B843", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
         ib.get("state", "Sem leitura"), ib.get("temperature_c"), ib.get("rain_today_mm"),
         ib.get("humidity_pct"), extra=ib_extra, card_class="wx-b843"
-    )
+    ) + l26_card
 
 
     today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
@@ -947,7 +947,7 @@ def render_model_ranking(data):
 
 def render_comparison(data):
     st.subheader("Comparação diária de chuva")
-    st.caption("Somente a B843 (INMET) define o ranking. Linha 26 é uma referência visual independente.")
+    st.caption("Somente a B843 (INMET) define o ranking. L26 é uma referência visual independente.")
     render_model_ranking(data)
     st.caption("Acerto = erro absoluto de até 2 mm ou 20% da chuva real (o maior dos dois). "
                "Desempate: menor erro médio absoluto. Dias incompletos ou sem os três modelos ficam fora.")
@@ -968,7 +968,7 @@ def render_comparison(data):
                 return fmt(value," mm",1)
         row = {"Dia": day_label,
                "IB · B843": observed(rec.get("b843_mm"),rec.get("b843_through"),rec.get("b843_complete") is True),
-               "Linha 26": observed(rec.get("line26_mm"),rec.get("line26_through"))}
+               "L26": observed(rec.get("line26_mm"),rec.get("line26_through"))}
         for model,label in RAIN_MODELS:
             predicted = rec.get("forecast",{}).get(model)
             value = fmt(predicted," mm",1)
@@ -983,7 +983,7 @@ def render_comparison(data):
         st.dataframe(pd.DataFrame(items), hide_index=True, width="stretch")
     else:
         st.info("Coleta diária iniciada. Os registros reais aparecerão após a primeira execução automática.")
-    st.caption("B843: soma de horas completas, de 00h a 24h. Linha 26: último acumulado publicado no dia, "
+    st.caption("B843: soma de horas completas, de 00h a 24h. L26: último acumulado publicado no dia, "
                "com o horário da leitura; pode não incluir chuva após esse horário. "
                "✓ = acerto; × = erro; sinal positivo indica previsão acima da B843. "
                "Nenhum dia antigo é reconstruído com previsão atual.")

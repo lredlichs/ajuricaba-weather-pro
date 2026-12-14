@@ -82,9 +82,11 @@ def check_layout(browser,width,height,label):
     page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-live-grid").wait_for(timeout=60000)
     assert page.locator(".wx-live-station").count() == 2
+    assert "IB · B843" in page.locator(".wx-live-station").nth(0).inner_text()
+    assert "L26 · SIMAGRORS064" in page.locator(".wx-live-station").nth(1).inner_text()
     assert page.locator(".wx-inmet-pending").count() == 0
     live_text = page.locator(".wx-line26").inner_text()
-    assert "Linha 26" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
+    assert "L26 · SIMAGRORS064" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
     assert "Leitura recente" in live_text
     assert "Idade da leitura" in live_text
     assert "Consulta automática a cada 10 min" in page.locator(".wx-shell").inner_text()
