@@ -12,7 +12,6 @@ import time
 import urllib.request
 import pandas as pd
 from playwright.sync_api import sync_playwright
-from streamlit.testing.v1 import AppTest
 
 ROOT=Path(__file__).resolve().parents[1]
 OUTPUT=ROOT/"dashboard-screenshots"
@@ -21,49 +20,11 @@ URL=f"http://127.0.0.1:{PORT}"
 OUTPUT.mkdir(exist_ok=True)
 
 
-def audit_fixture():
-    """Synthetic test data only; never written into the application's real data."""
-    return {
-        "schema_version": 1, "start_local": "2026-12-01",
-        "generated_utc": "2026-12-05T12:00:00+00:00",
-        "common_days": 2, "observation_days": 3,
-        "observation_status": {"station": "SIMAGRORS064-FETAG-LINHA 26"},
-        "scores": {
-            "ICON": {"daily_mae_mm": .5, "winning_days": 0,
-                     "hits": 1, "misses": 0, "false_alarms": 0},
-            "GFS": {"daily_mae_mm": 0, "winning_days": 1,
-                    "hits": 1, "misses": 0, "false_alarms": 0},
-            "JMA": {"daily_mae_mm": 1, "winning_days": 0,
-                    "hits": 1, "misses": 0, "false_alarms": 0},
-        },
-        "days": [
-            {"date": "2026-12-01", "models": {"ICON": 9, "GFS": 10, "JMA": 12},
-             "observed_mm": 10, "station": "SIMAGRORS064-FETAG-LINHA 26", "status": "Comparável",
-             "errors_mm": {"ICON": 1, "GFS": 0, "JMA": 2}, "best": "GFS"},
-            {"date": "2026-12-02", "models": {"ICON": 0, "GFS": 0, "JMA": 0},
-             "observed_mm": 0, "station": "SIMAGRORS064-FETAG-LINHA 26", "status": "Comparável",
-             "errors_mm": {"ICON": 0, "GFS": 0, "JMA": 0}, "best": None},
-            {"date": "2026-12-03", "models": {"ICON": 8, "GFS": 4, "JMA": 5},
-             "observed_mm": None, "station": None,
-             "status": "Sem medição local completa", "errors_mm": {}, "best": None},
-            {"date": "2026-12-04", "models": {"ICON": 1, "GFS": None, "JMA": 2},
-             "observed_mm": 2, "station": "SIMAGRORS064-FETAG-LINHA 26",
-             "status": "Previsão incompleta", "errors_mm": {}, "best": None},
-        ],
-    }
-
-
-def write_audit_fixture(folder, audit):
-    (folder/"data"/"rain_daily_backtest.json").write_text(
-        json.dumps(audit, ensure_ascii=False), encoding="utf-8")
-
-
 def prepare(folder):
     for path in ROOT.glob("*.py"):
         shutil.copy2(path,folder/path.name)
     shutil.copytree(ROOT/".streamlit",folder/".streamlit")
-    shutil.copy2(ROOT/"radar.html", folder/"radar.html")
-    shutil.copytree(ROOT/"data",folder/"data",ignore=shutil.ignore_patterns("prospective"))
+    shutil.copytree(ROOT/"data",folder/"data")
     now=pd.Timestamp.now(tz="UTC")
     for name,groups in [("latest.json",("forecast","comparison")),("sky.json",())]:
         path=folder/"data"/name
@@ -85,32 +46,11 @@ def prepare(folder):
     (folder/"line26_public.py").write_text(
         'import pandas as pd\n'
         'def fetch_public():\n'
-        '    stamp = pd.Timestamp.now(tz="UTC") - pd.Timedelta(minutes=5)\n'
+        '    stamp = pd.Timestamp.now(tz="UTC") - pd.Timedelta(seconds=1)\n'
         '    return {"station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703", '
         '"observed_utc": stamp.isoformat(), "rain_today_mm": 12.4, '
         '"temperature_c": 21.5, "relative_humidity_pct": 87}\n',
         encoding="utf-8")
-    write_audit_fixture(folder, audit_fixture())
-
-
-def check_audit_states(folder):
-    """The historical files are read-only, and no ranking is displayed while paused."""
-    previous = Path.cwd()
-    os.chdir(folder)
-    try:
-        path = folder/"data"/"rain_daily_backtest.json"
-        original = path.read_text(encoding="utf-8")
-        app = AppTest.from_file(str(folder/"app.py"), default_timeout=30).run()
-        assert not app.exception
-        assert any("Coletas históricas e ranking temporariamente suspensos" in box.value for box in app.caption)
-        assert path.read_text(encoding="utf-8") == original
-        path.unlink()
-        app.run()
-        assert not app.exception
-        assert not path.exists()
-        print("Read-only archive, live-only mode, no ranking passed", flush=True)
-    finally:
-        os.chdir(previous)
 
 
 def check_layout(browser,width,height,label):
@@ -172,7 +112,7 @@ def check_layout(browser,width,height,label):
     assert page.get_by_role("radio", name="Windy").count() == 0
     assert page.locator("iframe[src*='windy'],iframe[src*='rainviewer']").count() == 0
     tabs = page.get_by_role("tab")
-    assert tabs.all_inner_texts() == ["Previsão", "Histórico arquivado"]
+    assert tabs.count() == 0, "The dashboard must have one screen and no tabs"
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
@@ -193,14 +133,6 @@ def check_layout(browser,width,height,label):
         page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
         page.wait_for_url(lambda url: "dia=" not in url, timeout=15000)
         assert "dia=" not in page.url
-    page.get_by_role("tab", name="Histórico arquivado", exact=True).click()
-    panel = page.locator('[role="tabpanel"]').last
-    panel.get_by_text("Histórico de chuvas · Ajuricaba", exact=True).wait_for(timeout=12000)
-    assert "Coletas históricas e ranking temporariamente suspensos" in panel.inner_text()
-    assert "INMET B843" in panel.inner_text() and "Linha 26" in panel.inner_text()
-    assert "Ranking entre dias comparáveis" not in panel.inner_text()
-    page.screenshot(path=str(OUTPUT/f"{label}-archive.png"))
-    assert page.locator('[data-testid="stException"]').count()==0
     page.close()
 
 
@@ -208,7 +140,6 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         folder=Path(temp)
         prepare(folder)
-        check_audit_states(folder)
         with (OUTPUT/"streamlit.log").open("w",encoding="utf-8") as log:
             process=subprocess.Popen([sys.executable,"-m","streamlit","run","app.py",
                          "--server.headless=true",f"--server.port={PORT}",

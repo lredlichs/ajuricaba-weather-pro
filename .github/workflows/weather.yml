@@ -1,4 +1,4 @@
-name: Weather collection and calibration
+name: Current weather forecast
 
 on:
   push:
@@ -11,11 +11,6 @@ on:
       - 'tests/**'
       - 'requirements.txt'
   workflow_dispatch:
-    inputs:
-      recalibrate:
-        description: 'Recalcular com histórico real da estação B843'
-        type: boolean
-        default: false
   schedule:
     - cron: '17 */6 * * *'
 
@@ -44,20 +39,13 @@ jobs:
         run: |
           python -m compileall -q engine.py operational.py collect.py app.py tests
           python -m unittest discover -s tests -v
-      - name: Collect and diagnose
-        env:
-          RECALIBRATE: ${{ github.event_name == 'workflow_dispatch' && inputs.recalibrate }}
-        run: |
-          if [ "$RECALIBRATE" = "true" ]; then
-            python collect.py --calibrate
-          else
-            python collect.py
-          fi
-      - name: Save derived data
+      - name: Collect current forecast
+        run: python collect.py
+      - name: Save current forecast
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/*.json
+          git add data/latest.json data/diagnostics.json
           if ! git diff --cached --quiet; then
             git commit -m "Update weather forecast and diagnostic report"
             git pull --rebase origin main
@@ -68,6 +56,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: weather-diagnostics
-          path: data/*.json
+          path: |
+            data/latest.json
+            data/diagnostics.json
           if-no-files-found: ignore
           retention-days: 14

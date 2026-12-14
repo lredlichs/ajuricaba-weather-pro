@@ -3,8 +3,8 @@ import numpy as np
 from html import escape
 import pandas as pd
 import streamlit as st
-from engine import VARIABLES, TZ, LAT, LON, ELEV
-from operational import MODELS, BASE_MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
+from engine import VARIABLES, TZ
+from operational import MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
 from collect import read_json, frame_payload
 from sky import collect_sky
@@ -19,11 +19,9 @@ except ImportError:
     def current_temperature(observation, now=None):
         """Compatibility fallback: do not fabricate a station reading."""
         return None, None
-from forecast_attention import evaluate_attention
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
-DAYS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"]
 H = pd.Timedelta(hours=1)
 
 st.markdown("""
@@ -486,17 +484,6 @@ def stat(values, method):
     return float(getattr(values, method)()) if len(values) and values.notna().all() else np.nan
 
 
-def condition(rain, gust=np.nan):
-    # Rain/wind indicators only. The engine does not yet provide cloud cover.
-    if pd.isna(rain):
-        return "—", "Dados de chuva indisponíveis"
-    if rain >= 0.2:
-        return "🌧️", "Chuva prevista"
-    if pd.notna(gust) and gust >= 60:
-        return "💨", "Rajadas elevadas"
-    return "🌂", "Sem chuva indicada"
-
-
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_sky_live():
     return collect_sky()
@@ -564,29 +551,28 @@ def html(body):
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def live(calibration):
+def live():
     models, errors = collect_operational_models()
     issued = pd.Timestamp.now(tz="UTC")
-    out, matrix = forecast(models, calibration, issued)
+    out, matrix = forecast(models, now=issued)
     return {"generated_utc": issued.isoformat(), "models": list(models),
             "policy_version": POLICY_VERSION, "specialist_usage": specialist_usage(out),
             "forecast": {v: frame_payload(d) for v, d in out.items()},
             "comparison": {v: frame_payload(d) for v, d in matrix.items()},
-            "live_errors": errors, "calibration_generated_utc": calibration.get("generated_utc")}
+            "live_errors": errors}
 
 
 def usable(payload):
     return any(pd.notna(r.get("consensus")) for rows in payload.get("forecast", {}).values() for r in rows)
 
 
-cal = read_json(DATA / "calibration.json")
 diag = read_json(DATA / "diagnostics.json")
 payload = read_json(DATA / "latest.json")
 now = pd.Timestamp.now(tz="UTC")
 if not usable(payload) or payload.get("policy_version") != POLICY_VERSION or now - pd.Timestamp(payload["generated_utc"]) > 8 * H:
     with st.spinner("Consultando os modelos meteorológicos..."):
         try:
-            fresh = live(cal)
+            fresh = live()
             if usable(fresh):
                 payload = fresh
         except Exception:
@@ -604,15 +590,7 @@ age = (now - generated).total_seconds() / 3600
 start = now.ceil("h").tz_convert(TZ)
 f = {v: frame(payload["forecast"].get(v, [])) for v in VARIABLES}
 matrix = {v: frame(payload.get("comparison", {}).get(v, [])) for v in VARIABLES}
-T, R, U, W, G = (f[v] for v in ("temperature_2m", "precipitation", "relative_humidity_2m", "wind_speed_10m", "wind_gusts_10m"))
-t24 = interval(T, start, 24)
-r24 = interval(R, start, 24, rain=True)
-g24 = interval(G, start, 24)
-u24 = interval(U, start, 24)
-w24 = interval(W, start, 24)
-rain24, gust24 = stat(r24, "sum"), stat(g24, "max")
-low, high = stat(t24, "min"), stat(t24, "max")
-icon, label = condition(r24.iloc[0], g24.iloc[0])
+T, W, G = (f[v] for v in ("temperature_2m", "wind_speed_10m", "wind_gusts_10m"))
 
 if age > 12:
     st.error(f"Coleta desatualizada ({age:.1f} horas). Não utilize como previsão atual.")
@@ -651,53 +629,9 @@ def temperature_class(value):
     return "wx-temp-hot"
 
 
-def agreement(totals):
-    # Compare independent families, not correlated members within one family.
-    # Complete 24h totals only; heuristic describes spread, not probability/skill.
-    if len(totals) < 3:
-        return "Indisponível","wx-agree-unknown",len(totals)
-    spread = float(totals.max()-totals.min())
-    median = float(totals.median())
-    if spread <= max(5.,.5*median):
-        return "Alta","wx-agree-high",len(totals)
-    if spread <= max(15.,median):
-        return "Moderada","wx-agree-mid",len(totals)
-    return "Baixa","wx-agree-low",len(totals)
-
-
-def period_symbol(first,stop):
-    if first >= stop:
-        return symbol("missing","Período já transcorrido")
-    hours = int((stop-first)/H)
-    rain = interval(R,first,hours,rain=True)
-    amount,peak = stat(rain,"sum"),stat(rain,"max")
-    cloud,daylight = sky_interval(first,hours)
-    kind,desc = sky_kind(amount,peak,cloud,daylight)
-    title = f"{first:%d/%m %Hh}–{stop:%d/%m %Hh}: {desc}"
-    if pd.notna(amount):
-        title += f" · {fmt(amount,' mm',1)}"
-    if kind in ("sun","moon","part","partnight","cloud"):
-        origins = interval(C,first,hours,name="source").dropna().unique()
-        if len(origins):
-            title += " · " + " / ".join(sorted(str(x) for x in origins))
-    temperature = stat(interval(T,first,hours),"mean")
-    values = (f'<span class="wx-period-data" title="Temperatura média e chuva acumulada no período">'
-              f'<span class="wx-period-temp {temperature_class(temperature)}">{fmt(temperature,"°")}</span>'
-              f'<span class="wx-period-amount {rain_class(amount,period=True)}">{fmt(amount," mm",1)}</span></span>')
-    return symbol(kind,title)+values
-
-
-# Rain conditions in the compact hero must not silently use the model mean.
-first_rain_models = hourly_model_rain(matrix["precipitation"], start, 1)
-first_rain_values = first_rain_models.iloc[0].dropna() if not first_rain_models.empty else pd.Series(dtype=float)
-rain_indicator = float(first_rain_values.max()) if not first_rain_values.empty else np.nan
-cloud_now,day_now = sky_interval(start,1)
-kind,label = sky_kind(rain_indicator,rain_indicator,cloud_now,day_now)
-icon = symbol(kind,label)
 active_count = len(set(payload.get("models", [])).intersection(MODELS))
 source_html = (f'<span class="wx-count {"wx-sources-ok" if active_count == 3 and age <= 8 else "wx-sources-partial"}">'
                f'{active_count}/3 modelos: ICON · GFS · JMA</span>')
-range_html = ""
 
 # Local measurements are queried independently of the modeled forecast.
 # WeatherLink access requires station permissions and secrets; never invent a reading.
@@ -955,188 +889,13 @@ def show_hourly_dialog(day):
 
 
 
-def local_station_cards(rows):
-    """Instrumental station cards for readings from Ajuricaba only."""
-    cards = []
-    for row in rows:
-        label = escape(row["label"])
-        state = escape(row["state"])
-        timestamp = localtime(row.get("timestamp")) if row.get("timestamp") else "Sem leitura válida de hoje"
-        rain = fmt(row.get("rain_today_mm"), " mm", 1)
-        temp = fmt(row.get("temperature_c"), " °C", 1)
-        hum = fmt(row.get("humidity_pct"), "%", 0)
-        source = escape(row["source"])
-        cards.append(
-            f'<section class="wx-local-observation" role="group" aria-label="{label}">'
-            f'<div class="wx-local-observation-head"><strong>📍 {label}</strong>'
-            f'<span class="wx-local-observation-state">{state}</span></div>'
-            f'<div class="wx-local-observation-values">'
-            f'<div><small>Chuva hoje</small><b>{rain}</b></div>'
-            f'<div><small>Temperatura medida</small><b>{temp}</b></div>'
-            f'<div><small>Umidade</small><b>{hum}</b></div>'
-            f'</div><div class="wx-local-observation-foot">{source} · '
-            f'{escape(timestamp)} · — significa indisponível, não 0 mm</div></section>'
-        )
-    return '<div class="wx-local-observation-grid" aria-label="Medições locais em Ajuricaba">' + ''.join(cards) + '</div>'
-
-overview, analysis = st.tabs(["Previsão", "Histórico arquivado"])
-
-with overview:
-    html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
-         '<span>ICON · GFS · JMA em mm · toque no dia para ver cada hora</span></div>')
-    html(daily_table())
-    st.caption("Chuva de ICON, GFS e JMA exibida separadamente, sem média. "
-               "Hoje: só horas futuras; toque em um dia para detalhes por hora.")
-    requested_day = st.query_params.get("dia", "")
-    selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
-    if selected_day is not None:
-        show_hourly_dialog(selected_day)
-
-
-with analysis:
-    st.subheader("Histórico de chuvas · Ajuricaba")
-    st.caption("Arquivo para consulta. Coletas históricas e ranking temporariamente suspensos.")
-    rain_sources = (
-        ("Linha 26", "SIMAGRORS064", "line26_simagro_rain.json", "#7DD3FC", "SIMAGRO-RS"),
-        ("INMET B843", "B843", "b843_manual_rain.json", "#F6C76B", "INMET"),
-    )
-    local_date = now.tz_convert(TZ).date().isoformat()
-    rainfall_records = {}
-    rain_archives = {}
-    for name, code, filename, color, origin in rain_sources:
-        archive = read_json(DATA / filename)
-        rain_archives[code] = archive if archive.get("station_code") == code else {}
-        records = {}
-        if archive.get("station_code") == code:
-            for entry in archive.get("days", []):
-                if not isinstance(entry, dict):
-                    continue
-                try:
-                    stamp = pd.Timestamp(entry["date"])
-                    amount = float(entry["mm"])
-                    if pd.isna(stamp) or not np.isfinite(amount) or not 0 <= amount <= 1000:
-                        continue
-                    key = stamp.date().isoformat()
-                    if key > local_date:
-                        continue
-                    partial = entry.get("partial") is True
-                    hours = entry.get("valid_hours")
-                    if code == "B843":
-                        status = (f"{hours}/24 h" if isinstance(hours, int) else "Cobertura desconhecida")
-                        partial = hours != 24
-                    else:
-                        count = entry.get("prec_data_count")
-                        if type(count) is int:
-                            status = f"{count}/96 amostras" + (" · parcial" if partial else "")
-                        else:
-                            status = "Parcial na exportação" if partial else "Total publicado; cobertura não confirmada"
-                    records[key] = {"mm": amount, "partial": partial, "status": status}
-                except (KeyError, ValueError, TypeError, OverflowError):
-                    continue
-        rainfall_records[name] = records
-
-    months = sorted({local_date[:7]} | {key[:7] for records in rainfall_records.values()
-                                        for key in records}, reverse=True)
-    if len(months) > 1:
-        selected_month = st.selectbox("Mês de referência", months,
-                                      format_func=lambda value: pd.Timestamp(value + "-01").strftime("%m/%Y"),
-                                      key="line26_rain_month")
-    else:
-        selected_month = months[0]
-        st.markdown("**Mês de referência: " + pd.Timestamp(selected_month + "-01").strftime("%m/%Y") + "**")
-    month_start = pd.Timestamp(selected_month + "-01")
-    month_end = min(month_start + pd.offsets.MonthEnd(0), pd.Timestamp(local_date))
-    expected = list(pd.date_range(month_start, month_end, freq="D"))
-    keys = [stamp.date().isoformat() for stamp in expected]
-
-    cards = []
-    for name, code, filename, color, origin in rain_sources:
-        records = rainfall_records[name]
-        month = [records[key] for key in keys if key in records]
-        year = [row for key, row in records.items() if key.startswith(selected_month[:4])]
-        total_mm = sum(row["mm"] for row in month) if month else None
-        maximum = max((row["mm"] for row in month), default=None)
-        rainy = str(sum(row["mm"] > 0 for row in month)) if month else "—"
-        annual = sum(row["mm"] for row in year) if year else None
-        coverage = f"{len(month)}/{len(keys)} datas com registro"
-        if code == "SIMAGRORS064":
-            source_archive = rain_archives[code]
-            last_success = source_archive.get("last_success_utc")
-            source_note = ("Última consulta válida: " + localtime(last_success) if last_success else "Histórico importado")
-            source_note += " · coleta histórica suspensa"
-        else:
-            source_note = "CSV manual · coleta automática suspensa"
-        cards.append(
-            f'<div style="min-width:0;border:1px solid #527089;border-radius:12px;padding:14px;background:#1c354b">'
-            f'<div style="font-size:1.05rem;color:{color};font-weight:700">{name}</div>'
-            f'<div style="font-size:.76rem;opacity:.85">{origin} · {code}</div>'
-            f'<div style="font-size:.78rem;margin-top:12px">Acumulado do mês (registros)</div>'
-            f'<div style="font-size:clamp(1.7rem,4vw,2.45rem);font-weight:750;color:{color}">{fmt(total_mm, " mm", 1)}</div>'
-            f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">'
-            f'<div><small>Dias com chuva</small><div style="font-weight:700">{rainy}</div></div>'
-            f'<div><small>Maior registro diário</small><div style="font-weight:700">{fmt(maximum, " mm", 1)}</div></div>'
-            f'<div><small>Soma dos registros no ano</small><div style="font-weight:700">{fmt(annual, " mm", 1)}</div></div>'
-            f'<div><small>Cobertura por data</small><div style="font-weight:700">{coverage}</div></div></div>'
-            f'<div style="font-size:.72rem;opacity:.85;margin-top:10px">{escape(source_note)}</div></div>'
-        )
-    html('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;color:#e8eef5">'
-         + "".join(cards) + '</div>')
-
-    chart_rows = []
-    table_rows = []
-    download_rows = []
-    for stamp, key in zip(expected, keys):
-        display = stamp.strftime("%d/%m")
-        table_row = {"Data": stamp.strftime("%d/%m/%Y")}
-        export_row = {"Data": key}
-        for name, code, filename, color, origin in rain_sources:
-            row = rainfall_records[name].get(key)
-            value = row["mm"] if row else None
-            status = row["status"] if row else "Sem registro"
-            table_row[name + " (mm)"] = (fmt(value, dec=1) + ("*" if row["partial"] else "")) if row else "—"
-            table_row["Cobertura " + name] = status
-            export_row[name + " (mm)"] = value
-            export_row["Cobertura " + name] = status
-            if row is not None:
-                chart_rows.append({"Data": display, "Estacao": name, "mm": value,
-                                   "Cobertura": status, "Parcial": row["partial"]})
-        table_rows.append(table_row)
-        download_rows.append(export_row)
-
-    if chart_rows:
-        st.vega_lite_chart(pd.DataFrame(chart_rows), {
-            "height": 210,
-            "mark": {"type": "bar", "cornerRadiusTopLeft": 2, "cornerRadiusTopRight": 2},
-            "encoding": {
-                "x": {"field": "Data", "type": "ordinal",
-                      "sort": [stamp.strftime("%d/%m") for stamp in expected],
-                      "axis": {"title": None, "labelAngle": 0, "labelOverlap": "greedy"}},
-                "xOffset": {"field": "Estacao", "sort": ["Linha 26", "INMET B843"]},
-                "y": {"field": "mm", "type": "quantitative", "axis": {"title": "Chuva (mm)"}},
-                "color": {"field": "Estacao", "type": "nominal",
-                          "scale": {"domain": ["Linha 26", "INMET B843"],
-                                    "range": ["#7DD3FC", "#F6C76B"]},
-                          "legend": {"title": None, "orient": "top"}},
-                "opacity": {"condition": {"test": "datum.Parcial", "value": 0.55}, "value": 1},
-                "tooltip": [{"field": "Data"}, {"field": "Estacao", "title": "Estação"},
-                            {"field": "mm", "title": "Chuva (mm)", "type": "quantitative", "format": ".1f"},
-                            {"field": "Cobertura"}],
-            },
-        }, use_container_width=True)
-    else:
-        st.info("Não há registros importados neste mês.")
-    st.markdown("**Chuva registrada por dia**")
-    if table_rows:
-        view = pd.DataFrame(table_rows)[["Data", "Linha 26 (mm)", "INMET B843 (mm)",
-                                        "Cobertura Linha 26", "Cobertura INMET B843"]]
-        st.dataframe(view.iloc[::-1].reset_index(drop=True), hide_index=True, use_container_width=True,
-                     height=min(520, 38 + 35 * len(view)))
-        st.download_button("Baixar histórico das duas estações (CSV)",
-                           data=pd.DataFrame(download_rows).to_csv(index=False).encode("utf-8-sig"),
-                           file_name=f"chuvas_ajuricaba_{selected_month}.csv",
-                           mime="text/csv", key="line26_rain_csv")
-    st.caption("* Registro parcial. — Sem dado. Totais somam apenas registros disponíveis. "
-               "B843: dia local (00h–24h), com número de horas válidas. "
-               "Linha 26: 96 amostras é uma referência observada, não uma confirmação do fechamento diário local. "
-               "Os arquivos existentes foram preservados. Não há atualização histórica nem ranking ativo.")
+html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
+     '<span>ICON · GFS · JMA em mm · toque no dia para ver cada hora</span></div>')
+html(daily_table())
+st.caption("Chuva de ICON, GFS e JMA exibida separadamente, sem média. "
+           "Hoje: só horas futuras; toque em um dia para detalhes por hora.")
+requested_day = st.query_params.get("dia", "")
+selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
+if selected_day is not None:
+    show_hourly_dialog(selected_day)
 
