@@ -27,6 +27,7 @@ def audit_fixture():
         "schema_version": 1, "start_local": "2026-12-01",
         "generated_utc": "2026-12-05T12:00:00+00:00",
         "common_days": 2, "observation_days": 3,
+        "observation_status": {"station": "SIMAGRORS064-FETAG-LINHA 26"},
         "scores": {
             "ICON": {"daily_mae_mm": .5, "winning_days": 0,
                      "hits": 1, "misses": 0, "false_alarms": 0},
@@ -37,16 +38,16 @@ def audit_fixture():
         },
         "days": [
             {"date": "2026-12-01", "models": {"ICON": 9, "GFS": 10, "JMA": 12},
-             "observed_mm": 10, "station": "INMET B843", "status": "Comparável",
+             "observed_mm": 10, "station": "SIMAGRORS064-FETAG-LINHA 26", "status": "Comparável",
              "errors_mm": {"ICON": 1, "GFS": 0, "JMA": 2}, "best": "GFS"},
             {"date": "2026-12-02", "models": {"ICON": 0, "GFS": 0, "JMA": 0},
-             "observed_mm": 0, "station": "INMET B843", "status": "Comparável",
+             "observed_mm": 0, "station": "SIMAGRORS064-FETAG-LINHA 26", "status": "Comparável",
              "errors_mm": {"ICON": 0, "GFS": 0, "JMA": 0}, "best": None},
             {"date": "2026-12-03", "models": {"ICON": 8, "GFS": 4, "JMA": 5},
              "observed_mm": None, "station": None,
              "status": "Sem medição local completa", "errors_mm": {}, "best": None},
             {"date": "2026-12-04", "models": {"ICON": 1, "GFS": None, "JMA": 2},
-             "observed_mm": 2, "station": "INMET B843",
+             "observed_mm": 2, "station": "SIMAGRORS064-FETAG-LINHA 26",
              "status": "Previsão incompleta", "errors_mm": {}, "best": None},
         ],
     }
@@ -80,11 +81,6 @@ def prepare(folder):
             for row in d.get("rows",[]):
                 row["time"]=(pd.Timestamp(row["time"])+shift).isoformat()
         path.write_text(json.dumps(d,ensure_ascii=False),encoding="utf-8")
-    # This fixture specifically exercises the compact stale-station state.
-    station_path=folder/"data"/"station_latest.json"
-    station=json.loads(station_path.read_text(encoding="utf-8"))
-    station["last_observed_utc"]=(now-pd.Timedelta(days=10)).isoformat()
-    station_path.write_text(json.dumps(station,ensure_ascii=False),encoding="utf-8")
     # Public observations are unrelated to a deterministic layout check.
     # Replace this adapter in the temporary checkout, never in production.
     (folder/"line26_public.py").write_text(
@@ -148,13 +144,9 @@ def check_layout(browser,width,height,label):
     assert page.locator(".wx-forecast-origin").count() == 1
     assert "Temperatura prevista" in page.locator(".wx-forecast-origin").inner_text()
     assert page.locator(".wx-local-observation-grid").count() == 1
-    assert page.locator(".wx-local-observation").count() == 2
-    assert "Linha 26" in page.locator(".wx-local-observation").nth(0).inner_text()
-    assert "B843" in page.locator(".wx-local-observation").nth(1).inner_text()
-    assert page.locator(".wx-local-observation").count() == 2, "Both local Ajuricaba stations should be visible"
-    assert "Linha 26" in page.locator(".wx-local-observation").nth(0).inner_text()
-    assert "B843" in page.locator(".wx-local-observation").nth(1).inner_text()
-    assert page.locator(".wx-local-observation-grid .wx-local-observation").count() == 2
+    assert page.locator(".wx-local-observation").count() == 1
+    assert "Linha 26" in page.locator(".wx-local-observation").first.inner_text()
+    assert "B843" not in page.locator(".wx-local-observation").first.inner_text()
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"

@@ -40,17 +40,15 @@ def _row(source, label, code, url=None):
             "humidity_pct": None, "state": "Sem observação recente"}
 
 
-def local_observations(weatherlink, public, inmet, now=None):
+def local_observations(weatherlink, public, inmet=None, now=None):
     """Return ordered *local* station sources, deduplicating Linha 26."""
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     now = now.tz_localize("UTC") if now.tzinfo is None else now.tz_convert("UTC")
     a = _row("WeatherLink direto", "Linha 26 · Ajuricaba",
              "SIMAGRORS064", "https://www.estacoesrs.com/estacoes")
-    b = _row("INMET", "Estação de Ajuricaba · B843",
-             "B843", "https://portal.inmet.gov.br/")
     direct = weatherlink if isinstance(weatherlink, dict) else {}
     visible = public if isinstance(public, dict) else {}
-    official = inmet if isinstance(inmet, dict) else {}
+
     if direct.get("station_uuid") == "2fd50acd-d02b-4b69-9214-0fa4de00f703":
         sample = utc(direct.get("observed_utc"))
         temperature_sample = utc(direct.get("temperature_observed_utc"))
@@ -84,29 +82,4 @@ def local_observations(weatherlink, public, inmet, now=None):
                         a["source"] = "Estações RS · republicação WeatherLink"
                         a["state"] = ("Leitura de hoje" if _recent(stamp, now, 180)
                                       else "Leitura de hoje atrasada")
-    btime = utc(official.get("last_observed_utc"))
-    if _today(btime, now) and _recent(btime, now, 180):
-        latest = official.get("latest", {})
-        b["temperature_c"] = number(latest.get("temperature_2m"), -40, 60)
-        b["humidity_pct"] = number(latest.get("relative_humidity_2m"), 0, 100)
-        b["timestamp"] = btime.isoformat()
-        b["state"] = "Medição recente"
-    rain = official.get("today_rain", {})
-    # Official current-day accumulation must have the same local day,
-    # station identity, valid hours and a recent, time-stamped endpoint.
-    endpoint = utc(rain.get("through_utc")) if isinstance(rain, dict) else None
-    if (official.get("station") == "B843" and isinstance(rain, dict)
-            and rain.get("date") == now.tz_convert(TZ).strftime("%Y-%m-%d")
-            and endpoint and _recent(endpoint, now, 180)
-            and rain.get("expected_hours", 0) > 0
-            and rain.get("valid_hours") == rain.get("expected_hours")):
-        b["rain_today_mm"] = number(rain.get("mm"), 0, 1000)
-        b["timestamp"] = endpoint.isoformat()
-        b["state"] = "Medição recente"
-    if official.get("station") != "B843":
-        b["state"] = "Identidade INMET não verificada"
-        b["timestamp"] = None
-        b["temperature_c"] = None
-        b["humidity_pct"] = None
-        b["rain_today_mm"] = None
-    return [a, b]
+    return [a]

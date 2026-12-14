@@ -5,19 +5,23 @@ on:
     branches: [main]
     paths:
       - daily_rain_audit.py
+      - line26_daily.py
       - tests/test_daily_rain_audit.py
+      - tests/test_line26_daily.py
       - .github/workflows/daily-rain-audit.yml
   workflow_dispatch:
   schedule:
     # 08:35 in America/Sao_Paulo, after the previous local day is complete.
     - cron: '35 11 * * *'
+    # 23:55 America/Sao_Paulo. Captura indicativa no fim do dia.
+    - cron: '55 2 * * *'
 
 permissions:
   contents: write
 
 concurrency:
   # Share the station collector's lock: both jobs may update its archives.
-  group: station-b843
+  group: linha26-rainfall
   cancel-in-progress: false
 
 jobs:
@@ -36,19 +40,21 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Validate daily comparison
         run: |
-          python -m py_compile daily_rain_audit.py
+          python -m py_compile daily_rain_audit.py line26_daily.py
+          python -m unittest discover -s tests -p test_line26_daily.py -v
           python -m unittest discover -s tests -p test_daily_rain_audit.py -v
-      - name: Refresh local observations
-        continue-on-error: true
-        run: python -u station_live.py
+      - name: Collect Linha 26 rain snapshots and authorized history
+        env:
+          WEATHERLINK_API_KEY: ${{ secrets.WEATHERLINK_API_KEY }}
+          WEATHERLINK_API_SECRET: ${{ secrets.WEATHERLINK_API_SECRET }}
+        run: python -u line26_daily.py
       - name: Collect archived ICON GFS and JMA rainfall
         run: python -u daily_rain_audit.py
-      - name: Save daily comparison and verified station observations
+      - name: Save Linha 26 observations and model comparison
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/rain_daily_backtest.json data/station_latest.json
-          if [ -d data/station_observations ]; then git add data/station_observations; fi
+          git add data/rain_daily_backtest.json data/line26_daily.json
           if ! git diff --cached --quiet; then
             git commit -m "Update daily ICON GFS JMA rainfall comparison"
             for attempt in 1 2 3; do
@@ -64,6 +70,6 @@ jobs:
           name: daily-rainfall-comparison
           path: |
             data/rain_daily_backtest.json
-            data/station_latest.json
+            data/line26_daily.json
           if-no-files-found: ignore
           retention-days: 7

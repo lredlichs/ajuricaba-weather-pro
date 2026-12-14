@@ -11,7 +11,7 @@ import requests
 import daily_rain_audit as audit
 
 from daily_rain_audit import (
-    START, MODELS, aggregate, b843_observed, completed_days,
+    START, MODELS, aggregate, line26_observed, completed_days,
     day_chunks, hourly_to_daily, request_model,
 )
 
@@ -45,20 +45,27 @@ class DailyRainAuditTests(unittest.TestCase):
         self.assertEqual(request_kwargs["params"]["models"], "jma_gsm")
         self.assertEqual(request_kwargs["params"]["hourly"], "precipitation_previous_day1")
 
-    def test_complete_b843_only(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            def write_readings(rows):
-                (root/"2026-12.json").write_text(json.dumps({
-                    "station": "B843", "rows": rows
-                }))
-            rows = [{"time": t.isoformat(), "precipitation": 0.5} for t in self.stamps]
-            write_readings(rows)
-            observed = b843_observed(self.days, root=root)
-            self.assertEqual(observed["2026-12-01"]["mm"], 12.0)
-            rows.pop()
-            write_readings(rows)
-            self.assertEqual(b843_observed(self.days, root=root), {})
+    def test_complete_line26_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "line26_daily.json"
+            verified = {"date": "2026-12-01", "mm": 12.0,
+                        "coverage": "24/24", "verified": True,
+                        "source": "WeatherLink v2 Historic (ISS)"}
+            def put(day):
+                path.write_text(json.dumps({
+                    "station": audit.STATION,
+                    "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
+                    "days": [day]}), encoding="utf-8")
+            put(verified)
+            self.assertEqual(line26_observed(self.days, path)["2026-12-01"]["mm"], 12)
+            put({**verified, "coverage": "near-midnight", "verified": False})
+            self.assertEqual(line26_observed(self.days, path), {})
+            put({**verified, "coverage": "24/24", "verified": False})
+            self.assertEqual(line26_observed(self.days, path), {})
+            path.write_text(json.dumps({
+                "station": audit.STATION, "station_uuid": "wrong",
+                "days": [verified]}))
+            self.assertEqual(line26_observed(self.days, path), {})
 
     def test_no_observation_never_creates_winner(self):
         predictions = {key: {"2026-12-01": v}
@@ -73,7 +80,7 @@ class DailyRainAuditTests(unittest.TestCase):
         predictions = {key: {"2026-12-01": v}
                        for key,v in zip(MODELS, (88.3, 41.4, 41.19))}
         report = aggregate(self.days, predictions, {
-            "2026-12-01": {"mm": 42.0, "station": "INMET B843",
+            "2026-12-01": {"mm": 42.0, "station": "SIMAGRORS064-FETAG-LINHA 26",
                            "source": "INMET", "coverage": "24/24"}})
         self.assertEqual(report["common_days"], 1)
         self.assertEqual(report["days"][0]["best"], "GFS")
@@ -83,7 +90,7 @@ class DailyRainAuditTests(unittest.TestCase):
         predictions = {key: {"2026-12-01": v}
                        for key,v in zip(MODELS, (88.3, 41.4, None))}
         report = aggregate(self.days, predictions, {
-            "2026-12-01": {"mm": 42.0, "station": "INMET B843",
+            "2026-12-01": {"mm": 42.0, "station": "SIMAGRORS064-FETAG-LINHA 26",
                            "source": "INMET", "coverage": "24/24"}})
         self.assertEqual(report["common_days"], 0)
         self.assertEqual(report["days"][0]["status"], "Previsão incompleta")
@@ -91,7 +98,7 @@ class DailyRainAuditTests(unittest.TestCase):
     def test_validated_gauge_and_forecasts_survive_failed_refresh(self):
         predictions = {key: {"2026-12-01": 12.0} for key in MODELS}
         first = aggregate(self.days, predictions, {
-            "2026-12-01": {"mm": 12.0, "station": "INMET B843",
+            "2026-12-01": {"mm": 12.0, "station": "SIMAGRORS064-FETAG-LINHA 26",
                            "source": "INMET", "coverage": "24/24"}})
         invalid_refresh = {key: {"2026-12-01": float("nan")} for key in MODELS}
         second = aggregate(self.days, invalid_refresh, {}, prior=first)
@@ -101,22 +108,14 @@ class DailyRainAuditTests(unittest.TestCase):
     def test_other_station_or_incomplete_gauge_is_never_scored(self):
         predictions = {key: {"2026-12-01": 12.0} for key in MODELS}
         for station, coverage, source in (("A123", "24/24", "INMET"),
-                                           ("INMET B843", "23/24", "INMET"),
-                                           ("INMET B843", "24/24", "")):
+                                           ("SIMAGRORS064-FETAG-LINHA 26", "23/24", "INMET"),
+                                           ("SIMAGRORS064-FETAG-LINHA 26", "24/24", "")):
             with self.subTest(station=station, coverage=coverage, source=source):
                 report = aggregate(self.days, predictions, {
                     "2026-12-01": {"mm": 12.0, "station": station,
                                    "source": source, "coverage": coverage}})
                 self.assertEqual(report["common_days"], 0)
                 self.assertIsNone(report["days"][0]["observed_mm"])
-
-    def test_bad_station_row_does_not_hide_later_complete_readings(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            rows = [None, {"time": "invalid", "precipitation": 10}]
-            rows += [{"time": t.isoformat(), "precipitation": 0.5} for t in self.stamps]
-            (root / "2026-12.json").write_text(json.dumps({"station": "B843", "rows": rows}))
-            self.assertEqual(b843_observed(self.days, root)["2026-12-01"]["mm"], 12.0)
 
     def test_missing_date_chunks_are_bounded_and_skip_cached_gaps(self):
         days = [self.day + timedelta(days=i) for i in range(10)]
@@ -160,7 +159,7 @@ class DailyRainAuditTests(unittest.TestCase):
             path.write_text(json.dumps(cached))
             with patch.object(audit, "OUT", path), \
                     patch.object(audit, "completed_days", return_value=self.days), \
-                    patch.object(audit, "b843_observed", return_value={}), \
+                    patch.object(audit, "line26_observed", return_value={}), \
                     patch.object(audit, "request_model", side_effect=requests.HTTPError(response=response)) as request:
                 audit.collect()
             saved = json.loads(path.read_text())
@@ -171,24 +170,26 @@ class DailyRainAuditTests(unittest.TestCase):
     def test_daily_amount_above_hourly_limit_is_retained(self):
         predictions = {key: {"2026-12-01": 600.0} for key in MODELS}
         report = aggregate(self.days, predictions, {
-            "2026-12-01": {"mm": 600.0, "station": "INMET B843",
+            "2026-12-01": {"mm": 600.0, "station": "SIMAGRORS064-FETAG-LINHA 26",
                            "source": "INMET", "coverage": "24/24"}})
         self.assertEqual(report["common_days"], 1)
         self.assertEqual(report["days"][0]["models"]["ICON"], 600.0)
 
     def test_observation_diagnostic_keeps_rain_timestamp_and_rejects_wrong_station(self):
         with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "station.json"
-            body = {"station": "B843", "generated_utc": "2026-12-13T23:00:00Z",
-                    "last_observed_utc": "2026-12-13T22:00:00Z",
-                    "latest_per_variable": {"precipitation": {
-                        "time": "2026-11-30T23:00:00Z", "value": 0}},
-                    "api_status": "HTTP 204: resposta sem observações"}
+            path = Path(temp) / "line26_daily.json"
+            verified = {"date": "2026-12-13", "mm": 10,
+                        "coverage": "24/24", "verified": True,
+                        "source": "WeatherLink v2 Historic",
+                        "observed_utc": "2026-12-14T03:00:00Z"}
+            body = {"station": audit.STATION,
+                    "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
+                    "checked_utc": "2026-12-14T11:00:00Z",
+                    "days": [verified]}
             path.write_text(json.dumps(body))
             status = audit.observation_status(path)
-            self.assertEqual(status["last_verified_rain_utc"], "2026-11-30T23:00:00+00:00")
-            self.assertEqual(status["api_status"], body["api_status"])
-            body["station"] = "A123"
+            self.assertEqual(status["last_verified_rain_utc"], verified["observed_utc"])
+            body["station_uuid"] = "wrong"
             path.write_text(json.dumps(body))
             self.assertIsNone(audit.observation_status(path)["last_verified_rain_utc"])
 

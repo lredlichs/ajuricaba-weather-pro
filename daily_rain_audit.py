@@ -20,7 +20,7 @@ import requests
 
 START = date(2026, 12, 1)
 TZ = "America/Sao_Paulo"
-STATION = "B843"
+STATION = "SIMAGRORS064-FETAG-LINHA 26"
 MODELS = {"icon_global": "ICON", "ncep_gfs_global": "GFS", "jma_gsm": "JMA"}
 API = "https://previous-runs-api.open-meteo.com/v1/forecast"
 OUT = Path("data/rain_daily_backtest.json")
@@ -54,13 +54,13 @@ def validated_observation(value):
     """Normalize one fully covered, identified local gauge day."""
     if not isinstance(value, dict):
         return None
-    if (value.get("station") not in {STATION, "INMET B843"}
+    if (value.get("station") != STATION
             or value.get("coverage") != "24/24"
             or not valid_mm(value.get("mm"), DAILY_MAX_MM)
             or not isinstance(value.get("source"), str)
             or not value["source"].strip()):
         return None
-    return {"mm": float(value["mm"]), "station": "INMET B843",
+    return {"mm": float(value["mm"]), "station": STATION,
             "coverage": "24/24", "source": value["source"]}
 
 
@@ -131,71 +131,62 @@ def request_model(model, days, session=None):
     return hourly_to_daily(hourly["time"], hourly[END_OF_HOUR], days)
 
 
-def b843_observed(days, root=Path("data/station_observations")):
-    """Read official hourly station archives, requiring a full 24 hours of rain."""
-    observations = {}
-    needed = {}
-    for day in days:
-        start_utc = pd.Timestamp(day).tz_localize(TZ).tz_convert("UTC")
-        needed[day.isoformat()] = pd.date_range(start_utc + H, periods=24, freq="h")
-    all_ending = {t for stamps in needed.values() for t in stamps}
-    files = sorted(Path(root).glob("????-??.json"))
-    hours = {}
-    for path in files:
-        try:
-            body = json.loads(path.read_text(encoding="utf-8"))
-            if not isinstance(body, dict) or body.get("station") != STATION or not isinstance(body.get("rows"), list):
-                continue
-            for row in body["rows"]:
-                if not isinstance(row, dict):
-                    continue
-                try:
-                    t = pd.Timestamp(row.get("time"))
-                except (ValueError, TypeError, OverflowError):
-                    continue
-                if t.tzinfo is None:
-                    continue
-                t = t.tz_convert("UTC")
-                if t not in all_ending:
-                    continue
-                rain = row.get("precipitation")
-                # Never override a valid earlier reading with invalid values.
-                if valid_mm(rain):
-                    hours[t] = float(rain)
-        except (OSError, ValueError, TypeError, KeyError):
+def line26_observed(days, path=Path("data/line26_daily.json")):
+    """Read only authenticated complete-day Linha 26 historical rainfall.
+
+    Public near-midnight snapshots remain visible but cannot become benchmarks.
+    """
+    try:
+        document = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
+    if (not isinstance(document, dict)
+            or document.get("station_uuid") != "2fd50acd-d02b-4b69-9214-0fa4de00f703"
+            or document.get("station") != STATION):
+        return {}
+    wanted = {d.isoformat() for d in days}
+    result = {}
+    for row in document.get("days", []):
+        if (not isinstance(row, dict) or row.get("date") not in wanted
+                or row.get("coverage") != "24/24"
+                or row.get("verified") is not True
+                or row.get("source") != "WeatherLink v2 Historic (ISS)"):
             continue
-    for day, stamps in needed.items():
-        readings = [hours.get(t) for t in stamps]
-        if all(x is not None for x in readings):
-            observations[day] = {"mm": round(sum(readings), 3),
-                                 "station": "INMET B843", "coverage": "24/24",
-                                 "source": "INMET: arquivo de observações horárias"}
-    return observations
+        observation = validated_observation({
+            "station": STATION, "mm": row.get("mm"),
+            "coverage": "24/24", "source": row.get("source"),
+        })
+        if observation:
+            result[row["date"]] = observation
+    return result
 
 
-def observation_status(path=Path("data/station_latest.json")):
-    """Expose the station collector's dated availability, never substitute a reading."""
-    diagnostic = {"station": "INMET B843", "last_verified_rain_utc": None,
-                  "station_checked_utc": None, "state": "Sem diagnóstico da estação",
-                  "api_status": "Não disponível", "issues": []}
+def observation_status(path=Path("data/line26_daily.json")):
+    """Surface exact Linha 26 data availability without inventing daily totals."""
+    status = {"station": STATION, "last_verified_rain_utc": None,
+              "station_checked_utc": None, "state": "Sem diagnóstico da Linha 26",
+              "api_status": "Sem histórico autenticado", "issues": []}
     try:
         body = json.loads(Path(path).read_text(encoding="utf-8"))
-        if not isinstance(body, dict) or body.get("station") != STATION:
-            return diagnostic
-        latest = body.get("latest_per_variable", {}).get("precipitation")
-        if isinstance(latest, dict) and valid_mm(latest.get("value")):
-            timestamp = pd.Timestamp(latest.get("time"))
-            if not pd.isna(timestamp) and timestamp.tzinfo is not None:
-                diagnostic["last_verified_rain_utc"] = timestamp.tz_convert("UTC").isoformat()
-        diagnostic["station_checked_utc"] = body.get("generated_utc")
-        diagnostic["state"] = str(body.get("state") or "Sem diagnóstico da estação")
-        diagnostic["api_status"] = str(body.get("api_status") or "Não disponível")
-        issues = body.get("issues", [])
-        if isinstance(issues, list):
-            diagnostic["issues"] = [str(issue)[:300] for issue in issues[:10]]
-    except (OSError, ValueError, TypeError, AttributeError, OverflowError):
+        if (not isinstance(body, dict) or body.get("station") != STATION
+                or body.get("station_uuid") != "2fd50acd-d02b-4b69-9214-0fa4de00f703"):
+            return status
+        verified = [row for row in body.get("days", [])
+                    if isinstance(row, dict) and row.get("coverage") == "24/24"
+                    and row.get("verified") is True]
+        status["last_verified_rain_utc"] = max(
+            (row.get("observed_utc") for row in verified if row.get("observed_utc")),
+            default=None)
+        status["station_checked_utc"] = body.get("checked_utc")
+        status["state"] = body.get("state", status["state"])
+        status["api_status"] = body.get("history_access", status["api_status"])
+        status["issues"] = body.get("issues", [])[:10]
+        status["provisional_days"] = sum(
+            row.get("coverage") == "near-midnight"
+            for row in body.get("days", []) if isinstance(row, dict))
+    except (OSError, ValueError, TypeError):
         pass
-    return diagnostic
+    return status
 
 
 def aggregate(days, forecast_by_model, observed, now=None, prior=None):
@@ -257,7 +248,7 @@ def aggregate(days, forecast_by_model, observed, now=None, prior=None):
         "generated_utc": timestamp.isoformat(),
         "method": "Open-Meteo Previous Runs: previous_day1, 24h de antecedência em cada hora válida",
         "time_basis": "Dia local 00:00-24:00 America/Sao_Paulo; precipitação termina na hora indicada",
-        "observed_source_policy": "Somente pluviômetro local com 24/24 horas verificadas; nunca reanálise",
+        "observed_source_policy": "Somente histórico verificado Linha 26 (24/24); capturas públicas parciais não entram no ranking",
         "rain_threshold_mm": THRESHOLD_MM, "days": rows, "scores": scores,
         "common_days": len(common),
     }
@@ -304,7 +295,7 @@ def collect():
                     break
         if problems:
             failures[label] = "; ".join(problems)[:700]
-    observed = b843_observed(days)
+    observed = line26_observed(days)
     out = aggregate(days, model_data, observed, now=now, prior=old)
     out["retrieval_errors"] = failures
     out["available_models"] = {
