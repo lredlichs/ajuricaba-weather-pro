@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "station_code": "SIMAGRORS064",
+  "station_label": "Linha 26 · Ajuricaba",
+  "source": "SIMAGRO-RS · exportação diária fornecida pelo usuário",
+  "source_url": "https://simagro.rs.gov.br/tabela-dados-observados?base=SIMAGRO-DAVIS",
+  "original_filename": "dados_dataContainer.csv",
+  "import_date_local": "2026-12-14",
+  "time_basis": "Data/Hora (UTC), rótulo diário original; intervalo de fechamento e cobertura horária não confirmados",
+  "station_identity": "Estação selecionada conforme contexto do envio; CSV não inclui código de estação",
+  "days": [
+    {
+      "date": "2026-12-01",
+      "source_timestamp_utc": "2026-12-01T00:00:00.000Z",
+      "mm": 0,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-02",
+      "source_timestamp_utc": "2026-12-02T00:00:00.000Z",
+      "mm": 21.4,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-03",
+      "source_timestamp_utc": "2026-12-03T00:00:00.000Z",
+      "mm": 0,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-04",
+      "source_timestamp_utc": "2026-12-04T00:00:00.000Z",
+      "mm": 0,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-05",
+      "source_timestamp_utc": "2026-12-05T00:00:00.000Z",
+      "mm": 0,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-06",
+      "source_timestamp_utc": "2026-12-06T00:00:00.000Z",
+      "mm": 0,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-07",
+      "source_timestamp_utc": "2026-12-07T00:00:00.000Z",
+      "mm": 0.6,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-08",
+      "source_timestamp_utc": "2026-12-08T00:00:00.000Z",
+      "mm": 0.2,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-09",
+      "source_timestamp_utc": "2026-12-09T00:00:00.000Z",
+      "mm": 1,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-10",
+      "source_timestamp_utc": "2026-12-10T00:00:00.000Z",
+      "mm": 4.6,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-11",
+      "source_timestamp_utc": "2026-12-11T00:00:00.000Z",
+      "mm": 0,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-12",
+      "source_timestamp_utc": "2026-12-12T00:00:00.000Z",
+      "mm": 31.8,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-13",
+      "source_timestamp_utc": "2026-12-13T00:00:00.000Z",
+      "mm": 16.4,
+      "partial": false,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-14",
+      "source_timestamp_utc": "2026-12-14T00:00:00.000Z",
+      "mm": 75.4,
+      "partial": true,
+      "verified_24h": false
+    }
+  ]
+}
