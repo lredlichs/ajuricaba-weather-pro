@@ -5,6 +5,7 @@ import pandas as pd
 import streamlit as st
 from engine import VARIABLES, TZ, LAT, LON, ELEV
 from operational import MODELS, BASE_MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
+from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
 from collect import read_json, frame_payload
 from sky import collect_sky
 from station_live import read_observations
@@ -407,6 +408,43 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 .wx-local-observation-values b{display:block;color:#f2faff;font-size:1.07rem;font-variant-numeric:tabular-nums}
 .wx-local-observation-foot{font-size:.70rem;color:#c2d5e3;margin-top:8px;line-height:1.45}
 @media(max-width:760px){.wx-local-observation-grid{grid-template-columns:1fr}.wx-local-observation{padding:10px 12px}}
+/* Three separate precipitation values per day, without a rain consensus. */
+.wx-week.wx-compact-week .wx-week-row{min-height:178px;justify-content:flex-start;gap:7px;padding:11px 5px}
+.wx-rain-models{display:flex;flex-direction:column;width:100%;min-width:0;gap:3px}
+.wx-rain-model-line{display:flex;align-items:baseline;justify-content:space-between;gap:3px 6px;padding:3px 5px;border-radius:5px;font-variant-numeric:tabular-nums}
+.wx-rain-model-name{font-size:.67rem;font-weight:750}
+.wx-rain-model-line b{font-size:.83rem;white-space:nowrap}
+.wx-rain-model-line b small{font-size:.65rem;font-weight:500}
+.wx-model-icon{background:rgba(77,181,224,.13);color:#a6e6ff}
+.wx-model-gfs{background:rgba(253,204,131,.12);color:#ffe0a0}
+.wx-model-jma{background:rgba(147,231,196,.12);color:#9feacf}
+.wx-rain-divergence{font-size:.61rem;color:#ffd18d;text-align:center;font-weight:750;line-height:1.2}
+.wx-rain-day-total-models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.wx-rain-day-total-models .wx-rain-model-line{flex-direction:column;padding:9px}
+.wx-rain-day-total-models .wx-rain-model-line b{font-size:1.14rem}
+.wx-rain-day-period .wx-rain-model-line{padding:2px 3px}
+.wx-detail-wrap{max-width:100%;overflow-x:auto}
+.wx-detail{min-width:680px}
+@media(max-width:960px){
+  .wx-week.wx-compact-week .wx-week-row{
+    min-height:100px;display:grid;grid-template-columns:minmax(77px,.95fr) 32px 69px minmax(120px,1.28fr);
+    gap:6px;padding:8px 10px;align-items:center;justify-content:stretch}
+  .wx-week.wx-compact-week .wx-week-row .wx-daycell{flex:auto;align-items:flex-start}
+  .wx-week.wx-compact-week .wx-week-temp{flex:auto}
+  .wx-week.wx-compact-week .wx-compact-icon{flex:auto}
+  .wx-rain-model-line{padding:2px 5px}
+  .wx-rain-day-periods{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px){
+  .wx-week.wx-compact-week .wx-week-row{
+    grid-template-columns:minmax(62px,.75fr) 27px 61px minmax(110px,1.4fr);
+    gap:4px;padding:7px 7px}
+  .wx-week.wx-compact-week .wx-daycell{font-size:.77rem}
+  .wx-week.wx-compact-week .wx-week-temp{font-size:.76rem}
+  .wx-rain-model-name{font-size:.61rem}
+  .wx-rain-model-line b{font-size:.76rem}
+  .wx-rain-day-total-models .wx-rain-model-line b{font-size:1rem}
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -647,8 +685,12 @@ def period_symbol(first,stop):
     return symbol(kind,title)+values
 
 
+# Rain conditions in the compact hero must not silently use the model mean.
+first_rain_models = hourly_model_rain(matrix["precipitation"], start, 1)
+first_rain_values = first_rain_models.iloc[0].dropna() if not first_rain_models.empty else pd.Series(dtype=float)
+rain_indicator = float(first_rain_values.max()) if not first_rain_values.empty else np.nan
 cloud_now,day_now = sky_interval(start,1)
-kind,label = sky_kind(r24.iloc[0],r24.iloc[0],cloud_now,day_now)
+kind,label = sky_kind(rain_indicator,rain_indicator,cloud_now,day_now)
 icon = symbol(kind,label)
 active_count = len(set(payload.get("models", [])).intersection(MODELS))
 source_html = (f'<span class="wx-count {"wx-sources-ok" if active_count == 3 and age <= 8 else "wx-sources-partial"}">'
@@ -684,12 +726,15 @@ def _line26_public_cached():
 line26_public = _line26_public_cached()
 local_station_data = read_json(DATA / "station_latest.json")
 local_sources = local_observations(line26, line26_public, local_station_data, now=now)
-metrics = [("💧","Chuva em 24h",fmt(rain24," mm",1)),("◉","Umidade",fmt(u24.iloc[0],"%")),
-           ("↝","Vento",fmt(w24.iloc[0]," km/h")),("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
-metric_classes = ["wx-metric-rain","wx-metric-humidity","wx-metric-wind",
+metrics = [("◉","Umidade",fmt(u24.iloc[0],"%")),
+           ("↝","Vento",fmt(w24.iloc[0]," km/h")),
+           ("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
+metric_classes = ["wx-metric-humidity","wx-metric-wind",
                   "wx-metric-gust"+(" wx-gust-high" if pd.notna(gust24) and gust24>=60 else "")]
-metrics_html = ''.join(f'<div class="wx-metric {metric_classes[i]}"><span class="wx-metric-icon">{ic}</span><div><small>{k}</small><b class="{rain_class(rain24) if i == 0 else ("wx-missing-value" if v=="—" else "")}">{v}</b></div></div>'
-                       for i,(ic,k,v) in enumerate(metrics))
+metrics_html = ''.join(
+    f'<div class="wx-metric {metric_classes[i]}"><span class="wx-metric-icon">{ic}</span>'
+    f'<div><small>{k}</small><b class="{"wx-missing-value" if v=="—" else ""}">{v}</b></div></div>'
+    for i,(ic,k,v) in enumerate(metrics))
 html(f'<section class="wx-shell"><div class="wx-head"><div>'
      f'<div class="wx-brand">WEATHER PRO · ICON + GFS + JMA</div><div class="wx-city">Ajuricaba / RS</div></div>'
      f'<div class="wx-update">Coleta {localtime(generated)} · Brasília{source_html}</div></div>'
@@ -710,92 +755,127 @@ def day_name(day):
 
 
 
+def rain_totals(first, hours):
+    """Only complete per-model periods; no synthetic 3-model rain average."""
+    return complete_totals(matrix["precipitation"], first, hours)
+
+
+def individual_rain_cells(totals, unit="mm"):
+    return "".join(
+        f'<div class="wx-rain-model-line wx-model-{name.lower()}">'
+        f'<span class="wx-rain-model-name">{name}</span>'
+        f'<b>{fmt(totals[model], "", 1) if totals[model] is not None else "—"}'
+        f'<small> {unit}</small></b></div>'
+        for model, name in RAIN_MODELS
+    )
+
+
 def daily_table():
-    """Minimal daily forecast: display total mm and open hourly details on click."""
+    """Seven-day view: three distinct rain accumulations, never their average."""
     rows = []
     for day in days:
         first = max(day, start)
         last = day + pd.Timedelta(days=1)
         hours = max(0, int((last-first)/H))
         temperatures = interval(T, first, hours)
-        rain = interval(R, first, hours, rain=True)
-        rain_amount = stat(rain, "sum")
-        rain_text = fmt(rain_amount, " mm", 1) if pd.notna(rain_amount) else "—"
+        totals = rain_totals(first, hours)
+        valid = [x for x in totals.values() if x is not None]
+        maximum = max(valid) if valid else np.nan
+        rain_values = hourly_model_rain(matrix["precipitation"], first, hours)
+        largest_hour = (float(rain_values.max(axis=1).max())
+                        if rain_values.notna().any().any() else np.nan)
         clouds, sunlight = sky_interval(first, hours)
-        sky_type, sky_description = sky_kind(rain_amount, stat(rain, "max"), clouds, sunlight)
+        sky_type, sky_description = sky_kind(maximum, largest_hour, clouds, sunlight)
         icon_html = symbol(sky_type, sky_description)
         low = fmt(stat(temperatures, "min"), "°")
         high = fmt(stat(temperatures, "max"), "°")
         title = day_name(day)
         today_class = " wx-today" if day == now.tz_convert(TZ).normalize() else ""
+        outlier = high_outlier(totals)
+        note = ('<div class="wx-rain-divergence" title="Modelo com volume muito superior aos outros; '
+                'a previsão permanece visível e não foi excluída">⚠ Divergência</div>'
+                if outlier else "")
+        cells = individual_rain_cells(totals)
+        accessible = "; ".join(
+            f'{name}: {fmt(totals[model], " mm", 1) if totals[model] is not None else "indisponível"}'
+            for model, name in RAIN_MODELS)
         rows.append(
             f'<div class="wx-week-row{today_class}" role="group">'
             f'<div class="wx-daycell">{escape(title)}<small>{day:%d/%m}</small></div>'
             f'<div class="wx-compact-icon" aria-hidden="true">{icon_html}</div>'
-            f'<div class="wx-week-temp"><span class="wx-low">{low}</span><span class="wx-sep">/</span>'
-            f'<span class="wx-high">{high}</span></div>'
-            f'<div class="wx-compact-view {rain_class(rain_amount)}" '
-            f'title="Acumulado de chuva previsto; clique para detalhes">💧 {rain_text}</div>'
+            f'<div class="wx-week-temp"><span class="wx-low">{low}</span>'
+            f'<span class="wx-sep">/</span><span class="wx-high">{high}</span></div>'
+            f'<div class="wx-rain-models" aria-label="Chuva prevista por modelo">{cells}{note}</div>'
             f'<a class="wx-week-row-click" href="?dia={day:%Y-%m-%d}" target="_self" '
-            f'aria-label="Chuva prevista {rain_text} em {escape(title)} {day:%d/%m}; abrir detalhes por hora" '
-            f'title="Abrir chuva prevista para {day:%d/%m}"></a></div>'
+            f'aria-label="{escape(title)} {day:%d/%m}; {escape(accessible)}; abrir detalhes por hora" '
+            f'title="Abrir previsão por hora de {day:%d/%m}"></a></div>'
         )
     return ('<div class="wx-week wx-compact-week" role="group" '
-            'aria-label="Previsão compacta de sete dias; toque para detalhes">'
+            'aria-label="Previsão dos próximos sete dias; chuva separada por ICON GFS JMA">'
             + ''.join(rows) + '</div>')
 
 
 def rain_day_detail(day):
-    """Whole-day totals require full data; today excludes elapsed hours."""
+    """Daily and 6h period totals of each source; missing stays unavailable."""
     first = max(day, start)
     stop = day + pd.Timedelta(days=1)
     hours = max(0, int((stop-first)/H))
-    forecast = interval(R, first, hours, rain=True)
-    total = stat(forecast, "sum")
-    valid = int(forecast.notna().sum())
-    periods = []
+    totals = rain_totals(first, hours)
+    rows = []
     for i, name in enumerate(PERIODS):
         begin = max(first, day + pd.Timedelta(hours=6*i))
         end = day + pd.Timedelta(hours=6*(i+1))
         count = max(0, int((end-begin)/H))
-        values = interval(R, begin, count, rain=True)
-        amount = stat(values, "sum") if count else np.nan
-        periods.append(
-            f'<div class="wx-rain-day-period"><small>{escape(name)} · {6*i:02d}–{6*(i+1):02d}h</small>'
-            f'<b>{fmt(amount, " mm", 1)}</b></div>'
-        )
-    note = "Hoje: somente horas futuras" if day == now.tz_convert(TZ).normalize() else "Dia completo (00h–24h)"
+        parts = rain_totals(begin, count) if count else {m: None for m, _ in RAIN_MODELS}
+        rows.append(
+            f'<div class="wx-rain-day-period"><small>{name} · {6*i:02d}–{6*(i+1):02d}h</small>'
+            f'{individual_rain_cells(parts)}</div>')
+    note = ("Hoje: somente horas futuras" if day == now.tz_convert(TZ).normalize()
+            else "Dia completo (00h–24h)")
     return (
         '<div class="wx-rain-day-overview"><div class="wx-rain-day-head">'
-        f'<strong>💧 Chuva prevista em {escape(day_name(day).replace("*", ""))} · {day:%d/%m}</strong>'
-        f'<b>{fmt(total, "", 1)} <small>mm</small></b></div>'
-        f'<div class="wx-rain-day-sub">{note} · cobertura {valid}/{hours} horas · não é medição local</div>'
-        f'<div class="wx-rain-day-periods">{"".join(periods)}</div></div>'
-    )
+        f'<strong>💧 Chuva por modelo · {escape(day_name(day).replace("*", ""))} '
+        f'{day:%d/%m}</strong></div>'
+        f'<div class="wx-rain-day-total-models">{individual_rain_cells(totals)}</div>'
+        f'<div class="wx-rain-day-sub">{note} · previsão, não medição local. '
+        '— significa ausência de dados, nunca 0 mm.</div>'
+        f'<div class="wx-rain-day-periods">{"".join(rows)}</div></div>')
 
 
 def detailed_day(day):
-    first = max(day,start)
+    """Hourly precipitation columns are exclusively ICON, GFS and JMA."""
+    first = max(day, start)
     hours = int((day+pd.Timedelta(days=1)-first)/H)
     t = interval(T,first,hours)
-    rain = interval(R,first,hours,rain=True)
+    rain = hourly_model_rain(matrix["precipitation"], first, hours)
     wind = interval(W,first,hours)
     gust = interval(G,first,hours)
-    chance = interval(R,first,hours,rain=True,name="rain_probability")
     rows = []
-    for i,ts in enumerate(t.index):
-        cloud,light = sky_interval(ts,1)
-        kind,desc = sky_kind(rain.iloc[i],rain.iloc[i],cloud,light)
-        probability = fmt(chance.iloc[i]*100,"%") if pd.notna(chance.iloc[i]) else "—"
-        rows.append(f'<tr><td>{ts:%Hh}</td><td>{symbol(kind,desc)}</td><td class="{temperature_class(t.iloc[i])}">{fmt(t.iloc[i],"°")}</td>'
-                    f'<td class="{rain_class(rain.iloc[i],period=True)}">{fmt(rain.iloc[i],"",1)}</td><td class="wx-prob">{probability}</td>'
-                    f'<td class="wx-wind">{fmt(wind.iloc[i])}</td><td class="{"wx-rain-heavy" if pd.notna(gust.iloc[i]) and gust.iloc[i]>=60 else "wx-wind"}">{fmt(gust.iloc[i])}</td></tr>')
-    return ('<div class="wx-detail-wrap"><table class="wx-detail" aria-label="Previsão por hora"><thead><tr>'
-            '<th>Hora</th><th>Tempo</th><th>Temp.</th><th>Chuva (mm)</th><th>Prob.</th><th>Vento (km/h)</th><th>Rajada (km/h)</th></tr></thead>'
+    for i, ts in enumerate(t.index):
+        precip = rain.iloc[i]
+        known = precip.dropna()
+        rain_marker = float(known.max()) if len(known) else np.nan
+        cloud, light = sky_interval(ts, 1)
+        kind, desc = sky_kind(rain_marker, rain_marker, cloud, light)
+        rain_cells = "".join(
+            f'<td class="{rain_class(precip[model], period=True)}">'
+            f'{fmt(precip[model], "", 1)}</td>'
+            for model, _ in RAIN_MODELS)
+        rows.append(
+            f'<tr><td>{ts:%Hh}</td><td>{symbol(kind,desc)}</td>'
+            f'<td class="{temperature_class(t.iloc[i])}">{fmt(t.iloc[i],"°")}</td>'
+            f'{rain_cells}<td class="wx-wind">{fmt(wind.iloc[i])}</td>'
+            f'<td class="{"wx-rain-heavy" if pd.notna(gust.iloc[i]) and gust.iloc[i]>=60 else "wx-wind"}">'
+            f'{fmt(gust.iloc[i])}</td></tr>')
+    return ('<div class="wx-detail-wrap"><table class="wx-detail" '
+            'aria-label="Previsão de chuva por hora separada por modelo"><thead><tr>'
+            '<th>Hora</th><th>Tempo</th><th>Temp.</th>'
+            '<th>ICON (mm)</th><th>GFS (mm)</th><th>JMA (mm)</th>'
+            '<th>Vento (km/h)</th><th>Rajada (km/h)</th></tr></thead>'
             '<tbody>'+''.join(rows)+'</tbody></table></div>')
 
 
-def _clear_hourly_day():
+st.caption("Chuva prevista individualmente por ICON, GFS e JMA; não é volume observado. Não é calculada média de chuva.")
     """Remove the requested day so closing the popup does not reopen it."""
     if "dia" in st.query_params:
         del st.query_params["dia"]
@@ -885,10 +965,10 @@ overview, analysis = st.tabs(["Previsão", "Análises e comparação"])
 
 with overview:
     html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
-         '<span>Chuva prevista em mm · toque em um dia para ver os horários</span></div>')
+         '<span>ICON · GFS · JMA em mm · toque no dia para ver cada hora</span></div>')
     html(daily_table())
-    st.caption("Previsão experimental de ICON, GFS e JMA. Hoje inclui apenas as horas futuras. "
-               "Toque em um dia para ver a chuva prevista por período e por hora.")
+    st.caption("Chuva de ICON, GFS e JMA exibida separadamente, sem média. "
+               "Hoje: só horas futuras; toque em um dia para detalhes por hora.")
     requested_day = st.query_params.get("dia", "")
     selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
     if selected_day is not None:
@@ -915,7 +995,8 @@ with analysis:
                           periods=horizon, freq="h")
     individual = matrix[variable].reindex(index).reindex(columns=list(MODELS))
     individual = individual.rename(columns={key: item[0] for key, item in MODELS.items()})
-    individual["Média dos modelos"] = column(f[variable]).reindex(index)
+    if not rain:
+        individual["Média dos modelos"] = column(f[variable]).reindex(index)
     if individual.notna().any().any():
         if rain:
             st.line_chart(individual, use_container_width=True)
@@ -929,8 +1010,8 @@ with analysis:
             st.dataframe(individual, use_container_width=True)
     else:
         st.info("Nenhuma previsão disponível nesta variável e período.")
-    st.caption("Os modelos são comparados para as mesmas horas. Dados ausentes "
-               "não são convertidos em zero; a média não é uma probabilidade.")
+    st.caption("Na chuva, ICON, GFS e JMA são exibidos individualmente, sem média. "
+               "Valores ausentes não são substituídos por zero.")
 
     st.divider()
     st.subheader("Precisão histórica · estação INMET B843")
