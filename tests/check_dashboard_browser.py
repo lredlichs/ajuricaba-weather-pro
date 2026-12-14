@@ -53,12 +53,14 @@ def check_layout(browser,width,height,label):
     page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1)
     page.goto(URL,wait_until="domcontentloaded")
     page.locator(".wx-shell").wait_for(timeout=60000)
-    page.locator(".wx-local-temperature").wait_for(timeout=60000)
+    # Linha 26 must appear only once in the primary dashboard.
+    assert page.locator(".wx-local-temperature").count() == 0, "Duplicate Linha 26 banner"
     assert page.locator(".wx-forecast-origin").count() == 1
     assert "Temperatura prevista" in page.locator(".wx-forecast-origin").inner_text()
-    assert "Temperatura medida" in page.locator(".wx-local-temperature").inner_text()
-    # CI has no WeatherLink credentials. Never present invented measured values.
-    assert "Indisponível" in page.locator(".wx-local-temperature").inner_text()
+    assert page.locator(".wx-local-observation-grid").count() == 1
+    assert page.locator(".wx-local-observation").count() == 2
+    assert "Linha 26" in page.locator(".wx-local-observation").nth(0).inner_text()
+    assert "B843" in page.locator(".wx-local-observation").nth(1).inner_text()
     page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-local-observation-grid").wait_for(timeout=60000)
     assert page.locator(".wx-local-observation").count() == 2, "Both local Ajuricaba stations should be visible"
