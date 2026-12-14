@@ -714,77 +714,97 @@ def _line26_cached(api_key, api_secret):
     return get_recent_observation(api_key, api_secret)
 
 
-line26 = (_line26_cached(line26_api_key, line26_api_secret)
-          if line26_api_key and line26_api_secret
-          else {"state": "Credenciais nao configuradas"})
-
-
-@st.cache_data(ttl=600, show_spinner=False)
+@st.cache_data(ttl=540, show_spinner=False)
 def _line26_public_cached():
     return fetch_public()
 
 
-# No account needed; when the public station is absent, it simply stays unavailable.
-line26_public = _line26_public_cached()
-# Streamlit Cloud may retain the pre-migration local_weather_display module in
-# memory after deploying app.py. Pass a neutral third argument so both the old
-# required-inmet signature and the current optional-inmet signature are safe.
-# Filter strictly to Linha 26 even if the cached older module returns B843.
-local_sources = [
-    item for item in local_observations(line26, line26_public, {}, now=now)
-    if isinstance(item, dict) and item.get("code") == "SIMAGRORS064"
-]
-# Observations and forecasts are deliberately separate in the main header.
-station = local_sources[0] if local_sources else {}
 
 def station_card(name, timestamp, source, state, temp, rain, humidity, extra=""):
     return (
-        f'<div style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
+        f'<div class="wx-live-station" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
         f'<div style="color:#91D9E9;font-weight:700">{escape(name)}</div>'
-        f'<div style="font-size:.78rem;opacity:.85">{escape(localtime(timestamp))}</div>'
+        f'<div style="font-size:.78rem;opacity:.85">{escape('Medição: ' + localtime(timestamp) if timestamp else 'Sem horário de medição válido')}</div>'
         f'<div style="font-size:clamp(1.8rem,4vw,2.7rem);font-weight:750;color:#7DD3FC;margin:8px 0">{fmt(temp,"°C",1)}</div>'
         f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">'
-        f'<div><small>Chuva acumulada hoje</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
+        f'<div><small>Chuva de hoje até a leitura</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
         f'<div><small>Umidade real</small><div style="color:#6EE7B7;font-size:1.2rem;font-weight:700">{fmt(humidity,"%",0)}</div></div></div>'
         f'{extra}<div style="font-size:.75rem;opacity:.85;margin-top:8px">{escape(source)} · {escape(state)}</div></div>'
     )
 
-station_cards = station_card(
-    "Linha 26 · SIMAGRORS064", station.get("timestamp"),
-    station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
-    station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct")
-) + (
-    '<div style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
-    '<div style="color:#91D9E9;font-weight:700">INMET · B843</div>'
-    '<div style="font-size:.78rem;opacity:.85">Ajuricaba / RS</div>'
-    '<div style="font-size:1.35rem;font-weight:700;color:#7DD3FC;margin:16px 0 10px">Integração em desenvolvimento</div>'
-    '<div style="font-size:.88rem;opacity:.9">Aguardando autorização de acesso à API oficial do INMET.</div>'
-    '<div style="font-size:.78rem;opacity:.85;margin-top:10px">Coleta automática suspensa.</div>'
-    '<div style="margin-top:12px"><a href="https://tempo.inmet.gov.br/TabelaEstacoes/B843" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Consultar dados no portal oficial do INMET</a></div></div>'
-)
 
-today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
-# Precipitation timestamps mark the end of an hour. Exclude the current
-# partially elapsed hour, which would overlap the observed accumulation.
-future_start = now.ceil("h").tz_convert(TZ)
-future_hours = max(0, int((today_end - future_start) / H))
-future_totals = (complete_totals(matrix["precipitation"], future_start, future_hours)
-                 if future_hours else {m: None for m, _ in RAIN_MODELS})
-future_cells = "".join(
-    f'<div><small style="color:{color};font-weight:700">{name}</small>'
-    f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">'
-    f'{fmt(future_totals.get(model), " mm", 1)}</div></div>'
-    for (model, name), color in zip(RAIN_MODELS, ("#7DD3FC", "#F6C76B", "#6EE7B7"))
-)
-html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
-     f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
-     f'<div style="color:#91D9E9;margin-top:10px">Condições reais · estações locais</div></div></div>'
-     f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
-     f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
-     f'<div style="font-weight:700;margin-bottom:12px">Chuva prevista para o restante do dia</div>'
-     f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
-     f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
-     f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
+# Refresh the live header independently; no historical query or write.
+@st.fragment(run_every="10m")
+def render_live_header():
+    public = _line26_public_cached()
+    direct = (_line26_cached(line26_api_key, line26_api_secret)
+              if line26_api_key and line26_api_secret else {})
+    now = pd.Timestamp.now(tz="UTC")
+    # Keep each observation from one source; avoid mixing different timestamps.
+    candidates = []
+    for direct_data, public_data in (({}, public), (direct, {})):
+        candidates.extend(item for item in local_observations(direct_data, public_data, {}, now=now)
+                          if isinstance(item, dict) and item.get("code") == "SIMAGRORS064"
+                          and item.get("timestamp") and any(item.get(k) is not None for k in
+                              ("temperature_c", "humidity_pct", "rain_today_mm")))
+    station = {}
+    extra = ""
+    if candidates:
+        station = dict(max(candidates, key=lambda row: pd.Timestamp(row["timestamp"])))
+        stamp = pd.Timestamp(station["timestamp"])
+        minutes = max(0, int((now - stamp).total_seconds() / 60))
+        if minutes > 30:
+            station["temperature_c"] = station["humidity_pct"] = None
+            station["state"] = "Leitura atrasada · temperatura e umidade ocultas"
+        else:
+            station["state"] = "Leitura recente"
+        extra = f'<div style="font-size:.75rem;margin-top:8px">Idade da leitura: {minutes} min</div>'
+        if station.get("source") == "WeatherLink direto":
+            temp_stamp = direct.get("temperature_observed_utc")
+            if temp_stamp and station.get("temperature_c") is not None:
+                extra += f'<div style="font-size:.72rem">Temperatura medida: {escape(localtime(temp_stamp))}</div>'
+    else:
+        station = {"source": "Estações RS / WeatherLink", "state": "Sem leitura local disponível"}
+    station_cards = station_card(
+        "Linha 26 · SIMAGRORS064", station.get("timestamp"),
+        station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
+        station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct"), extra=extra
+    ) + (
+        '<div class="wx-inmet-pending" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
+        '<div style="color:#91D9E9;font-weight:700">INMET · B843</div>'
+        '<div style="font-size:.78rem;opacity:.85">Ajuricaba / RS</div>'
+        '<div style="font-size:1.35rem;font-weight:700;color:#7DD3FC;margin:16px 0 10px">Integração em desenvolvimento</div>'
+        '<div style="font-size:.88rem;opacity:.9">Aguardando autorização de acesso à API oficial do INMET.</div>'
+        '<div style="font-size:.78rem;opacity:.85;margin-top:10px">Coleta automática suspensa.</div>'
+        '<div style="margin-top:12px"><a href="https://tempo.inmet.gov.br/TabelaEstacoes/B843" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Consultar dados no portal oficial do INMET</a></div></div>'
+    )
+
+    today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
+    # Precipitation timestamps mark the end of an hour. Exclude the current
+    # partially elapsed hour, which would overlap the observed accumulation.
+    future_start = now.ceil("h").tz_convert(TZ)
+    future_hours = max(0, int((today_end - future_start) / H))
+    future_totals = (complete_totals(matrix["precipitation"], future_start, future_hours)
+                     if future_hours else {m: None for m, _ in RAIN_MODELS})
+    future_cells = "".join(
+        f'<div><small style="color:{color};font-weight:700">{name}</small>'
+        f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">'
+        f'{fmt(future_totals.get(model), " mm", 1)}</div></div>'
+        for (model, name), color in zip(RAIN_MODELS, ("#7DD3FC", "#F6C76B", "#6EE7B7"))
+    )
+    html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
+         f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
+         f'<div style="color:#91D9E9;margin-top:10px">Condições reais · estações locais</div></div></div>'
+         f'<div class="wx-live-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
+         f'<div style="font-size:.75rem;opacity:.85;margin-top:8px">Consulta automática a cada 10 min com o painel aberto · painel atualizado {now.tz_convert(TZ):%H:%M:%S}</div>'
+         f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
+         f'<div style="font-weight:700;margin-bottom:12px">Chuva prevista para o restante do dia</div>'
+         f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
+         f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
+         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
+
+
+render_live_header()
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
@@ -959,7 +979,7 @@ def local_station_cards(rows):
         )
     return '<div class="wx-local-observation-grid" aria-label="Medições locais em Ajuricaba">' + ''.join(cards) + '</div>'
 
-overview, analysis = st.tabs(["Previsão", "Chuvas e acerto diário"])
+overview, analysis = st.tabs(["Previsão", "Histórico arquivado"])
 
 with overview:
     html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
@@ -972,32 +992,10 @@ with overview:
     if selected_day is not None:
         show_hourly_dialog(selected_day)
 
-    st.markdown("**Ranking de acerto da chuva · desde 13/12/2026**")
-    rank_audit = read_json(DATA / "rain_daily_backtest.json")
-    rank_models = ("ICON", "GFS", "JMA")
-    rank_scores = rank_audit.get("scores", {})
-    rank_n = int(rank_audit.get("common_days", 0)) if (
-        rank_audit.get("start_local") == "2026-12-13"
-        and rank_audit.get("observation_status", {}).get("station") == "SIMAGRORS064-FETAG-LINHA 26"
-    ) else 0
-    if rank_n and all(rank_scores.get(m, {}).get("daily_mae_mm") is not None for m in rank_models):
-        rank_rows = pd.DataFrame([
-            {"Modelo": m, "Erro médio (mm/dia)": rank_scores[m]["daily_mae_mm"],
-             "Dias com menor erro": rank_scores[m]["winning_days"]}
-            for m in rank_models
-        ]).sort_values(["Erro médio (mm/dia)", "Modelo"])
-        rank_rows.insert(0, "Posição", rank_rows["Erro médio (mm/dia)"].rank(method="min").astype(int))
-        st.dataframe(rank_rows, hide_index=True, use_container_width=True)
-        st.caption(f"{rank_n} dias comparáveis · menor erro é melhor · previsão 24h por hora válida.")
-        if rank_n < 30:
-            st.caption("Ranking preliminar: menos de 30 dias comparáveis.")
-    else:
-        st.caption("ICON · GFS · JMA — aguardando dias completos da Linha 26; sem classificação.")
-
-
 
 with analysis:
-    st.subheader("Controle de chuvas · Ajuricaba")
+    st.subheader("Histórico de chuvas · Ajuricaba")
+    st.caption("Arquivo para consulta. Coletas históricas e ranking temporariamente suspensos.")
     rain_sources = (
         ("Linha 26", "SIMAGRORS064", "line26_simagro_rain.json", "#7DD3FC", "SIMAGRO-RS"),
         ("INMET B843", "B843", "b843_manual_rain.json", "#F6C76B", "INMET"),
@@ -1064,9 +1062,8 @@ with analysis:
         if code == "SIMAGRORS064":
             source_archive = rain_archives[code]
             last_success = source_archive.get("last_success_utc")
-            source_note = ("API SIMAGRO · última consulta válida: " + localtime(last_success)
-                           if last_success else "Histórico importado · coleta API programada; ainda sem consulta validada")
-            source_note += " · " + str(source_archive.get("collection_status", "Sem diagnóstico"))
+            source_note = ("Última consulta válida: " + localtime(last_success) if last_success else "Histórico importado")
+            source_note += " · coleta histórica suspensa"
         else:
             source_note = "CSV manual · coleta automática suspensa"
         cards.append(
@@ -1140,159 +1137,6 @@ with analysis:
                            mime="text/csv", key="line26_rain_csv")
     st.caption("* Registro parcial. — Sem dado. Totais somam apenas registros disponíveis. "
                "B843: dia local (00h–24h), com número de horas válidas. "
-               "Linha 26: API SIMAGRO com coleta programada por hora; 96 amostras é uma referência observada, "
-               "não uma confirmação do fechamento diário local. Os registros importados ou coletados nessa API "
-               "ainda não entram no ranking. INMET: importação manual, coleta automática suspensa.")
-    st.divider()
+               "Linha 26: 96 amostras é uma referência observada, não uma confirmação do fechamento diário local. "
+               "Os arquivos existentes foram preservados. Não há atualização histórica nem ranking ativo.")
 
-    st.subheader("Acerto diário da chuva · Ajuricaba")
-    st.caption("Desde 13/12/2026 · ICON, GFS e JMA · previsões com antecedência de "
-               "24 horas por hora válida, de rodadas sucessivas (Previous Runs). "
-               "Dia local: 00h–24h, horário de Brasília. "
-               "A comparação exige histórico de chuva completo da Linha 26.")
-
-    line26_history = read_json(DATA / "line26_daily.json")
-    if line26_history.get("station_uuid") != "2fd50acd-d02b-4b69-9214-0fa4de00f703":
-        line26_history = {}
-    yesterday = (now.tz_convert(TZ).date() - pd.Timedelta(days=1)).isoformat()
-    recorded = next((day for day in line26_history.get("days", [])
-                     if isinstance(day, dict) and day.get("date") == yesterday), None)
-    st.markdown("**Chuva de ontem · Linha 26**")
-    if recorded:
-        st.metric("Acumulado registrado (mm)", f"{recorded['mm']:.1f}")
-        if recorded.get("coverage") != "24/24" or recorded.get("verified") is not True:
-            st.warning("Registro parcial: captura próxima da meia-noite, mas o total "
-                       "das 24 horas não foi confirmado. Não entra no ranking.")
-        else:
-            st.caption("Total validado com histórico integral da Linha 26.")
-        st.caption(f"Dia: {yesterday} · Fonte: {recorded.get('source', '—')} · "
-                   f"Cobertura: {recorded.get('coverage', '—')}")
-    else:
-        st.info(f"Chuva observada em {yesterday}: sem registro diário "
-                "da Linha 26. Previsões continuam disponíveis.")
-
-    audit = read_json(DATA / "rain_daily_backtest.json")
-    if audit and audit.get("observation_status", {}).get("station") != "SIMAGRORS064-FETAG-LINHA 26":
-        # Keep archived model predictions visible while rejecting all B843 observations,
-        # winner counts and pre-migration performance scores.
-        for old_day in audit.get("days", []):
-            old_day.update(observed_mm=None, station=None, source=None,
-                           observation_coverage=None, errors_mm={}, best=None,
-                           status="Sem medição local completa")
-        audit["common_days"] = 0
-        audit["observation_days"] = 0
-        audit["scores"] = {}
-        audit["observation_status"] = {"station": "SIMAGRORS064-FETAG-LINHA 26"}
-
-    # Yesterday's forecast comparison can be INDICATIVE when the public
-    # near-midnight reading has not been verified by a complete historic archive.
-    yesterday_forecast = next((day for day in audit.get("days", [])
-                               if day.get("date") == yesterday), None)
-    if recorded and yesterday_forecast:
-        model_rain = yesterday_forecast.get("models", {})
-        values = {name: model_rain.get(name) for name in ("ICON", "GFS", "JMA")}
-        if all(isinstance(value, (int, float)) and pd.notna(value)
-               for value in values.values()):
-            error_mm = {name: abs(float(value) - float(recorded["mm"]))
-                        for name, value in values.items()}
-            smallest = min(error_mm.values())
-            winners = [name for name, error in error_mm.items()
-                       if abs(error - smallest) < 1e-8]
-            provisional = recorded.get("coverage") != "24/24" or recorded.get("verified") is not True
-            st.dataframe(pd.DataFrame([
-                {"Modelo": name, "Previsão (mm)": round(float(values[name]), 1),
-                 "Diferença (mm)": round(error_mm[name], 1)}
-                for name in ("ICON", "GFS", "JMA")
-            ]).sort_values(["Diferença (mm)", "Modelo"]), hide_index=True,
-                use_container_width=True)
-            st.caption(("Mais próximo (indicativo, não é acerto validado): " if provisional
-                        else "Mais próximo ontem: ") +
-                       (winners[0] if len(winners) == 1 else "Empate") +
-                       ". A comparação indicativa não altera o ranking oficial.")
-
-    if not audit or audit.get("start_local") != "2026-12-13":
-        st.info("Coleta histórica ainda não concluída. Nenhum resultado de acerto foi calculado.")
-    else:
-        results = audit.get("days", [])
-        scores = audit.get("scores", {})
-        common = int(audit.get("common_days", 0))
-        station_days = int(audit.get("observation_days", 0))
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Dias comparáveis", common)
-        c2.metric("Dias com medição completa", station_days)
-        c3.metric("Dias na tabela", len(results))
-        if audit.get("generated_utc"):
-            st.caption(f"Última coleta: {localtime(audit['generated_utc'])}")
-        st.caption("Um dia só entra no ranking quando os três modelos e a chuva real "
-                   "têm dados completos. Chuva observada ausente nunca vira 0 mm.")
-        if common:
-            summary = []
-            for model in ("ICON", "GFS", "JMA"):
-                score = scores.get(model, {})
-                summary.append({
-                    "Modelo": model,
-                    "Erro médio (mm/dia)": score.get("daily_mae_mm"),
-                    "Dias com menor erro": score.get("winning_days"),
-                    "Acertou chuva ≥ 1 mm": score.get("hits"),
-                    "Não previu chuva": score.get("misses"),
-                    "Falso alarme": score.get("false_alarms"),
-                })
-            st.markdown("**Ranking entre dias comparáveis**")
-            st.dataframe(pd.DataFrame(summary).sort_values(
-                ["Erro médio (mm/dia)", "Modelo"], na_position="last"),
-                hide_index=True, use_container_width=True)
-        else:
-            st.warning("Ainda não existem dias com medição local completa e previsões "
-                       "dos três modelos. Sem ranking: não é possível afirmar qual acertou mais.")
-            observation_status = audit.get("observation_status", {})
-            history_access = observation_status.get("api_status", "")
-            if "Não configurado" in history_access:
-                st.caption("A Linha 26 está sendo lida pelo portal público, mas o "
-                           "histórico completo via WeatherLink ainda não está autorizado. "
-                           "As credenciais com acesso Pro/Pro+ são necessárias para "
-                           "validar os dias anteriores e liberar o ranking.")
-            last_rain = observation_status.get("last_verified_rain_utc")
-            if last_rain:
-                st.caption("Último registro de chuva verificado da Linha 26: "
-                           f"{localtime(last_rain)}.")
-
-        table_rows = []
-        for day in results:
-            models = day.get("models", {})
-            observed = day.get("observed_mm")
-            table_rows.append({
-                "Data": pd.Timestamp(day.get("date")).strftime("%d/%m/%Y"),
-                "Chuva real (mm)": observed,
-                "ICON (mm)": models.get("ICON"),
-                "GFS (mm)": models.get("GFS"),
-                "JMA (mm)": models.get("JMA"),
-                "Erro ICON (mm)": day.get("errors_mm", {}).get("ICON"),
-                "Erro GFS (mm)": day.get("errors_mm", {}).get("GFS"),
-                "Erro JMA (mm)": day.get("errors_mm", {}).get("JMA"),
-                "Mais próximo": (day.get("best") or
-                                 ("Empate" if day.get("status") == "Comparável"
-                                  and day.get("errors_mm") else "—")),
-                "Situação": day.get("status", "—"),
-                "Estação": day.get("station") or "—",
-            })
-        st.markdown("**Comparativo dia a dia**")
-        if table_rows:
-            view = pd.DataFrame(table_rows).iloc[::-1].reset_index(drop=True)
-            rain_columns = ["Chuva real (mm)", "ICON (mm)", "GFS (mm)", "JMA (mm)",
-                            "Erro ICON (mm)", "Erro GFS (mm)", "Erro JMA (mm)"]
-            # Format only this display copy; the archive and scores stay numeric.
-            for column_name in rain_columns:
-                view[column_name] = view[column_name].map(lambda value: fmt(value, dec=1))
-            st.dataframe(view, hide_index=True, use_container_width=True)
-        else:
-            st.info("Nenhum dia completo processado até o momento.")
-        errors = audit.get("retrieval_errors", {})
-        if errors:
-            with st.expander("Falhas na recuperação de previsões"):
-                for model, message in errors.items():
-                    st.text(f"{model}: {message}")
-        st.caption("Fonte da previsão: Open-Meteo Previous Runs. Observação: somente "
-                   "histórico verificado da Linha 26, com dia completo. "
-                   "Capturas parciais não entram no ranking. Um traço indica dado ausente. "
-                   "Empates não contam como vitória exclusiva. "
-                   "As chuvas dos três modelos são mantidas separadas.")
