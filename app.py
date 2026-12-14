@@ -428,7 +428,10 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 @media(max-width:960px){
   .wx-week.wx-compact-week .wx-week-row{
     min-height:100px;display:grid;grid-template-columns:minmax(77px,.95fr) 32px 69px minmax(120px,1.28fr);
+    grid-template-areas:"day icon temp rain";
     gap:6px;padding:8px 10px;align-items:center;justify-content:stretch}
+  .wx-week.wx-compact-week .wx-compact-icon{grid-area:icon}
+  .wx-week.wx-compact-week .wx-rain-models{grid-area:rain}
   .wx-week.wx-compact-week .wx-week-row .wx-daycell{flex:auto;align-items:flex-start}
   .wx-week.wx-compact-week .wx-week-temp{flex:auto}
   .wx-week.wx-compact-week .wx-compact-icon{flex:auto}
