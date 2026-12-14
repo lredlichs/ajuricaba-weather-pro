@@ -698,7 +698,17 @@ def render_live_header():
             if temp_stamp and station.get("temperature_c") is not None:
                 extra += f'<div style="font-size:.72rem">Temperatura medida: {escape(localtime(temp_stamp))}</div>'
     else:
-        station = {"source": "Estações RS / WeatherLink", "state": "Sem leitura local disponível"}
+        public_state = str(public.get("state") or "Sem leitura local disponível") if isinstance(public, dict) else "Sem leitura local disponível"
+        station = {"source": "Estações RS / WeatherLink", "state": public_state}
+        if isinstance(public, dict):
+            try:
+                last = pd.Timestamp(public.get("observed_utc"))
+                if pd.notna(last) and last.tzinfo is not None and last <= now:
+                    station["timestamp"] = last.isoformat()
+                    minutes = int((now - last).total_seconds() / 60)
+                    extra = f'<div style="font-size:.75rem;margin-top:8px">Última leitura disponível: há {minutes} min</div>'
+            except (ValueError, TypeError, OverflowError):
+                pass
     station_cards = station_card(
         "Linha 26 · SIMAGRORS064", station.get("timestamp"),
         station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
@@ -708,9 +718,10 @@ def render_live_header():
         '<div style="color:#91D9E9;font-weight:700">INMET · B843</div>'
         '<div style="font-size:.78rem;opacity:.85">Ajuricaba / RS</div>'
         '<div style="font-size:1.35rem;font-weight:700;color:#7DD3FC;margin:16px 0 10px">Integração em desenvolvimento</div>'
-        '<div style="font-size:.88rem;opacity:.9">Aguardando autorização de acesso à API oficial do INMET.</div>'
-        '<div style="font-size:.78rem;opacity:.85;margin-top:10px">Coleta automática suspensa.</div>'
-        '<div style="margin-top:12px"><a href="https://tempo.inmet.gov.br/TabelaEstacoes/B843" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Consultar dados no portal oficial do INMET</a></div></div>'
+        '<div style="font-size:.88rem;opacity:.9">Sem fonte alternativa validada para leituras recentes.</div>'
+        '<div style="font-size:.78rem;opacity:.85;margin-top:10px">Coleta automática suspensa. API oficial aguardando autorização.</div>'
+        '<div style="margin-top:12px"><a href="https://tempo.inmet.gov.br/TabelaEstacoes/B843" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Consultar dados no portal oficial do INMET</a></div>'
+        '<div style="margin-top:7px"><a href="https://agenciasertao.com/tempo/estacao-b843/" target="_blank" rel="noopener noreferrer" style="color:#91D9E9">Agência Sertão · fonte alternativa</a></div></div>'
     )
 
     today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
