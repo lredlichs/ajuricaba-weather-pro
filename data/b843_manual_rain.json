@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "station_code": "B843",
+  "station_label": "INMET · B843",
+  "source": "INMET · exportação manual do portal oficial",
+  "source_url": "https://tempo.inmet.gov.br/TabelaEstacoes/B843",
+  "original_filename": "generatedBy_react-csv.csv",
+  "import_date_local": "2026-12-14",
+  "station_identity": "Estação confirmada pelo contexto da exportação e captura da tabela oficial B843; CSV não contém código de estação.",
+  "time_basis": "Dia local America/Sao_Paulo; precipitação da hora encerrada no horário UTC indicado, de 01h até 24h locais.",
+  "last_observed_utc": "2026-12-14T17:00:00+00:00",
+  "days": [
+    {
+      "date": "2026-12-01",
+      "mm": 18.8,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-02",
+      "mm": 0,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-03",
+      "mm": 0,
+      "valid_hours": 20,
+      "expected_hours": 24,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-04",
+      "mm": 0,
+      "valid_hours": 13,
+      "expected_hours": 24,
+      "partial": true,
+      "verified_24h": false
+    },
+    {
+      "date": "2026-12-05",
+      "mm": 0,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-06",
+      "mm": 0.6,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-07",
+      "mm": 0,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-08",
+      "mm": 0,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-09",
+      "mm": 29.9,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-10",
+      "mm": 0,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-11",
+      "mm": 31.8,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-12",
+      "mm": 0.2,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-13",
+      "mm": 27.1,
+      "valid_hours": 24,
+      "expected_hours": 24,
+      "partial": false,
+      "verified_24h": true
+    },
+    {
+      "date": "2026-12-14",
+      "mm": 73,
+      "valid_hours": 14,
+      "expected_hours": 24,
+      "partial": true,
+      "verified_24h": false
+    }
+  ]
+}
