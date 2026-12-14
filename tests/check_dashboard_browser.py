@@ -60,6 +60,10 @@ def check_layout(browser,width,height,label):
     # CI has no WeatherLink credentials. Never present invented measured values.
     assert "Indisponível" in page.locator(".wx-local-temperature").inner_text()
     page.locator(".wx-week").wait_for(timeout=60000)
+    page.locator(".wx-local-observation-grid").wait_for(timeout=60000)
+    assert page.locator(".wx-local-observation").count() == 2, "Both local Ajuricaba stations should be visible"
+    assert "Linha 26" in page.locator(".wx-local-observation").nth(0).inner_text()
+    assert "B843" in page.locator(".wx-local-observation").nth(1).inner_text()
     page.locator(".wx-station-compact").wait_for(timeout=60000)
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
