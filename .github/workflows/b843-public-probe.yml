@@ -1,4 +1,4 @@
-name: B843 international cache exact prefix
+name: B843 exact WIS2 cache measurements
 on:
   push:
     branches: [main]
@@ -7,55 +7,90 @@ on:
 permissions:
   contents: read
 jobs:
-  actual-cache:
+  observations:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 4
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Find actual public Brazil node in S3 catalogue
+      - name: Install BUFR decoder
+        run: python -m pip install eccodes
+      - name: Locate and decode the exact B843 observations
         run: |
           python -u - <<'PY'
           from urllib.request import Request,urlopen
           from urllib.parse import urlencode,quote
           import xml.etree.ElementTree as ET
-          import re
+          import re, tempfile, math, json
           from datetime import datetime, timezone
+          from eccodes import codes_bufr_new_from_file,codes_set,codes_get,codes_is_missing,codes_release
           base='https://wis2globalcache.s3.us-east-1.amazonaws.com/'
           ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
           ua={'User-Agent':'AjuricabaWeatherPRO/1.0 public WIS2 verification'}
-          def ls(prefix,delimiter='/',maxkeys=1000):
+          target='4300208000000644'
+          def ls(prefix,delimiter='/',maxkeys=1000,token=None):
               params={'list-type':'2','prefix':prefix,'max-keys':maxkeys}
               if delimiter: params['delimiter']=delimiter
+              if token: params['continuation-token']=token
               with urlopen(Request(base+'?'+urlencode(params),headers=ua),timeout=15) as r:
                   root=ET.fromstring(r.read(5000000))
                   dirs=[x.text for x in root.findall('s:CommonPrefixes/s:Prefix',ns)]
                   keys=[(x.findtext('s:Key',namespaces=ns),x.findtext('s:LastModified',namespaces=ns)) for x in root.findall('s:Contents',ns)]
                   print('LIST',prefix,'HTTP',r.status,'DIRS',len(dirs),'KEYS',len(keys),'TRUNC',root.findtext('s:IsTruncated',namespaces=ns))
-                  return dirs,keys
-          dirs,keys=ls('data/')
-          print('DATA_DIRS',dirs[:100])
-          print('DATA_KEYS',keys[:5])
-          # Follow actual directory entries, not guessed filenames.
-          queue=[p for p in dirs if re.search('br[-_/]|brazil|inmet|wis2|core|cache',p,re.I)]
-          visited=set()
-          matches=[]
-          while queue and len(visited)<15:
+                  return dirs,keys,root.findtext('s:NextContinuationToken',namespaces=ns)
+          queue=['data/br-inmet/data/']
+          seen=set()
+          matched=[]
+          while queue and len(seen)<12:
               p=queue.pop(0)
-              if p in visited: continue
-              visited.add(p)
-              dirs,keys=ls(p)
-              print('DIR_CONTENT',p,dirs[:60],keys[:3])
-              if re.search('br-inmet|brazil|inmet',p,re.I):
-                  if 'synop' in p.lower() or (keys and not dirs):
-                      d,ks=ls(p,None,1000)
-                      matches.extend((k,t) for k,t in ks if '4300208000000644' in k or 'B843' in k.upper())
-                      print('STATION_MATCHES',matches)
-                      print('SAMPLE',ks[:4])
-                  else:
-                      queue.extend(d for d in dirs if re.search('core|weather|surface|synop',d,re.I))
+              if p in seen: continue
+              seen.add(p)
+              dirs,keys,token=ls(p)
+              print('DIR_CONTENT',p,dirs[:20],keys[:4])
+              if 'synop/' in p and (keys or len(dirs)>30):
+                  # Identify actual key structure first, then enumerate only the core SYNOP namespace.
+                  matched.extend((k,t) for k,t in keys if target in k or 'B843' in k.upper())
+                  if any('WIGOS_' in k for k,t in keys):
+                      m=re.search(r'(.*/WIGOS_)',keys[0][0])
+                      if m:
+                          _,exact,_=ls(m.group(1)+'0-76-0-'+target,None)
+                          matched.extend(exact)
+                  if not matched:
+                      tok=None
+                      for i in range(60):
+                          _,ks,tok=ls(p,None,1000,tok)
+                          matched.extend((k,t) for k,t in ks if target in k or 'B843' in k.upper())
+                          if not tok: break
+                      print('SCAN_PAGES',i+1,'UNFINISHED',bool(tok))
               else:
-                  queue.extend(d for d in dirs if re.search('br[-_/]|brazil|inmet|wis2|core|cache',d,re.I))
-          print('FINAL_MATCHES',matches)
+                  queue.extend(d for d in dirs if re.search('/(data|core|weather|surface-based-observations|synop)/$',d))
+          matched=sorted(set(matched),key=lambda x:x[0],reverse=True)
+          print('EXACT_MATCHES',len(matched),matched[:4])
+          def val(h,k):
+              try:
+                  if codes_is_missing(h,k): return None
+                  v=codes_get(h,k)
+                  if isinstance(v,(int,float)) and (not math.isfinite(v) or abs(v)>1e20): return None
+                  return v
+              except Exception: return None
+          for key,modified in matched[:3]:
+              with urlopen(Request(base+quote(key,safe='/'),headers=ua),timeout=15) as r:
+                  body=r.read(2000000);print('DOWNLOAD',r.status,key,modified,len(body))
+              with tempfile.TemporaryFile() as f:
+                  f.write(body);f.seek(0)
+                  h=codes_bufr_new_from_file(f)
+                  if h is None: print('NOT_BUFR');continue
+                  try:
+                      codes_set(h,'unpack',1)
+                      names=['numberOfSubsets','wigosIdentifierSeries','wigosIssuerOfIdentifier','wigosIssueNumber','wigosLocalIdentifierCharacter','stationOrSiteName','year','month','day','hour','minute','latitude','longitude','airTemperature','relativeHumidity','dewpointTemperature','nonCoordinatePressure','windSpeed','totalPrecipitationOrTotalWaterEquivalent','timePeriod']
+                      data={k:val(h,k) for k in names}
+                      print('BUFR_FIELDS',json.dumps(data,ensure_ascii=False))
+                      for n in range(1,9):
+                          values={k:val(h,f'#{n}#{k}') for k in ('totalPrecipitationOrTotalWaterEquivalent','timePeriod')}
+                          if any(v is not None for v in values.values()): print('PRECIP_DESCRIPTOR',n,json.dumps(values))
+                      stamp=datetime(*(int(data[k]) for k in ('year','month','day','hour','minute')),tzinfo=timezone.utc)
+                      print('OBS_AGE_MIN',round((datetime.now(timezone.utc)-stamp).total_seconds()/60,1))
+                  except Exception as e: print('DECODE_ERROR',str(e)[:300])
+                  finally: codes_release(h)
           PY
