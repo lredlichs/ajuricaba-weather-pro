@@ -739,6 +739,7 @@ station = local_sources[0] if local_sources else {}
 
 @st.cache_data(ttl=600, show_spinner=False)
 def b843_live():
+    issues = []
     try:
         from station_live import fetch_recent, summarize
         checked_now = pd.Timestamp.now(tz="UTC")
@@ -747,23 +748,26 @@ def b843_live():
             result = summarize(obs, checked_now)
             result["source"] = "API oficial INMET"
             return result
-    except Exception:
-        pass
+        issues.append("INMET: " + str(status) + " (sem leitura recente)")
+    except Exception as exc:
+        issues.append("INMET: " + str(exc)[:240])
     try:
         from station_live import fetch_sertao, summarize
         checked_now = pd.Timestamp.now(tz="UTC")
         obs = fetch_sertao(checked_now)
-        if not obs.empty:
+        if not obs.empty and checked_now - obs.index.max() <= pd.Timedelta(hours=3):
             result = summarize(obs, checked_now)
             result["source"] = "Agência Sertão · dados INMET"
             return result
-    except Exception:
-        pass
+        issues.append("Agência Sertão: sem leitura recente no CSV")
+    except Exception as exc:
+        issues.append("Agência Sertão: " + str(exc)[:240])
     cached = read_json(DATA / "station_latest.json")
     if cached.get("station") == "B843":
         cached["source"] = "INMET · última coleta arquivada"
+        cached["live_issues"] = issues
         return cached
-    return {}
+    return {"live_issues": issues}
 
 b843 = b843_live()
 b843_time = b843.get("last_observed_utc")
@@ -823,6 +827,11 @@ html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
      f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
      f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
      f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
+
+if b843.get("live_issues"):
+    with st.expander("Diagnóstico da conexão B843"):
+        for issue in b843["live_issues"]:
+            st.text(issue)
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
