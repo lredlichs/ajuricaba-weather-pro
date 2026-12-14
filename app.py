@@ -1051,9 +1051,10 @@ with analysis:
         if table_rows:
             view = pd.DataFrame(table_rows).iloc[::-1].reset_index(drop=True)
             rain_columns = ["Chuva real (mm)", "ICON (mm)", "GFS (mm)", "JMA (mm)"]
-            view[rain_columns] = view[rain_columns].apply(pd.to_numeric, errors="coerce")
-            st.dataframe(view.style.format(na_rep="—", precision=1, decimal=","),
-                         hide_index=True, use_container_width=True)
+            # Format only this display copy; the archive and scores stay numeric.
+            for column_name in rain_columns:
+                view[column_name] = view[column_name].map(lambda value: fmt(value, dec=1))
+            st.dataframe(view, hide_index=True, use_container_width=True)
         else:
             st.info("Nenhum dia completo processado até o momento.")
         errors = audit.get("retrieval_errors", {})

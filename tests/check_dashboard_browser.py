@@ -12,7 +12,6 @@ import time
 import urllib.request
 import pandas as pd
 from playwright.sync_api import sync_playwright
-from streamlit import dataframe_util
 from streamlit.testing.v1 import AppTest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -116,13 +115,11 @@ def check_audit_states(folder):
         assert not app.exception
         assert any("Sem ranking" in box.value for box in app.warning)
         assert len(app.dataframe) == 1, "Forecast-only days have no ranking"
-        assert app.dataframe[0].value["Chuva real (mm)"].isna().all()
+        assert app.dataframe[0].value["Chuva real (mm)"].eq("—").all()
         assert app.dataframe[0].value["Mais próximo"].eq("—").all()
-        arrow = getattr(app.dataframe[0].proto, "arrow_data", app.dataframe[0].proto)
-        display = dataframe_util.convert_arrow_bytes_to_pandas_df(arrow.styler.display_values)
-        assert display["Chuva real (mm)"].eq("—").all(), "Render absent gauge values as dashes"
 
         write_audit_fixture(folder, audit_fixture())
+        original_archive = path.read_text(encoding="utf-8")
         app.run()
         assert not app.exception
         assert len(app.dataframe) == 2
@@ -130,14 +127,11 @@ def check_audit_states(folder):
         assert ranking["Modelo"].tolist() == ["GFS", "ICON", "JMA"]
         assert daily["Data"].tolist() == ["04/12/2026", "03/12/2026", "02/12/2026", "01/12/2026"]
         assert daily["Mais próximo"].tolist() == ["—", "—", "Empate", "GFS"]
-        assert daily.loc[3, ["ICON (mm)", "GFS (mm)", "JMA (mm)"]].tolist() == [9, 10, 12]
-        assert pd.isna(daily.loc[1, "Chuva real (mm)"]), "Missing gauge must remain absent"
-        assert pd.isna(daily.loc[0, "GFS (mm)"]), "Missing forecast must remain absent"
-        assert daily.loc[2, "Chuva real (mm)"] == 0, "A measured zero is distinct from missing"
-        arrow = getattr(app.dataframe[1].proto, "arrow_data", app.dataframe[1].proto)
-        display = dataframe_util.convert_arrow_bytes_to_pandas_df(arrow.styler.display_values)
-        assert display.loc[2, "Chuva real (mm)"] == "0,0"
-        assert display.loc[0, "GFS (mm)"] == "—"
+        assert daily.loc[3, ["ICON (mm)", "GFS (mm)", "JMA (mm)"]].tolist() == ["9,0", "10,0", "12,0"]
+        assert daily.loc[1, "Chuva real (mm)"] == "—", "Missing gauge must display a dash"
+        assert daily.loc[0, "GFS (mm)"] == "—", "Missing forecast must display a dash"
+        assert daily.loc[2, "Chuva real (mm)"] == "0,0", "A measured zero is distinct from missing"
+        assert path.read_text(encoding="utf-8") == original_archive, "Display formatting must not change stored numeric/null data"
         print("daily-audit states: missing history, forecast-only, comparable, tie passed", flush=True)
     finally:
         os.chdir(previous)
