@@ -104,7 +104,10 @@ def check_layout(browser,width,height,label):
     assert all("mm" in x or "—" in x for x in rain_texts), f"Rainfall values missing: {rain_texts}"
     assert not any("Ver chuva" in x for x in rain_texts), "Placeholder must not replace the mm"
     assert page.locator(".wx-detail").count()==0, "The hourly table must not appear on the home screen"
-    assert page.get_by_role("radio",name="Windy").count()==1
+    assert page.get_by_role("radio", name="Windy").count() == 0
+    assert page.locator("iframe[src*='windy'],iframe[src*='rainviewer']").count() == 0
+    tabs = page.get_by_role("tab")
+    assert tabs.count() == 2, "Only Previsão and Análises e comparação should be visible"
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
@@ -119,9 +122,12 @@ def check_layout(browser,width,height,label):
         page.get_by_role("button", name="Fechar detalhes").click()
         page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
         assert "dia=" not in page.url
-    page.get_by_role("tab",name="Estação",exact=True).click()
-    page.locator(".wx-station-grid").wait_for(timeout=10000)
-    page.screenshot(path=str(OUTPUT/f"{label}-station.png"))
+    page.get_by_role("tab", name="Análises e comparação", exact=True).click()
+    page.locator(".wx-station-grid").wait_for(timeout=12000)
+    page.screenshot(path=str(OUTPUT/f"{label}-analysis.png"))
+    analysis_text = page.locator('[role="tabpanel"]').last.inner_text()
+    assert "ICON" in analysis_text and "GFS" in analysis_text and "JMA" in analysis_text
+    assert "Panambi" not in analysis_text and "Ijuí" not in analysis_text
     assert page.locator('[data-testid="stException"]').count()==0
     page.close()
 
