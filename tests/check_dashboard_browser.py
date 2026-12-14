@@ -3,6 +3,7 @@ No live weather API calls, no modification of committed data.
 """
 from pathlib import Path
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -11,12 +12,49 @@ import time
 import urllib.request
 import pandas as pd
 from playwright.sync_api import sync_playwright
+from streamlit.testing.v1 import AppTest
 
 ROOT=Path(__file__).resolve().parents[1]
 OUTPUT=ROOT/"dashboard-screenshots"
 PORT=8765
 URL=f"http://127.0.0.1:{PORT}"
 OUTPUT.mkdir(exist_ok=True)
+
+
+def audit_fixture():
+    """Synthetic test data only; never written into the application's real data."""
+    return {
+        "schema_version": 1, "start_local": "2026-12-01",
+        "generated_utc": "2026-12-05T12:00:00+00:00",
+        "common_days": 2, "observation_days": 3,
+        "scores": {
+            "ICON": {"daily_mae_mm": .5, "winning_days": 0,
+                     "hits": 1, "misses": 0, "false_alarms": 0},
+            "GFS": {"daily_mae_mm": 0, "winning_days": 1,
+                    "hits": 1, "misses": 0, "false_alarms": 0},
+            "JMA": {"daily_mae_mm": 1, "winning_days": 0,
+                    "hits": 1, "misses": 0, "false_alarms": 0},
+        },
+        "days": [
+            {"date": "2026-12-01", "models": {"ICON": 9, "GFS": 10, "JMA": 12},
+             "observed_mm": 10, "station": "INMET B843", "status": "Comparável",
+             "errors_mm": {"ICON": 1, "GFS": 0, "JMA": 2}, "best": "GFS"},
+            {"date": "2026-12-02", "models": {"ICON": 0, "GFS": 0, "JMA": 0},
+             "observed_mm": 0, "station": "INMET B843", "status": "Comparável",
+             "errors_mm": {"ICON": 0, "GFS": 0, "JMA": 0}, "best": None},
+            {"date": "2026-12-03", "models": {"ICON": 8, "GFS": 4, "JMA": 5},
+             "observed_mm": None, "station": None,
+             "status": "Sem medição local completa", "errors_mm": {}, "best": None},
+            {"date": "2026-12-04", "models": {"ICON": 1, "GFS": None, "JMA": 2},
+             "observed_mm": 2, "station": "INMET B843",
+             "status": "Previsão incompleta", "errors_mm": {}, "best": None},
+        ],
+    }
+
+
+def write_audit_fixture(folder, audit):
+    (folder/"data"/"rain_daily_backtest.json").write_text(
+        json.dumps(audit, ensure_ascii=False), encoding="utf-8")
 
 
 def prepare(folder):
@@ -47,6 +85,54 @@ def prepare(folder):
     station=json.loads(station_path.read_text(encoding="utf-8"))
     station["last_observed_utc"]=(now-pd.Timedelta(days=10)).isoformat()
     station_path.write_text(json.dumps(station,ensure_ascii=False),encoding="utf-8")
+    # Public observations are unrelated to a deterministic layout check.
+    # Replace this adapter in the temporary checkout, never in production.
+    (folder/"line26_public.py").write_text(
+        'def fetch_public():\n    return {"state": "Indisponível no teste"}\n',
+        encoding="utf-8")
+    write_audit_fixture(folder, audit_fixture())
+
+
+def check_audit_states(folder):
+    """Verify real table values, missing measurements and ties, beyond screenshots."""
+    previous = Path.cwd()
+    os.chdir(folder)
+    try:
+        path = folder/"data"/"rain_daily_backtest.json"
+        path.unlink()
+        app = AppTest.from_file(str(folder/"app.py"), default_timeout=30).run()
+        assert not app.exception
+        assert any("Coleta histórica ainda não concluída" in box.value for box in app.info)
+        assert len(app.dataframe) == 0, "Missing history must not produce a ranking"
+
+        pending = audit_fixture()
+        pending.update(common_days=0, observation_days=0)
+        for day in pending["days"]:
+            day.update(observed_mm=None, station=None, errors_mm={}, best=None,
+                       status="Sem medição local completa")
+        write_audit_fixture(folder, pending)
+        app.run()
+        assert not app.exception
+        assert any("Sem ranking" in box.value for box in app.warning)
+        assert len(app.dataframe) == 1, "Forecast-only days have no ranking"
+        assert app.dataframe[0].value["Chuva real (mm)"].isna().all()
+        assert app.dataframe[0].value["Mais próximo"].eq("—").all()
+
+        write_audit_fixture(folder, audit_fixture())
+        app.run()
+        assert not app.exception
+        assert len(app.dataframe) == 2
+        ranking, daily = (item.value for item in app.dataframe)
+        assert ranking["Modelo"].tolist() == ["GFS", "ICON", "JMA"]
+        assert daily["Data"].tolist() == ["04/12/2026", "03/12/2026", "02/12/2026", "01/12/2026"]
+        assert daily["Mais próximo"].tolist() == ["—", "—", "Empate", "GFS"]
+        assert daily.loc[3, ["ICON (mm)", "GFS (mm)", "JMA (mm)"]].tolist() == [9, 10, 12]
+        assert pd.isna(daily.loc[1, "Chuva real (mm)"]), "Missing gauge must remain absent"
+        assert pd.isna(daily.loc[0, "GFS (mm)"]), "Missing forecast must remain absent"
+        assert daily.loc[2, "Chuva real (mm)"] == 0, "A measured zero is distinct from missing"
+        print("daily-audit states: missing history, forecast-only, comparable, tie passed", flush=True)
+    finally:
+        os.chdir(previous)
 
 
 def check_layout(browser,width,height,label):
@@ -112,7 +198,7 @@ def check_layout(browser,width,height,label):
     assert page.get_by_role("radio", name="Windy").count() == 0
     assert page.locator("iframe[src*='windy'],iframe[src*='rainviewer']").count() == 0
     tabs = page.get_by_role("tab")
-    assert tabs.count() == 2, "Only Previsão and Análises e comparação should be visible"
+    assert tabs.all_inner_texts() == ["Previsão", "Acerto diário da chuva"]
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
@@ -131,8 +217,12 @@ def check_layout(browser,width,height,label):
         page.get_by_role("button", name="Fechar detalhes").click()
         page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
         assert "dia=" not in page.url
-    page.get_by_role("tab", name="Análises e comparação", exact=True).click()
-    page.locator(".wx-station-grid").wait_for(timeout=12000)
+    page.get_by_role("tab", name="Acerto diário da chuva", exact=True).click()
+    panel = page.locator('[role="tabpanel"]').last
+    panel.get_by_text("Comparativo dia a dia", exact=True).wait_for(timeout=12000)
+    panel.locator('[data-testid="stDataFrame"]').last.wait_for(timeout=12000)
+    assert panel.locator('[data-testid="stDataFrame"]').count() == 2
+    assert panel.locator('[data-testid="stMetricValue"]').all_inner_texts() == ["2", "3", "4"]
     page.screenshot(path=str(OUTPUT/f"{label}-analysis.png"))
     analysis_text = page.locator('[role="tabpanel"]').last.inner_text()
     assert "ICON" in analysis_text and "GFS" in analysis_text and "JMA" in analysis_text
@@ -145,6 +235,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         folder=Path(temp)
         prepare(folder)
+        check_audit_states(folder)
         with (OUTPUT/"streamlit.log").open("w",encoding="utf-8") as log:
             process=subprocess.Popen([sys.executable,"-m","streamlit","run","app.py",
                          "--server.headless=true",f"--server.port={PORT}",
@@ -160,7 +251,11 @@ def main():
                 else:
                     raise RuntimeError("Streamlit did not start")
                 with sync_playwright() as p:
-                    browser=p.chromium.launch(headless=True,args=["--no-sandbox"])
+                    # CI uses the installed Playwright build. A local system
+                    # Chromium can run the same checks without a second download.
+                    executable = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
+                    browser=p.chromium.launch(headless=True,args=["--no-sandbox"],
+                                              executable_path=executable)
                     check_layout(browser,1440,900,"desktop")
                     check_layout(browser,1366,768,"notebook")
                     check_layout(browser,1110,800,"wide-breakpoint")

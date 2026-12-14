@@ -2,14 +2,17 @@
 import json
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import pandas as pd
+import requests
+
+import daily_rain_audit as audit
 
 from daily_rain_audit import (
     START, MODELS, aggregate, b843_observed, completed_days,
-    hourly_to_daily, request_model,
+    day_chunks, hourly_to_daily, request_model,
 )
 
 
@@ -84,6 +87,110 @@ class DailyRainAuditTests(unittest.TestCase):
                            "source": "INMET", "coverage": "24/24"}})
         self.assertEqual(report["common_days"], 0)
         self.assertEqual(report["days"][0]["status"], "Previsão incompleta")
+
+    def test_validated_gauge_and_forecasts_survive_failed_refresh(self):
+        predictions = {key: {"2026-12-01": 12.0} for key in MODELS}
+        first = aggregate(self.days, predictions, {
+            "2026-12-01": {"mm": 12.0, "station": "INMET B843",
+                           "source": "INMET", "coverage": "24/24"}})
+        invalid_refresh = {key: {"2026-12-01": float("nan")} for key in MODELS}
+        second = aggregate(self.days, invalid_refresh, {}, prior=first)
+        self.assertEqual(second["common_days"], 1)
+        self.assertEqual(second["days"], first["days"])
+
+    def test_other_station_or_incomplete_gauge_is_never_scored(self):
+        predictions = {key: {"2026-12-01": 12.0} for key in MODELS}
+        for station, coverage, source in (("A123", "24/24", "INMET"),
+                                           ("INMET B843", "23/24", "INMET"),
+                                           ("INMET B843", "24/24", "")):
+            with self.subTest(station=station, coverage=coverage, source=source):
+                report = aggregate(self.days, predictions, {
+                    "2026-12-01": {"mm": 12.0, "station": station,
+                                   "source": source, "coverage": coverage}})
+                self.assertEqual(report["common_days"], 0)
+                self.assertIsNone(report["days"][0]["observed_mm"])
+
+    def test_bad_station_row_does_not_hide_later_complete_readings(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            rows = [None, {"time": "invalid", "precipitation": 10}]
+            rows += [{"time": t.isoformat(), "precipitation": 0.5} for t in self.stamps]
+            (root / "2026-12.json").write_text(json.dumps({"station": "B843", "rows": rows}))
+            self.assertEqual(b843_observed(self.days, root)["2026-12-01"]["mm"], 12.0)
+
+    def test_missing_date_chunks_are_bounded_and_skip_cached_gaps(self):
+        days = [self.day + timedelta(days=i) for i in range(10)]
+        days += [self.day + timedelta(days=20)]
+        chunks = list(day_chunks(days))
+        self.assertEqual([len(x) for x in chunks], [7, 3, 1])
+        self.assertEqual([day for chunk in chunks for day in chunk], days)
+
+    def test_retry_transient_server_error_once(self):
+        failed = Mock()
+        failed.status_code = 503
+        failed.raise_for_status.side_effect = requests.HTTPError(response=failed)
+        success = Mock()
+        success.json.return_value = {"hourly": {
+            "time": [x.isoformat() for x in self.stamps],
+            "precipitation_previous_day1": [1.0] * 24}}
+        fake = Mock()
+        fake.get.side_effect = [failed, success]
+        with patch.object(audit.time, "sleep") as sleep:
+            self.assertEqual(request_model("icon_global", self.days, fake)["2026-12-01"], 24)
+        self.assertEqual(fake.get.call_count, 2)
+        sleep.assert_called_once_with(2)
+
+    def test_quota_error_is_not_retried(self):
+        failed = Mock()
+        failed.status_code = 429
+        failed.raise_for_status.side_effect = requests.HTTPError(response=failed)
+        fake = Mock()
+        fake.get.return_value = failed
+        with patch.object(audit.time, "sleep") as sleep:
+            with self.assertRaises(requests.HTTPError):
+                request_model("icon_global", self.days, fake)
+        self.assertEqual(fake.get.call_count, 1)
+        sleep.assert_not_called()
+
+    def test_collection_stops_after_quota_error_and_preserves_cache(self):
+        cached = aggregate(self.days, {key: {"2026-12-01": 2.0} for key in MODELS}, {})
+        response = Mock(status_code=429)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "audit.json"
+            path.write_text(json.dumps(cached))
+            with patch.object(audit, "OUT", path), \
+                    patch.object(audit, "completed_days", return_value=self.days), \
+                    patch.object(audit, "b843_observed", return_value={}), \
+                    patch.object(audit, "request_model", side_effect=requests.HTTPError(response=response)) as request:
+                audit.collect()
+            saved = json.loads(path.read_text())
+        self.assertEqual(request.call_count, 1)
+        self.assertEqual(saved["available_models"], {"ICON": 1, "GFS": 1, "JMA": 1})
+        self.assertIn("suspensa", saved["retrieval_errors"]["GFS"])
+
+    def test_daily_amount_above_hourly_limit_is_retained(self):
+        predictions = {key: {"2026-12-01": 600.0} for key in MODELS}
+        report = aggregate(self.days, predictions, {
+            "2026-12-01": {"mm": 600.0, "station": "INMET B843",
+                           "source": "INMET", "coverage": "24/24"}})
+        self.assertEqual(report["common_days"], 1)
+        self.assertEqual(report["days"][0]["models"]["ICON"], 600.0)
+
+    def test_observation_diagnostic_keeps_rain_timestamp_and_rejects_wrong_station(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "station.json"
+            body = {"station": "B843", "generated_utc": "2026-12-13T23:00:00Z",
+                    "last_observed_utc": "2026-12-13T22:00:00Z",
+                    "latest_per_variable": {"precipitation": {
+                        "time": "2026-11-30T23:00:00Z", "value": 0}},
+                    "api_status": "HTTP 204: resposta sem observações"}
+            path.write_text(json.dumps(body))
+            status = audit.observation_status(path)
+            self.assertEqual(status["last_verified_rain_utc"], "2026-11-30T23:00:00+00:00")
+            self.assertEqual(status["api_status"], body["api_status"])
+            body["station"] = "A123"
+            path.write_text(json.dumps(body))
+            self.assertIsNone(audit.observation_status(path)["last_verified_rain_utc"])
 
 
 if __name__ == "__main__":

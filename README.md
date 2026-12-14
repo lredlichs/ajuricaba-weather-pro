@@ -15,7 +15,7 @@ No Streamlit Community Cloud, selecione este repositório, branch `main`, arquiv
 
 ## Método
 
-- Cinco modelos candidatos (ECMWF IFS/AIFS, GFS, ICON, GEM), consultas independentes via Open-Meteo. Peso bruto igual por família de modelagem para reduzir duplicação de uma instituição; não significa independência estatística.
+- Previsão operacional com ICON Global, GFS Global e JMA GSM, consultados individualmente via Open-Meteo. A chuva é exibida separadamente por modelo, sem média e sem eliminar um modelo por divergir dos demais.
 - Hora UTC no processamento; horário de Brasília no painel. Controle físico, ausência nunca tratada como zero, chuva horária referente ao período que termina no horário indicado.
 - Calibração a 1, 3, 5 e 7 dias via Previous Runs API, usando somente observações B843 como referência, e não previsões históricas/reanálise. Divisão cronológica 60/20/20 com intervalos de 7 dias; exigência de amostras mínimas, comparações nas mesmas horas e seleção de correções por validação. O período final é uma verificação retrospectiva para ativação de ajustes, não um teste prospectivo independente. A superioridade futura precisa ser demonstrada em novos períodos.
 - Correção de viés, pesos por erro e regressão logística para probabilidade horária de chuva >=0,2 mm quando há amostras e desempenho melhores que a climatologia. Não extrapolamos probabilidade horária para diária.
@@ -33,6 +33,18 @@ No Streamlit Community Cloud, selecione este repositório, branch `main`, arquiv
 - https://alertas2.inmet.gov.br/
 - https://www.defesacivil.rs.gov.br/
 
-## Próximas fases
+## Comparativo diário de chuva
 
-Validar conectividade e cobertura por modelo; comparar previsão prospectiva com estação; adicionar ensembles, radar, satélite, modelos regionais, explicação de padrões atmosféricos e alertas. Nenhuma previsão de granizo ou tempestade severa específica nesta versão. Planos gratuitos sujeitos a limites e disponibilidade.
+A aba **Acerto diário da chuva** apresenta os dias completos desde **01/12/2026**. As três colunas de previsão usam `precipitation_previous_day1` da [Open-Meteo Previous Runs](https://open-meteo.com/en/docs/previous-runs-api): série com antecedência de 24 horas para cada hora válida, composta de rodadas sucessivas. Não é uma única previsão diária emitida no dia anterior.
+
+O dia vai de 00h a 24h em `America/Sao_Paulo`. A precipitação horária corresponde à hora que termina no instante informado; a soma inclui 01h até 00h do dia seguinte. Exigimos 24 valores válidos por modelo e 24 medições da mesma estação local INMET B843. Dados ausentes permanecem ausentes. Valores parciais da Linha 26, reanálise e estações de outros municípios não são usados para calcular o acerto diário.
+
+O ranking utiliza somente os dias com os três modelos e a observação completos, comparando erro absoluto em mm. Dias empatados ficam sem vencedor exclusivo. Acerto de ocorrência, chuva não prevista e falso alarme usam o limiar de 1 mm/dia. Sem medição local completa, a tabela mostra as previsões disponíveis e informa a pendência, sem afirmar qual modelo acertou mais.
+
+`daily_rain_audit.py` salva `data/rain_daily_backtest.json` de forma incremental, preservando os dados válidos e recuperando lacunas em consultas pequenas. O workflow **Daily rainfall comparison** atualiza a estação e o comparativo diariamente às **08h35 de Brasília** (sujeito à fila do GitHub Actions), além de permitir execução manual. O coletor de estação já existente continua arquivando medições horárias e consultando o arquivo oficial do INMET quando disponível.
+
+```bash
+python -m unittest discover -s tests -p test_daily_rain_audit.py -v
+python station_live.py
+python daily_rain_audit.py
+```

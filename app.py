@@ -984,8 +984,9 @@ with overview:
 
 with analysis:
     st.subheader("Acerto diário da chuva · Ajuricaba")
-    st.caption("Desde 01/12/2026 · ICON, GFS e JMA · previsões para cada hora feitas "
-               "24 horas antes (Previous Runs). Dia local: 00h–24h, horário de Brasília. "
+    st.caption("Desde 01/12/2026 · ICON, GFS e JMA · previsões com antecedência de "
+               "24 horas por hora válida, de rodadas sucessivas (Previous Runs). "
+               "Dia local: 00h–24h, horário de Brasília. "
                "A comparação exige 24 horas de medição real da mesma estação local.")
 
     audit = read_json(DATA / "rain_daily_backtest.json")
@@ -1000,6 +1001,8 @@ with analysis:
         c1.metric("Dias comparáveis", common)
         c2.metric("Dias com medição completa", station_days)
         c3.metric("Dias na tabela", len(results))
+        if audit.get("generated_utc"):
+            st.caption(f"Última coleta: {localtime(audit['generated_utc'])}")
         st.caption("Um dia só entra no ranking quando os três modelos e a chuva real "
                    "têm dados completos. Chuva observada ausente nunca vira 0 mm.")
         if common:
@@ -1021,6 +1024,12 @@ with analysis:
         else:
             st.warning("Ainda não existem dias com medição local completa e previsões "
                        "dos três modelos. Sem ranking: não é possível afirmar qual acertou mais.")
+            observation_status = audit.get("observation_status", {})
+            last_rain = observation_status.get("last_verified_rain_utc")
+            if last_rain:
+                st.caption("Último registro horário de chuva disponível na B843: "
+                           f"{localtime(last_rain)}. Os dias posteriores aguardam "
+                           "medições locais completas.")
 
         table_rows = []
         for day in results:
@@ -1032,7 +1041,9 @@ with analysis:
                 "ICON (mm)": models.get("ICON"),
                 "GFS (mm)": models.get("GFS"),
                 "JMA (mm)": models.get("JMA"),
-                "Mais próximo": day.get("best") or "—",
+                "Mais próximo": (day.get("best") or
+                                 ("Empate" if day.get("status") == "Comparável"
+                                  and day.get("errors_mm") else "—")),
                 "Situação": day.get("status", "—"),
                 "Estação": day.get("station") or "—",
             })
@@ -1056,4 +1067,5 @@ with analysis:
         st.caption("Fonte da previsão: Open-Meteo Previous Runs. Observação: somente "
                    "pluviômetro local verificado (INMET B843; outras fontes só após "
                    "validação de identidade, horário e cobertura). Um traço indica dado ausente. "
-                   "O ranking conta empates como sem vencedor. Nenhuma média é usada.")
+                   "Empates não contam como vitória exclusiva. "
+                   "As chuvas dos três modelos são mantidas separadas.")

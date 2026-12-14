@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "start_local": "2026-12-01",
+  "generated_utc": "2026-12-14T02:47:54.622059+00:00",
+  "method": "Open-Meteo Previous Runs: previous_day1, 24h de antecedência em cada hora válida",
+  "time_basis": "Dia local 00:00-24:00 America/Sao_Paulo; precipitação termina na hora indicada",
+  "observed_source_policy": "Somente pluviômetro local com 24/24 horas verificadas; nunca reanálise",
+  "rain_threshold_mm": 1.0,
+  "days": [
+    {
+      "date": "2026-12-01",
+      "models": {
+        "ICON": 4.7,
+        "GFS": 24.4,
+        "JMA": 6.12
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-02",
+      "models": {
+        "ICON": 32.1,
+        "GFS": 1.5,
+        "JMA": 8.13
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-03",
+      "models": {
+        "ICON": 0.0,
+        "GFS": 0.0,
+        "JMA": 0.09
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-04",
+      "models": {
+        "ICON": 0.0,
+        "GFS": 0.0,
+        "JMA": 0.0
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-05",
+      "models": {
+        "ICON": 0.0,
+        "GFS": 0.2,
+        "JMA": 0.0
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-06",
+      "models": {
+        "ICON": 27.8,
+        "GFS": 6.8,
+        "JMA": 5.61
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-07",
+      "models": {
+        "ICON": 0.2,
+        "GFS": 3.4,
+        "JMA": 0.63
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-08",
+      "models": {
+        "ICON": 0.0,
+        "GFS": 0.8,
+        "JMA": 0.0
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-09",
+      "models": {
+        "ICON": 37.3,
+        "GFS": 76.5,
+        "JMA": 31.11
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-10",
+      "models": {
+        "ICON": 0.4,
+        "GFS": 0.1,
+        "JMA": 2.91
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-11",
+      "models": {
+        "ICON": 50.9,
+        "GFS": 105.8,
+        "JMA": 7.74
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    },
+    {
+      "date": "2026-12-12",
+      "models": {
+        "ICON": 15.3,
+        "GFS": 19.3,
+        "JMA": 30.24
+      },
+      "observed_mm": null,
+      "station": null,
+      "source": null,
+      "observation_coverage": null,
+      "errors_mm": {},
+      "best": null,
+      "status": "Sem medição local completa"
+    }
+  ],
+  "scores": {
+    "ICON": {
+      "daily_mae_mm": null,
+      "winning_days": 0,
+      "hits": 0,
+      "misses": 0,
+      "false_alarms": 0,
+      "common_days": 0
+    },
+    "GFS": {
+      "daily_mae_mm": null,
+      "winning_days": 0,
+      "hits": 0,
+      "misses": 0,
+      "false_alarms": 0,
+      "common_days": 0
+    },
+    "JMA": {
+      "daily_mae_mm": null,
+      "winning_days": 0,
+      "hits": 0,
+      "misses": 0,
+      "false_alarms": 0,
+      "common_days": 0
+    }
+  },
+  "common_days": 0,
+  "retrieval_errors": {},
+  "available_models": {
+    "ICON": 12,
+    "GFS": 12,
+    "JMA": 12
+  },
+  "observation_days": 0,
+  "observation_status": {
+    "station": "INMET B843",
+    "last_verified_rain_utc": "2026-11-30T23:00:00+00:00",
+    "station_checked_utc": "2026-12-14T02:47:43.066091+00:00",
+    "state": "Sem dados recentes",
+    "api_status": "HTTP 204: resposta sem observações",
+    "issues": []
+  }
+}

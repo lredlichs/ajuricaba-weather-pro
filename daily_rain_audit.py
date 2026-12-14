@@ -1,7 +1,7 @@
 """Daily 24-hour-lead rain audit for Ajuricaba/RS, since 2026-12-01.
 
-Forecasters: Open-Meteo Previous Runs, per-valid-hour forecast made exactly
-24 hours earlier (not a single initialization snapshot of the whole day).
+Forecasters: Open-Meteo Previous Runs, per-valid-hour series with a 24-hour
+lead-time offset (not a single initialization snapshot of the whole day).
 Observed: ONLY complete local days of real Ajuricaba gauge measurements.
 Never score against ERA5, another municipality, a model or incomplete gauges.
 """
@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import re
+import time
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -26,10 +27,41 @@ OUT = Path("data/rain_daily_backtest.json")
 H = pd.Timedelta(hours=1)
 END_OF_HOUR = "precipitation_previous_day1"
 THRESHOLD_MM = 1.0
+MAX_CHUNK_DAYS = 7
+MAX_ATTEMPTS = 2
+DAILY_MAX_MM = 24 * 500
+HALT_STATUSES = {401, 403, 429}
+RETRY_STATUSES = {408, 500, 502, 503, 504}
 
 
-def valid_mm(value):
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= 500
+def valid_mm(value, maximum=500):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and 0 <= value <= maximum
+
+
+def day_chunks(days, maximum=MAX_CHUNK_DAYS):
+    """Bound each query and do not re-download cached dates between gaps."""
+    chunk = []
+    for day in sorted(set(days)):
+        if chunk and (day != chunk[-1] + timedelta(days=1) or len(chunk) >= maximum):
+            yield chunk
+            chunk = []
+        chunk.append(day)
+    if chunk:
+        yield chunk
+
+
+def validated_observation(value):
+    """Normalize one fully covered, identified local gauge day."""
+    if not isinstance(value, dict):
+        return None
+    if (value.get("station") not in {STATION, "INMET B843"}
+            or value.get("coverage") != "24/24"
+            or not valid_mm(value.get("mm"), DAILY_MAX_MM)
+            or not isinstance(value.get("source"), str)
+            or not value["source"].strip()):
+        return None
+    return {"mm": float(value["mm"]), "station": "INMET B843",
+            "coverage": "24/24", "source": value["source"]}
 
 
 def completed_days(now):
@@ -68,7 +100,7 @@ def request_model(model, days, session=None):
     if model not in MODELS or not days:
         return {}
     http = session or requests
-    begin = min(days) - timedelta(days=1)
+    begin = min(days)
     # Query through the UTC date following the last local day to include its 00 BRT end.
     end = max(days) + timedelta(days=1)
     params = {
@@ -77,9 +109,19 @@ def request_model(model, days, session=None):
         "models": model, "hourly": END_OF_HOUR, "timezone": "UTC",
         "precipitation_unit": "mm",
     }
-    r = http.get(API, params=params, timeout=(8, 35),
-                 headers={"User-Agent": "AjuricabaWeatherPRO/daily-rain-backtest"})
-    r.raise_for_status()
+    for attempt in range(MAX_ATTEMPTS):
+        try:
+            r = http.get(API, params=params, timeout=(8, 35),
+                         headers={"User-Agent": "AjuricabaWeatherPRO/daily-rain-backtest"})
+            r.raise_for_status()
+            break
+        except requests.RequestException as exc:
+            status = exc.response.status_code if exc.response is not None else None
+            retryable = status in RETRY_STATUSES or isinstance(
+                exc, (requests.Timeout, requests.ConnectionError))
+            if attempt + 1 == MAX_ATTEMPTS or not retryable:
+                raise
+            time.sleep(2)
     body = r.json()
     if not isinstance(body, dict) or body.get("error"):
         raise ValueError(str(body.get("reason", "Erro de resposta"))[:200] if isinstance(body, dict) else "Resposta inválida")
@@ -102,10 +144,15 @@ def b843_observed(days, root=Path("data/station_observations")):
     for path in files:
         try:
             body = json.loads(path.read_text(encoding="utf-8"))
-            if body.get("station") != STATION or not isinstance(body.get("rows"), list):
+            if not isinstance(body, dict) or body.get("station") != STATION or not isinstance(body.get("rows"), list):
                 continue
             for row in body["rows"]:
-                t = pd.Timestamp(row.get("time"))
+                if not isinstance(row, dict):
+                    continue
+                try:
+                    t = pd.Timestamp(row.get("time"))
+                except (ValueError, TypeError, OverflowError):
+                    continue
                 if t.tzinfo is None:
                     continue
                 t = t.tz_convert("UTC")
@@ -126,6 +173,31 @@ def b843_observed(days, root=Path("data/station_observations")):
     return observations
 
 
+def observation_status(path=Path("data/station_latest.json")):
+    """Expose the station collector's dated availability, never substitute a reading."""
+    diagnostic = {"station": "INMET B843", "last_verified_rain_utc": None,
+                  "station_checked_utc": None, "state": "Sem diagnóstico da estação",
+                  "api_status": "Não disponível", "issues": []}
+    try:
+        body = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not isinstance(body, dict) or body.get("station") != STATION:
+            return diagnostic
+        latest = body.get("latest_per_variable", {}).get("precipitation")
+        if isinstance(latest, dict) and valid_mm(latest.get("value")):
+            timestamp = pd.Timestamp(latest.get("time"))
+            if not pd.isna(timestamp) and timestamp.tzinfo is not None:
+                diagnostic["last_verified_rain_utc"] = timestamp.tz_convert("UTC").isoformat()
+        diagnostic["station_checked_utc"] = body.get("generated_utc")
+        diagnostic["state"] = str(body.get("state") or "Sem diagnóstico da estação")
+        diagnostic["api_status"] = str(body.get("api_status") or "Não disponível")
+        issues = body.get("issues", [])
+        if isinstance(issues, list):
+            diagnostic["issues"] = [str(issue)[:300] for issue in issues[:10]]
+    except (OSError, ValueError, TypeError, AttributeError, OverflowError):
+        pass
+    return diagnostic
+
+
 def aggregate(days, forecast_by_model, observed, now=None, prior=None):
     """Build fair common-day scores; preserve all nulls and station provenance."""
     previous = (prior or {}).get("days", [])
@@ -137,17 +209,19 @@ def aggregate(days, forecast_by_model, observed, now=None, prior=None):
         values = {}
         for code, label in MODELS.items():
             candidate = forecast_by_model.get(code, {}).get(key)
-            if candidate is None:
+            if not valid_mm(candidate, DAILY_MAX_MM):
                 candidate = earlier.get("models", {}).get(label)
-            values[label] = float(candidate) if valid_mm(candidate) else None
-        obs = observed.get(key)
+            values[label] = float(candidate) if valid_mm(candidate, DAILY_MAX_MM) else None
+        obs = validated_observation(observed.get(key))
         # Previously validated gauge records remain immutable on temporary network failure.
-        if obs is None and valid_mm(earlier.get("observed_mm")) and earlier.get("station") == STATION:
-            obs = {"mm": earlier["observed_mm"], "station": STATION,
-                   "source": earlier.get("source", "INMET B843"),
-                   "coverage": "24/24"}
+        if obs is None:
+            obs = validated_observation({
+                "mm": earlier.get("observed_mm"), "station": earlier.get("station"),
+                "source": earlier.get("source"),
+                "coverage": earlier.get("observation_coverage"),
+            })
         rain = obs.get("mm") if obs else None
-        real = float(rain) if valid_mm(rain) else None
+        real = float(rain) if valid_mm(rain, DAILY_MAX_MM) else None
         comparable = real is not None and all(x is not None for x in values.values())
         errors = ({label: round(abs(value - real), 3) for label, value in values.items()}
                   if comparable else {})
@@ -198,22 +272,38 @@ def collect():
             old = json.loads(OUT.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             pass
+    if not isinstance(old, dict):
+        old = {}
     model_data, failures = {}, {}
     # Incremental refresh: omit fully cached days except for the last 3 completed days.
     cache = {x.get("date"): x for x in old.get("days", []) if isinstance(x, dict)}
+    halt_reason = None
     for code, label in MODELS.items():
+        model_data[code] = {}
+        if halt_reason:
+            failures[label] = "Coleta suspensa nesta execução: " + halt_reason
+            continue
         missing = [d for d in days if
                    d >= (days[-1] - timedelta(days=2) if days else START)
-                   or not valid_mm(cache.get(d.isoformat(), {}).get("models", {}).get(label))]
+                   or not valid_mm(cache.get(d.isoformat(), {}).get("models", {}).get(label), DAILY_MAX_MM)]
         if not missing:
-            model_data[code] = {}
             continue
-        # A single bounded query per model over the range of missing days.
-        try:
-            model_data[code] = request_model(code, missing)
-        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
-            model_data[code] = {}
-            failures[label] = str(exc)[:240]
+        problems = []
+        for chunk in day_chunks(missing):
+            try:
+                model_data[code].update(request_model(code, chunk))
+            except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+                problems.append(f"{chunk[0]} a {chunk[-1]}: {str(exc)[:180]}")
+                status = (exc.response.status_code if isinstance(exc, requests.RequestException)
+                          and exc.response is not None else None)
+                if status in HALT_STATUSES:
+                    halt_reason = f"HTTP {status}; cache preservado"
+                    break
+                # A rejected model/variable will not succeed for another date chunk.
+                if status in {400, 404}:
+                    break
+        if problems:
+            failures[label] = "; ".join(problems)[:700]
     observed = b843_observed(days)
     out = aggregate(days, model_data, observed, now=now, prior=old)
     out["retrieval_errors"] = failures
@@ -221,6 +311,7 @@ def collect():
         label: sum(r["models"][label] is not None for r in out["days"])
         for label in MODELS.values()}
     out["observation_days"] = sum(r["observed_mm"] is not None for r in out["days"])
+    out["observation_status"] = observation_status()
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(out, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
                    encoding="utf-8")
