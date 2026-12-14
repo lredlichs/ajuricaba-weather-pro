@@ -25,8 +25,17 @@
       "b843_hours": 17,
       "b843_expected": 24,
       "b843_through": "2026-12-14T20:00:00+00:00",
-      "line26_mm": 78.0,
-      "line26_through": "2026-12-14T21:00:00+00:00"
+      "line26_mm": 78,
+      "line26_through": "2026-12-14T21:00:00+00:00",
+      "issued_utc": "2026-12-14T01:44:19.341148+00:00",
+      "forecast": {
+        "icon_global": 88.3,
+        "ncep_gfs_global": 41.4,
+        "ecmwf_ifs": 36.4
+      },
+      "forecast_source_commit": "3f2da6c8409b897850e2ad6fa24ca2ffbc2c867b",
+      "forecast_source_policy": "v3-seven-selective",
+      "forecast_source": "Original GitHub snapshot before local midnight; three raw model columns; complete 24-hour period"
     }
   },
   "pending": {
@@ -42,7 +51,7 @@
       "2026-12-14T12:00:00+00:00": 5.3,
       "2026-12-14T13:00:00+00:00": 6.7,
       "2026-12-14T14:00:00+00:00": 3.2,
-      "2026-12-14T15:00:00+00:00": 1.0,
+      "2026-12-14T15:00:00+00:00": 1,
       "2026-12-14T16:00:00+00:00": 1.8,
       "2026-12-14T17:00:00+00:00": 0.6,
       "2026-12-14T18:00:00+00:00": 0.4,
