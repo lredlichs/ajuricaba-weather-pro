@@ -290,7 +290,7 @@
     }
   ],
   "station_id": "001D0A71875F",
-  "collection_status": "Consulta indisponível (SSLError) · arquivo preservado",
+  "collection_status": "Falha SSL na validação do certificado · arquivo preservado",
   "last_success_utc": null,
-  "last_checked_utc": "2026-12-14T18:37:53.962763+00:00"
+  "last_checked_utc": "2026-12-14T18:38:41.315269+00:00"
 }
