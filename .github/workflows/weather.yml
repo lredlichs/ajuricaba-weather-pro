@@ -15,10 +15,9 @@ on:
       recalibrate:
         description: 'Recalcular com histórico real da estação B843'
         type: boolean
-        default: true
+        default: false
   schedule:
     - cron: '17 */6 * * *'
-    - cron: '37 5 * * 0'
 
 permissions:
   contents: write
@@ -47,7 +46,7 @@ jobs:
           python -m unittest discover -s tests -v
       - name: Collect and diagnose
         env:
-          RECALIBRATE: ${{ (github.event_name == 'workflow_dispatch' && inputs.recalibrate) || github.event.schedule == '37 5 * * 0' }}
+          RECALIBRATE: ${{ github.event_name == 'workflow_dispatch' && inputs.recalibrate }}
         run: |
           if [ "$RECALIBRATE" = "true" ]; then
             python collect.py --calibrate
