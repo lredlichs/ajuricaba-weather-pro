@@ -81,54 +81,34 @@ def prepare(folder):
             for row in d.get("rows",[]):
                 row["time"]=(pd.Timestamp(row["time"])+shift).isoformat()
         path.write_text(json.dumps(d,ensure_ascii=False),encoding="utf-8")
-    # Public observations are unrelated to a deterministic layout check.
-    # Replace this adapter in the temporary checkout, never in production.
+    # Deterministic, current station reading: no calls to the live network.
     (folder/"line26_public.py").write_text(
-        'def fetch_public():\n    return {"state": "Indisponível no teste"}\n',
+        'import pandas as pd\n'
+        'def fetch_public():\n'
+        '    stamp = pd.Timestamp.now(tz="UTC") - pd.Timedelta(minutes=5)\n'
+        '    return {"station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703", '
+        '"observed_utc": stamp.isoformat(), "rain_today_mm": 12.4, '
+        '"temperature_c": 21.5, "relative_humidity_pct": 87}\n',
         encoding="utf-8")
     write_audit_fixture(folder, audit_fixture())
 
 
 def check_audit_states(folder):
-    """Verify real table values, missing measurements and ties, beyond screenshots."""
+    """The historical files are read-only, and no ranking is displayed while paused."""
     previous = Path.cwd()
     os.chdir(folder)
     try:
         path = folder/"data"/"rain_daily_backtest.json"
-        path.unlink()
+        original = path.read_text(encoding="utf-8")
         app = AppTest.from_file(str(folder/"app.py"), default_timeout=30).run()
         assert not app.exception
-        assert any("Coleta histórica ainda não concluída" in box.value for box in app.info)
-        assert len(app.dataframe) == 0, "Missing history must not produce a ranking"
-
-        pending = audit_fixture()
-        pending.update(common_days=0, observation_days=0)
-        for day in pending["days"]:
-            day.update(observed_mm=None, station=None, errors_mm={}, best=None,
-                       status="Sem medição local completa")
-        write_audit_fixture(folder, pending)
+        assert any("Coletas históricas e ranking temporariamente suspensos" in box.value for box in app.caption)
+        assert path.read_text(encoding="utf-8") == original
+        path.unlink()
         app.run()
         assert not app.exception
-        assert any("Sem ranking" in box.value for box in app.warning)
-        assert len(app.dataframe) == 1, "Forecast-only days have no ranking"
-        assert app.dataframe[0].value["Chuva real (mm)"].eq("—").all()
-        assert app.dataframe[0].value["Mais próximo"].eq("—").all()
-
-        write_audit_fixture(folder, audit_fixture())
-        original_archive = path.read_text(encoding="utf-8")
-        app.run()
-        assert not app.exception
-        assert len(app.dataframe) == 2
-        ranking, daily = (item.value for item in app.dataframe)
-        assert ranking["Modelo"].tolist() == ["GFS", "ICON", "JMA"]
-        assert daily["Data"].tolist() == ["04/12/2026", "03/12/2026", "02/12/2026", "01/12/2026"]
-        assert daily["Mais próximo"].tolist() == ["—", "—", "Empate", "GFS"]
-        assert daily.loc[3, ["ICON (mm)", "GFS (mm)", "JMA (mm)"]].tolist() == ["9,0", "10,0", "12,0"]
-        assert daily.loc[1, "Chuva real (mm)"] == "—", "Missing gauge must display a dash"
-        assert daily.loc[0, "GFS (mm)"] == "—", "Missing forecast must display a dash"
-        assert daily.loc[2, "Chuva real (mm)"] == "0,0", "A measured zero is distinct from missing"
-        assert path.read_text(encoding="utf-8") == original_archive, "Display formatting must not change stored numeric/null data"
-        print("daily-audit states: missing history, forecast-only, comparable, tie passed", flush=True)
+        assert not path.exists()
+        print("Read-only archive, live-only mode, no ranking passed", flush=True)
     finally:
         os.chdir(previous)
 
@@ -138,15 +118,15 @@ def check_layout(browser,width,height,label):
     page.goto(URL,wait_until="domcontentloaded")
     page.locator(".wx-shell").wait_for(timeout=60000)
     page.locator(".wx-week").wait_for(timeout=60000)
-    page.locator(".wx-local-observation-grid").wait_for(timeout=60000)
-    # Linha 26 must appear only once in the primary dashboard.
-    assert page.locator(".wx-local-temperature").count() == 0, "Duplicate Linha 26 banner"
-    assert page.locator(".wx-forecast-origin").count() == 1
-    assert "Temperatura prevista" in page.locator(".wx-forecast-origin").inner_text()
-    assert page.locator(".wx-local-observation-grid").count() == 1
-    assert page.locator(".wx-local-observation").count() == 1
-    assert "Linha 26" in page.locator(".wx-local-observation").first.inner_text()
-    assert "B843" not in page.locator(".wx-local-observation").first.inner_text()
+    page.locator(".wx-live-grid").wait_for(timeout=60000)
+    assert page.locator(".wx-live-station").count() == 1
+    assert page.locator(".wx-inmet-pending").count() == 1
+    live_text = page.locator(".wx-live-station").inner_text()
+    assert "Linha 26" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
+    assert "Leitura recente" in live_text
+    assert "Idade da leitura" in live_text
+    assert "Consulta automática a cada 10 min" in page.locator(".wx-shell").inner_text()
+    assert "Coleta automática suspensa" in page.locator(".wx-inmet-pending").inner_text()
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"
@@ -156,7 +136,7 @@ def check_layout(browser,width,height,label):
         const result={heroTop:hero.getBoundingClientRect().top,
             headerBottom:header?header.getBoundingClientRect().bottom:0,
             viewport:document.documentElement.clientWidth, overflow:[], cells:[]};
-        for(const node of document.querySelectorAll('.wx-shell,.wx-local-observation-grid,.wx-week')){
+        for(const node of document.querySelectorAll('.wx-shell,.wx-live-grid,.wx-week')){
             const r=node.getBoundingClientRect();
             if(r.left < -1 || r.right > result.viewport+1 || node.scrollWidth > node.clientWidth+2)
                 result.overflow.push({className:node.className,left:r.left,right:r.right,scroll:node.scrollWidth,client:node.clientWidth});
@@ -192,7 +172,7 @@ def check_layout(browser,width,height,label):
     assert page.get_by_role("radio", name="Windy").count() == 0
     assert page.locator("iframe[src*='windy'],iframe[src*='rainviewer']").count() == 0
     tabs = page.get_by_role("tab")
-    assert tabs.all_inner_texts() == ["Previsão", "Acerto diário da chuva"]
+    assert tabs.all_inner_texts() == ["Previsão", "Histórico arquivado"]
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
@@ -213,16 +193,13 @@ def check_layout(browser,width,height,label):
         page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
         page.wait_for_url(lambda url: "dia=" not in url, timeout=15000)
         assert "dia=" not in page.url
-    page.get_by_role("tab", name="Acerto diário da chuva", exact=True).click()
+    page.get_by_role("tab", name="Histórico arquivado", exact=True).click()
     panel = page.locator('[role="tabpanel"]').last
-    panel.get_by_text("Comparativo dia a dia", exact=True).wait_for(timeout=12000)
-    panel.locator('[data-testid="stDataFrame"]').nth(1).wait_for(timeout=12000)
-    assert panel.locator('[data-testid="stDataFrame"]').count() == 2
-    assert panel.locator('[data-testid="stMetricValue"]').all_inner_texts() == ["2", "3", "4"]
-    page.screenshot(path=str(OUTPUT/f"{label}-analysis.png"))
-    analysis_text = page.locator('[role="tabpanel"]').last.inner_text()
-    assert "ICON" in analysis_text and "GFS" in analysis_text and "JMA" in analysis_text
-    assert "Panambi" not in analysis_text and "Ijuí" not in analysis_text
+    panel.get_by_text("Histórico de chuvas · Ajuricaba", exact=True).wait_for(timeout=12000)
+    assert "Coletas históricas e ranking temporariamente suspensos" in panel.inner_text()
+    assert "INMET B843" in panel.inner_text() and "Linha 26" in panel.inner_text()
+    assert "Ranking entre dias comparáveis" not in panel.inner_text()
+    page.screenshot(path=str(OUTPUT/f"{label}-archive.png"))
     assert page.locator('[data-testid="stException"]').count()==0
     page.close()
 
