@@ -938,6 +938,28 @@ with overview:
     if selected_day is not None:
         show_hourly_dialog(selected_day)
 
+    st.markdown("**Ranking de acerto da chuva · desde 13/12/2026**")
+    rank_audit = read_json(DATA / "rain_daily_backtest.json")
+    rank_models = ("ICON", "GFS", "JMA")
+    rank_scores = rank_audit.get("scores", {})
+    rank_n = int(rank_audit.get("common_days", 0)) if (
+        rank_audit.get("start_local") == "2026-12-13"
+        and rank_audit.get("observation_status", {}).get("station") == "SIMAGRORS064-FETAG-LINHA 26"
+    ) else 0
+    if rank_n and all(rank_scores.get(m, {}).get("daily_mae_mm") is not None for m in rank_models):
+        rank_rows = pd.DataFrame([
+            {"Modelo": m, "Erro médio (mm/dia)": rank_scores[m]["daily_mae_mm"],
+             "Dias com menor erro": rank_scores[m]["winning_days"]}
+            for m in rank_models
+        ]).sort_values(["Erro médio (mm/dia)", "Modelo"])
+        rank_rows.insert(0, "Posição", rank_rows["Erro médio (mm/dia)"].rank(method="min").astype(int))
+        st.dataframe(rank_rows, hide_index=True, use_container_width=True)
+        st.caption(f"{rank_n} dias comparáveis · menor erro é melhor · previsão 24h por hora válida.")
+        if rank_n < 30:
+            st.caption("Ranking preliminar: menos de 30 dias comparáveis.")
+    else:
+        st.caption("ICON · GFS · JMA — aguardando dias completos da Linha 26; sem classificação.")
+
     st.markdown("**Medições locais · Ajuricaba**")
     html(local_station_cards(local_sources))
     st.caption("Linha 26 (SIMAGRORS064): única estação observada. "
@@ -946,7 +968,7 @@ with overview:
 
 with analysis:
     st.subheader("Acerto diário da chuva · Ajuricaba")
-    st.caption("Desde 01/12/2026 · ICON, GFS e JMA · previsões com antecedência de "
+    st.caption("Desde 13/12/2026 · ICON, GFS e JMA · previsões com antecedência de "
                "24 horas por hora válida, de rodadas sucessivas (Previous Runs). "
                "Dia local: 00h–24h, horário de Brasília. "
                "A comparação exige histórico de chuva completo da Linha 26.")
@@ -1010,7 +1032,7 @@ with analysis:
                        (winners[0] if len(winners) == 1 else "Empate") +
                        ". A comparação indicativa não altera o ranking oficial.")
 
-    if not audit or audit.get("start_local") != "2026-12-01":
+    if not audit or audit.get("start_local") != "2026-12-13":
         st.info("Coleta histórica ainda não concluída. Nenhum resultado de acerto foi calculado.")
     else:
         results = audit.get("days", [])
