@@ -149,7 +149,8 @@ def line26_observed(days, path=Path("data/line26_daily.json")):
     for row in document.get("days", []):
         if (not isinstance(row, dict) or row.get("date") not in wanted
                 or row.get("coverage") != "24/24"
-                or row.get("verified") is not True):
+                or row.get("verified") is not True
+                or row.get("source") != "WeatherLink v2 Historic (ISS)"):
             continue
         observation = validated_observation({
             "station": STATION, "mm": row.get("mm"),
