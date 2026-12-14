@@ -5,6 +5,7 @@ Keep the source's original day labels and sample counts; never certify local
 import json
 import math
 import os
+import ssl
 from datetime import date, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -107,7 +108,11 @@ def collect(path=OUT, now=None, session=None):
     http = session or requests
     doc["last_checked_utc"] = now.isoformat()
     try:
-        res = http.get(url, timeout=(8, 30), headers={
+        # Use the runner trust store (which may contain additional trusted CA
+        # certificates). TLS verification remains mandatory.
+        system_ca = ssl.get_default_verify_paths().cafile
+        verify = system_ca if system_ca and Path(system_ca).is_file() else True
+        res = http.get(url, timeout=(8, 30), verify=verify, headers={
             "Accept": "application/json",
             "User-Agent": "AjuricabaWeatherPRO/1.0 (daily rainfall history)",
         }, allow_redirects=False)
@@ -126,6 +131,10 @@ def collect(path=OUT, now=None, session=None):
             doc["last_success_utc"] = now.isoformat()
             doc["retry_not_before_utc"] = None
             doc["collection_status"] = "Consulta API concluída"
+    except requests.exceptions.SSLError as exc:
+        # This endpoint has no credentials in its URL; log only TLS diagnostics.
+        print("SIMAGRO TLS:", str(exc)[:700])
+        doc["collection_status"] = "Falha SSL na validação do certificado · arquivo preservado"
     except (requests.RequestException, ValueError, TypeError, OverflowError) as exc:
         doc["collection_status"] = f"Consulta indisponível ({type(exc).__name__}) · arquivo preservado"
     save(path, doc)
