@@ -2,8 +2,6 @@ name: Archive regional rainfall observations
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '12 * * * *'
   push:
     branches: [main]
     paths:
@@ -22,6 +20,8 @@ concurrency:
 
 jobs:
   collect:
+    # Paused: focus on current observations, no historical collection.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
