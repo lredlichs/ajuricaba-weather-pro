@@ -1,80 +1,103 @@
-"""Tests for the seven-source selective operational policy."""
+"""The production policy is ICON + GFS + JMA, never the previous seven models."""
 import unittest
 from unittest.mock import patch
+
 import numpy as np
 import pandas as pd
+
 import operational as o
-from engine import forecast as original_forecast, VARIABLES
+from engine import VARIABLES
 
 
-class OperationalTests(unittest.TestCase):
+class ThreeModelOperationalTests(unittest.TestCase):
     def setUp(self):
-        self.now=pd.Timestamp("2026-12-12T00:00Z")
-        self.idx=pd.date_range(self.now,periods=193,freq="h",name="time")
-        self.data={m:pd.DataFrame({v:20. for v in VARIABLES},index=self.idx)
-                   for m in o.BASE_MODELS}
-        for m,value in [(o.UKMO,30.),(o.JMA,10.)]:
-            self.data[m]=pd.DataFrame({v:value for v in VARIABLES},index=self.idx)
+        self.now = pd.Timestamp("2026-12-12T00:00:00Z")
+        self.hours = pd.date_range(self.now, periods=193, freq="h", name="time")
+        self.values = {o.ICON: 10.0, o.GFS: 20.0, o.JMA: 30.0}
+        self.data = {
+            name: pd.DataFrame(
+                {v: val for v in VARIABLES}, index=self.hours
+            ) for name, val in self.values.items()
+        }
 
-    def test_specialized_consensus_matches_approved_leads(self):
-        out,mat=o.forecast(self.data,now=self.now)
-        def value(v,h):
-            return out[v].loc[self.now+pd.Timedelta(hours=h),"consensus"]
-        self.assertEqual(value("temperature_2m",0),20.)
-        self.assertEqual(value("temperature_2m",24),22.)
-        self.assertEqual(value("relative_humidity_2m",24),22.)
-        self.assertEqual(value("temperature_2m",72),20.)
-        self.assertEqual(value("wind_speed_10m",24),18.)
-        self.assertEqual(value("wind_speed_10m",168),18.)
-        self.assertEqual(value("wind_speed_10m",169),20.)
-        self.assertEqual(value("wind_gusts_10m",120),22.)
-        self.assertEqual(value("wind_gusts_10m",168),20.)
-        self.assertEqual(value("precipitation",24),20.)
-        self.assertEqual(len(mat["precipitation"].columns),7)
-        self.assertEqual(out["temperature_2m"].loc[self.idx[24],"models"],6)
-        self.assertEqual(out["temperature_2m"].loc[self.idx[24],"families"],5)
-        self.assertEqual(out["precipitation"].loc[self.idx[24],"models"],5)
-        self.assertEqual(out["precipitation"].loc[self.idx[24],"maximum"],20.)
+    def test_exact_three_sources(self):
+        self.assertEqual(set(o.MODELS), {o.ICON, o.GFS, o.JMA})
+        self.assertEqual(set(o.BASE_MODELS), set(o.MODELS))
+        self.assertEqual(o.POLICY_VERSION, "v4-icon-gfs-jma")
 
-    def test_missing_specialist_falls_back_to_original(self):
-        self.data[o.JMA].loc[self.idx[24],"wind_speed_10m"]=np.nan
-        out,_=o.forecast(self.data,now=self.now)
-        row=out["wind_speed_10m"].loc[self.idx[24]]
-        self.assertEqual(row.consensus,20.)
-        self.assertEqual(row.specialist,"")
-        self.assertEqual(row.models,5)
+    def test_three_way_mean_for_all_variables(self):
+        out, matrix = o.forecast(self.data, now=self.now)
+        for variable in VARIABLES:
+            row = out[variable].loc[self.hours[24]]
+            self.assertEqual(row["consensus"], 20.0)
+            self.assertEqual(row["minimum"], 10.0)
+            self.assertEqual(row["maximum"], 30.0)
+            self.assertEqual(row["models"], 3)
+            self.assertEqual(row["families"], 3)
+            self.assertEqual(row["status"], "Média de ICON, GFS e JMA")
+            self.assertTrue(pd.isna(row["rain_probability"]))
+            self.assertEqual(row["specialist"], "")
+            self.assertEqual(set(matrix[variable]), set(o.MODELS))
 
-    def test_preserve_rain_and_original_calibration(self):
-        cal={"groups":{"1:temperature_2m":{
-            "models":["ecmwf_ifs","ncep_gfs_global"],
-            "weights":{"ecmwf_ifs":.5,"ncep_gfs_global":.5},
-            "corrections":{"ecmwf_ifs":-2.,"ncep_gfs_global":-2.},
-            "approved_for_operation":True}}}
-        baseline,_=original_forecast({m:self.data[m] for m in o.BASE_MODELS},cal,self.now)
-        out,_=o.forecast(self.data,cal,self.now)
-        pd.testing.assert_frame_equal(baseline["precipitation"],out["precipitation"].drop(columns="specialist"))
-        self.assertEqual(out["temperature_2m"].loc[self.idx[24],"consensus"],18.)
-        self.assertEqual(out["temperature_2m"].loc[self.idx[24],"status"],"Ajuste histórico")
-        self.assertEqual(out["temperature_2m"].loc[self.idx[24],"specialist"],"")
+    def test_missing_model_is_not_a_fake_zero(self):
+        self.data[o.JMA].loc[self.hours[24], "precipitation"] = np.nan
+        out, _ = o.forecast(self.data, now=self.now)
+        row = out["precipitation"].loc[self.hours[24]]
+        self.assertEqual(row["consensus"], 15.0)
+        self.assertEqual(row["models"], 2)
+        self.assertEqual(row["status"], "Dados parciais - menos de 3 modelos")
 
-    def test_specialists_alone_do_not_create_operational_consensus(self):
-        out,mat=o.forecast({o.UKMO:self.data[o.UKMO],o.JMA:self.data[o.JMA]},now=self.now)
-        self.assertFalse(out)
-        self.assertEqual(len(mat["temperature_2m"].columns),2)
+    def test_missing_all_values_stays_missing(self):
+        for model in self.data.values():
+            model.loc[self.hours[24], "precipitation"] = np.nan
+        out, _ = o.forecast(self.data, now=self.now)
+        row = out["precipitation"].loc[self.hours[24]]
+        self.assertTrue(pd.isna(row["consensus"]))
+        self.assertEqual(row["models"], 0)
+        self.assertEqual(row["status"], "Sem dados meteorológicos disponíveis")
 
-    def test_seven_source_collection(self):
-        with patch.object(o,"fetch_model",side_effect=lambda m:(self.data[m],[])):
-            data,errors=o.collect_operational_models()
-        self.assertEqual(set(data),set(o.MODELS))
-        self.assertFalse(errors)
+    def test_old_calibration_never_changes_prediction(self):
+        legacy = {"groups": {
+            "1:precipitation": {
+                "models": [o.ICON, o.GFS],
+                "weights": {o.ICON: 0.99, o.GFS: 0.01},
+                "corrections": {o.ICON: 100, o.GFS: 100},
+                "approved_for_operation": True
+            }
+        }}
+        baseline, _ = o.forecast(self.data, now=self.now)
+        calibrated, _ = o.forecast(self.data, calibration=legacy, now=self.now)
+        for name in VARIABLES:
+            pd.testing.assert_frame_equal(baseline[name], calibrated[name])
 
-    def test_usage_counts(self):
-        out,_=o.forecast(self.data,now=self.now)
-        usage=o.specialist_usage(out)
-        self.assertEqual(usage["precipitation"],{})
-        self.assertGreater(usage["temperature_2m"][o.UKMO],0)
-        self.assertGreater(usage["wind_speed_10m"][o.JMA],0)
+    def test_only_three_collected(self):
+        with patch.object(o, "fetch_model", side_effect=lambda m: (self.data[m], [])) as mocked:
+            data, errors = o.collect_operational_models()
+        self.assertEqual(set(data), set(o.MODELS))
+        self.assertEqual(mocked.call_count, 3)
+        self.assertEqual(errors, {})
+
+    def test_missing_one_collection_does_not_halt(self):
+        def fetch(m):
+            if m == o.JMA:
+                raise RuntimeError("temporarily unavailable")
+            return self.data[m], []
+        with patch.object(o, "fetch_model", side_effect=fetch):
+            data, errors = o.collect_operational_models()
+        self.assertEqual(set(data), {o.ICON, o.GFS})
+        self.assertIn(o.JMA, errors)
+
+    def test_no_specialist_from_previous_policy(self):
+        out, _ = o.forecast(self.data, now=self.now)
+        self.assertEqual(o.specialist_usage(out), {})
+
+    def test_rejects_out_of_range_values(self):
+        self.data[o.ICON].loc[self.hours[24], "precipitation"] = -5
+        self.data[o.JMA].loc[self.hours[24], "precipitation"] = 500
+        out, _ = o.forecast(self.data, now=self.now)
+        self.assertEqual(out["precipitation"].loc[self.hours[24], "consensus"], 20)
+        self.assertEqual(out["precipitation"].loc[self.hours[24], "models"], 1)
 
 
-if __name__=="__main__":
+if __name__ == "__main__":
     unittest.main()
