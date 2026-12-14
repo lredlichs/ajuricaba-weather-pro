@@ -60,58 +60,31 @@ class PublicPageTests(unittest.TestCase):
         self.assertEqual(result["rain_today_mm"], 0.0)
 
 
-class IndependentSourcesTests(unittest.TestCase):
-    def test_public_line26_data_does_not_change_inmet(self):
+class Linha26OnlyTests(unittest.TestCase):
+    def test_only_local_line26_shown(self):
         public = parse_page(CARD, now=NOW)
-        result = local_observations({}, public, {
-            "station": "B843", "last_observed_utc": "2026-11-30T23:00:00Z",
-            "latest": {"temperature_2m": 27.4}, "today_rain": {
-                "date": "2026-12-13", "mm": None,
-            },
+        rows = local_observations({}, public, {
+            "station": "B843", "latest": {"temperature_2m": 20.0},
         }, now=NOW)
-        self.assertEqual(result[0]["rain_today_mm"], 34.6)
-        self.assertIsNone(result[1]["rain_today_mm"])
-        self.assertIsNone(result[1]["temperature_c"])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["code"], "SIMAGRORS064")
+        self.assertEqual(rows[0]["rain_today_mm"], 34.6)
 
-    def test_direct_recent_weatherlink_is_preferred(self):
-        direct = {
-            "station_uuid": STATION_UUID, "observed_utc": "2026-12-13T22:55:00Z",
-            "rain_today_mm": 40.1, "temperature_c": 25,
-            "temperature_observed_utc": "2026-12-13T22:55:00Z",
-        }
-        rows = local_observations(direct, parse_page(CARD, now=NOW), {}, now=NOW)
+    def test_direct_weatherlink_wins(self):
+        direct = {"station_uuid": STATION_UUID,
+                  "observed_utc": "2026-12-13T22:55:00Z",
+                  "rain_today_mm": 40.1,
+                  "temperature_c": 25,
+                  "temperature_observed_utc": "2026-12-13T22:55:00Z"}
+        rows = local_observations(direct, parse_page(CARD, now=NOW), now=NOW)
+        self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["rain_today_mm"], 40.1)
-        self.assertEqual(rows[0]["temperature_c"], 25)
 
-    def test_inmet_station_identity_required(self):
-        wrong = {
-            "station": "B844", "last_observed_utc": "2026-12-13T22:55:00Z",
-            "latest": {"temperature_2m": 25}, "today_rain": {
-                "date": "2026-12-13", "mm": 15,
-                "valid_hours": 12, "expected_hours": 12,
-                "through_utc": "2026-12-13T22:00:00Z",
-            },
-        }
-        rows = local_observations({}, {}, wrong, now=NOW)
-        self.assertIsNone(rows[1]["rain_today_mm"])
-        self.assertIsNone(rows[1]["temperature_c"])
-
-    def test_inmet_complete_daily_accumulation_only(self):
-        data = {
-            "station": "B843", "last_observed_utc": "2026-12-13T22:55:00Z",
-            "latest": {"temperature_2m": 25.0, "relative_humidity_2m": 89.0},
-            "today_rain": {
-                "date": "2026-12-13", "mm": 18.2,
-                "valid_hours": 15, "expected_hours": 15,
-                "through_utc": "2026-12-13T22:00:00Z",
-            },
-        }
-        rows = local_observations({}, {}, data, now=NOW)
-        self.assertEqual(rows[1]["rain_today_mm"], 18.2)
-        self.assertEqual(rows[1]["temperature_c"], 25.0)
-        data["today_rain"]["valid_hours"] = 14
-        rows = local_observations({}, {}, data, now=NOW)
-        self.assertIsNone(rows[1]["rain_today_mm"])
+    def test_wrong_station_ignored(self):
+        rows = local_observations({"station_uuid": "wrong",
+                                    "rain_today_mm": 100}, {}, now=NOW)
+        self.assertEqual(len(rows), 1)
+        self.assertIsNone(rows[0]["rain_today_mm"])
 
 
 if __name__ == "__main__":
