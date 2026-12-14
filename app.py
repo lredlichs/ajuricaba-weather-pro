@@ -724,7 +724,7 @@ def station_card(name, timestamp, source, state, temp, rain, humidity, extra="")
     return (
         f'<div class="wx-live-station" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
         f'<div style="color:#91D9E9;font-weight:700">{escape(name)}</div>'
-        f'<div style="font-size:.78rem;opacity:.85">{escape('Medição: ' + localtime(timestamp) if timestamp else 'Sem horário de medição válido')}</div>'
+        f'<div style="font-size:.78rem;opacity:.85">{escape("Medição: " + localtime(timestamp) if timestamp else "Sem horário de medição válido")}</div>'
         f'<div style="font-size:clamp(1.8rem,4vw,2.7rem);font-weight:750;color:#7DD3FC;margin:8px 0">{fmt(temp,"°C",1)}</div>'
         f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">'
         f'<div><small>Chuva de hoje até a leitura</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
