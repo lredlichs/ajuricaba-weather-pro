@@ -8,9 +8,6 @@ on:
       - tests/test_prospective.py
       - .github/workflows/prospective.yml
   workflow_dispatch:
-  schedule:
-    - cron: '11 2 * * *'
-    - cron: '11 8,14,20 * * *'
 
 permissions:
   contents: write
@@ -21,6 +18,8 @@ concurrency:
 
 jobs:
   shadow:
+    # Paused: focus on current observations, no historical collection.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
