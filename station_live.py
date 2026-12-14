@@ -47,6 +47,44 @@ def fetch_recent(now):
     return df,("Dados recebidos" if not df.empty else "Nenhuma leitura válida")
 
 
+def parse_sertao_csv(text, now):
+    """Parse public INMET CSV mirror, strictly checking station and UTC hours."""
+    import csv
+    import io
+    import re
+    lines = text.lstrip("\ufeff").splitlines()
+    header = next((i for i, line in enumerate(lines) if line.startswith("Data Medicao;Hora Medicao;")), None)
+    if header is None or not any(re.fullmatch(r"Codigo Estacao:\s*B843\s*", line, re.I) for line in lines[:header]):
+        raise ValueError("CSV sem identidade B843 ou cabeçalho esperado")
+    fields = {
+        "TEM_INS": "TEMPERATURA DO AR - BULBO SECO, HORARIA",
+        "CHUVA": "PRECIPITACAO TOTAL, HORARIO",
+        "UMD_INS": "UMIDADE RELATIVA DO AR, HORARIA",
+        "VEN_VEL": "VENTO, VELOCIDADE HORARIA",
+        "VEN_RAJ": "VENTO, RAJADA MAXIMA",
+    }
+    reader = csv.DictReader(io.StringIO("\n".join(lines[header:])), delimiter=";")
+    names = {key: next((col for col in reader.fieldnames or [] if col.startswith(prefix)), None) for key, prefix in fields.items()}
+    if any(names[k] is None for k in ("TEM_INS", "CHUVA", "UMD_INS")):
+        raise ValueError("CSV sem colunas essenciais")
+    rows = []
+    for row in reader:
+        entry = {"CD_ESTACAO": STATION, "DT_MEDICAO": row.get("Data Medicao"), "HR_MEDICAO": row.get("Hora Medicao")}
+        entry.update({key: row.get(col) if col else None for key, col in names.items()})
+        rows.append(entry)
+    return checked(parse_inmet(rows), now)
+
+
+def fetch_sertao(now):
+    url = "https://agenciasertao.com/tempo/stations-api.php"
+    r = requests.get(url, params={"path": "csv/automaticas/B843.csv"}, timeout=(8, 20),
+                     headers={"User-Agent": "AjuricabaWeatherPRO/observations", "Referer": "https://agenciasertao.com/tempo/estacao-b843/"})
+    r.raise_for_status()
+    if len(r.content) > 10_000_000:
+        raise ValueError("CSV excede limite")
+    return parse_sertao_csv(r.content.decode("utf-8-sig"), now)
+
+
 def read_month(path):
     payload=read_json(path)
     if payload.get("station")!=STATION:
