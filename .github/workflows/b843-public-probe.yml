@@ -1,4 +1,4 @@
-name: B843 exact WIS2 cache measurements
+name: B843 verify current observation and daily rain
 on:
   push:
     branches: [main]
@@ -7,66 +7,41 @@ on:
 permissions:
   contents: read
 jobs:
-  observations:
+  measurements:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 3
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install BUFR decoder
         run: python -m pip install eccodes
-      - name: Locate and decode the exact B843 observations
+      - name: Read all ranked measurement descriptors and verify complete day
         run: |
           python -u - <<'PY'
           from urllib.request import Request,urlopen
           from urllib.parse import urlencode,quote
           import xml.etree.ElementTree as ET
-          import re, tempfile, math, json
-          from datetime import datetime, timezone
-          from eccodes import codes_bufr_new_from_file,codes_set,codes_get,codes_is_missing,codes_release
+          import tempfile, math, json, re
+          from datetime import datetime, timezone, timedelta
+          from zoneinfo import ZoneInfo
+          from concurrent.futures import ThreadPoolExecutor
+          from eccodes import codes_bufr_new_from_file,codes_set,codes_get,codes_is_missing,codes_release,codes_get_array,codes_bufr_keys_iterator_new,codes_bufr_keys_iterator_next,codes_bufr_keys_iterator_get_name,codes_bufr_keys_iterator_delete
           base='https://wis2globalcache.s3.us-east-1.amazonaws.com/'
-          ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
+          prefix='data/br-inmet/data/core/weather/surface-based-observations/synop/WIGOS_0-76-0-4300208000000644_'
           ua={'User-Agent':'AjuricabaWeatherPRO/1.0 public WIS2 verification'}
-          target='4300208000000644'
-          def ls(prefix,delimiter='/',maxkeys=1000,token=None):
-              params={'list-type':'2','prefix':prefix,'max-keys':maxkeys}
-              if delimiter: params['delimiter']=delimiter
-              if token: params['continuation-token']=token
-              with urlopen(Request(base+'?'+urlencode(params),headers=ua),timeout=15) as r:
-                  root=ET.fromstring(r.read(5000000))
-                  dirs=[x.text for x in root.findall('s:CommonPrefixes/s:Prefix',ns)]
-                  keys=[(x.findtext('s:Key',namespaces=ns),x.findtext('s:LastModified',namespaces=ns)) for x in root.findall('s:Contents',ns)]
-                  print('LIST',prefix,'HTTP',r.status,'DIRS',len(dirs),'KEYS',len(keys),'TRUNC',root.findtext('s:IsTruncated',namespaces=ns))
-                  return dirs,keys,root.findtext('s:NextContinuationToken',namespaces=ns)
-          queue=['data/br-inmet/data/']
-          seen=set()
-          matched=[]
-          while queue and len(seen)<12:
-              p=queue.pop(0)
-              if p in seen: continue
-              seen.add(p)
-              dirs,keys,token=ls(p)
-              print('DIR_CONTENT',p,dirs[:20],keys[:4])
-              if 'synop/' in p and (keys or len(dirs)>30):
-                  # Identify actual key structure first, then enumerate only the core SYNOP namespace.
-                  matched.extend((k,t) for k,t in keys if target in k or 'B843' in k.upper())
-                  if any('WIGOS_' in k for k,t in keys):
-                      m=re.search(r'(.*/WIGOS_)',keys[0][0])
-                      if m:
-                          _,exact,_=ls(m.group(1)+'0-76-0-'+target,None)
-                          matched.extend(exact)
-                  if not matched:
-                      tok=None
-                      for i in range(60):
-                          _,ks,tok=ls(p,None,1000,tok)
-                          matched.extend((k,t) for k,t in ks if target in k or 'B843' in k.upper())
-                          if not tok: break
-                      print('SCAN_PAGES',i+1,'UNFINISHED',bool(tok))
-              else:
-                  queue.extend(d for d in dirs if re.search('/(data|core|weather|surface-based-observations|synop)/$',d))
-          matched=sorted(set(matched),key=lambda x:x[0],reverse=True)
-          print('EXACT_MATCHES',len(matched),matched[:4])
+          ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
+          def read(url):
+              with urlopen(Request(url,headers=ua),timeout=12) as r: return r.read(3000000)
+          root=ET.fromstring(read(base+'?'+urlencode({'list-type':'2','prefix':prefix,'max-keys':1000})))
+          keys=[x.text for x in root.findall('s:Contents/s:Key',ns)]
+          now=datetime.now(timezone.utc); tz=ZoneInfo('America/Sao_Paulo')
+          midnight=now.astimezone(tz).replace(hour=0,minute=0,second=0,microsecond=0).astimezone(timezone.utc)
+          def stamp(k):
+              m=re.search(r'_(\d{8}T\d{6})\.bufr4$',k)
+              return datetime.strptime(m.group(1),'%Y%m%dT%H%M%S').replace(tzinfo=timezone.utc) if m else None
+          keys=sorted((k for k in keys if stamp(k) and midnight<stamp(k)<=now),key=stamp)
+          print('TODAY_FILES',len(keys),'LATEST',keys[-1:] if keys else [])
           def val(h,k):
               try:
                   if codes_is_missing(h,k): return None
@@ -74,23 +49,39 @@ jobs:
                   if isinstance(v,(int,float)) and (not math.isfinite(v) or abs(v)>1e20): return None
                   return v
               except Exception: return None
-          for key,modified in matched[:3]:
-              with urlopen(Request(base+quote(key,safe='/'),headers=ua),timeout=15) as r:
-                  body=r.read(2000000);print('DOWNLOAD',r.status,key,modified,len(body))
+          def decode(k):
+              body=read(base+quote(k,safe='/'))
               with tempfile.TemporaryFile() as f:
                   f.write(body);f.seek(0)
                   h=codes_bufr_new_from_file(f)
-                  if h is None: print('NOT_BUFR');continue
+                  if h is None: raise ValueError('not BUFR')
                   try:
                       codes_set(h,'unpack',1)
-                      names=['numberOfSubsets','wigosIdentifierSeries','wigosIssuerOfIdentifier','wigosIssueNumber','wigosLocalIdentifierCharacter','stationOrSiteName','year','month','day','hour','minute','latitude','longitude','airTemperature','relativeHumidity','dewpointTemperature','nonCoordinatePressure','windSpeed','totalPrecipitationOrTotalWaterEquivalent','timePeriod']
-                      data={k:val(h,k) for k in names}
-                      print('BUFR_FIELDS',json.dumps(data,ensure_ascii=False))
-                      for n in range(1,9):
-                          values={k:val(h,f'#{n}#{k}') for k in ('totalPrecipitationOrTotalWaterEquivalent','timePeriod')}
-                          if any(v is not None for v in values.values()): print('PRECIP_DESCRIPTOR',n,json.dumps(values))
-                      stamp=datetime(*(int(data[k]) for k in ('year','month','day','hour','minute')),tzinfo=timezone.utc)
-                      print('OBS_AGE_MIN',round((datetime.now(timezone.utc)-stamp).total_seconds()/60,1))
-                  except Exception as e: print('DECODE_ERROR',str(e)[:300])
+                      if str(val(h,'wigosLocalIdentifierCharacter'))!='4300208000000644': raise ValueError('wrong station')
+                      dt=datetime(*(int(val(h,n)) for n in ('year','month','day','hour','minute')),tzinfo=timezone.utc)
+                      if dt!=stamp(k): raise ValueError('timestamp mismatch')
+                      fields={}
+                      it=codes_bufr_keys_iterator_new(h)
+                      try:
+                          while codes_bufr_keys_iterator_next(it):
+                              name=codes_bufr_keys_iterator_get_name(it)
+                              if re.search('temperature|humidity|pressure|precipitation|timePeriod|timeSignificance|stationOrSiteName',name,re.I):
+                                  fields[name]=val(h,name)
+                      finally: codes_bufr_keys_iterator_delete(it)
+                      rain=val(h,'#1#totalPrecipitationOrTotalWaterEquivalent')
+                      if val(h,'#1#timePeriod')!=-60: rain=None
+                      return {'time':dt.isoformat(),'rain_hour_mm':rain,'fields':fields}
                   finally: codes_release(h)
+          rows=[]
+          with ThreadPoolExecutor(max_workers=3) as pool:
+              for row in pool.map(decode,keys):
+                  rows.append(row)
+                  print('ROW',row['time'],'RAIN',row['rain_hour_mm'])
+          if rows:
+              print('LATEST_FIELDS',json.dumps(rows[-1],ensure_ascii=False))
+              if len(rows)>1: print('PREVIOUS_FIELDS',json.dumps(rows[-2],ensure_ascii=False))
+              times=[datetime.fromisoformat(r['time']) for r in rows]
+              expected=[midnight+timedelta(hours=i) for i in range(1,int((times[-1]-midnight).total_seconds()/3600)+1)]
+              complete=times==expected and all(r['rain_hour_mm'] is not None and 0<=r['rain_hour_mm']<=300 for r in rows)
+              print('DAILY_RAIN',json.dumps({'hours':len(rows),'expected':len(expected),'complete':complete,'mm':round(sum(r['rain_hour_mm'] for r in rows),1) if complete else None}))
           PY
