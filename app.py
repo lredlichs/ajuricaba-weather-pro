@@ -875,7 +875,7 @@ def detailed_day(day):
             '<tbody>'+''.join(rows)+'</tbody></table></div>')
 
 
-st.caption("Chuva prevista individualmente por ICON, GFS e JMA; não é volume observado. Não é calculada média de chuva.")
+def _clear_hourly_day():
     """Remove the requested day so closing the popup does not reopen it."""
     if "dia" in st.query_params:
         del st.query_params["dia"]
@@ -886,7 +886,7 @@ def show_hourly_dialog(day):
     st.caption(f"Ajuricaba/RS · {day_name(day).replace('*', '')} · {day:%d/%m/%Y}")
     st.markdown(rain_day_detail(day), unsafe_allow_html=True)
     st.markdown(detailed_day(day), unsafe_allow_html=True)
-    st.caption("Chuva prevista para cada hora, não volume observado. Probabilidade exibida somente quando calibrada.")
+    st.caption("Chuva prevista por ICON, GFS e JMA separadamente, sem média; não é medição local.")
     if st.button("Fechar detalhes", key="close_hourly_dialog"):
         _clear_hourly_day()
         st.rerun()
