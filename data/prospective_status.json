@@ -1,22 +1,22 @@
 {
-  "generated_utc": "2026-12-13T15:56:20.585475+00:00",
+  "generated_utc": "2026-12-14T05:01:01.347406+00:00",
   "models": [
-    "ncep_gfs_global",
-    "ecmwf_ifs",
     "ecmwf_aifs025_single",
-    "cmc_gem_gdps",
+    "ecmwf_ifs",
+    "ncep_gfs_global",
+    "ukmo_global_deterministic_10km",
     "icon_global",
-    "jma_gsm",
-    "ukmo_global_deterministic_10km"
+    "cmc_gem_gdps",
+    "jma_gsm"
   ],
   "errors": {},
   "coverage": {
-    "ncep_gfs_global": {
+    "ecmwf_aifs025_single": {
       "temperature_2m": 174,
       "precipitation": 174,
       "relative_humidity_2m": 174,
       "wind_speed_10m": 174,
-      "wind_gusts_10m": 174
+      "wind_gusts_10m": 0
     },
     "ecmwf_ifs": {
       "temperature_2m": 174,
@@ -25,12 +25,26 @@
       "wind_speed_10m": 174,
       "wind_gusts_10m": 174
     },
-    "ecmwf_aifs025_single": {
+    "ncep_gfs_global": {
       "temperature_2m": 174,
       "precipitation": 174,
       "relative_humidity_2m": 174,
       "wind_speed_10m": 174,
-      "wind_gusts_10m": 0
+      "wind_gusts_10m": 174
+    },
+    "ukmo_global_deterministic_10km": {
+      "temperature_2m": 150,
+      "precipitation": 150,
+      "relative_humidity_2m": 150,
+      "wind_speed_10m": 150,
+      "wind_gusts_10m": 150
+    },
+    "icon_global": {
+      "temperature_2m": 162,
+      "precipitation": 162,
+      "relative_humidity_2m": 162,
+      "wind_speed_10m": 162,
+      "wind_gusts_10m": 162
     },
     "cmc_gem_gdps": {
       "temperature_2m": 174,
@@ -39,29 +53,15 @@
       "wind_speed_10m": 174,
       "wind_gusts_10m": 174
     },
-    "icon_global": {
-      "temperature_2m": 152,
-      "precipitation": 152,
-      "relative_humidity_2m": 152,
-      "wind_speed_10m": 152,
-      "wind_gusts_10m": 152
-    },
     "jma_gsm": {
       "temperature_2m": 174,
       "precipitation": 174,
       "relative_humidity_2m": 174,
       "wind_speed_10m": 174,
       "wind_gusts_10m": 0
-    },
-    "ukmo_global_deterministic_10km": {
-      "temperature_2m": 152,
-      "precipitation": 152,
-      "relative_humidity_2m": 152,
-      "wind_speed_10m": 152,
-      "wind_gusts_10m": 152
     }
   },
   "state": "Previsão arquivada",
-  "snapshot": "20261213T155620585475Z.json",
-  "snapshot_count": 5
+  "snapshot": "20261214T050101347406Z.json",
+  "snapshot_count": 6
 }
