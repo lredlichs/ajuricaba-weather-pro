@@ -21,10 +21,16 @@ class PublicPageTests(unittest.TestCase):
     def test_realistic_html_station(self):
         result = parse_page(CARD, now=NOW)
         self.assertEqual(result["station_uuid"], STATION_UUID)
+        self.assertEqual(result["state"], "Leitura de hoje")
+        self.assertEqual(result["rain_today_mm"], 34.6)
+        self.assertEqual(result["temperature_c"], 23.7)
+        self.assertEqual(result["observed_local"][:16], "2026-12-13T17:53")
+
+    def test_stale_today_rain_is_kept_but_temperature_hidden(self):
+        result = parse_page(CARD.replace("17:53", "15:00"), now=NOW)
         self.assertEqual(result["state"], "Leitura de hoje atrasada")
         self.assertEqual(result["rain_today_mm"], 34.6)
         self.assertIsNone(result["temperature_c"])
-        self.assertEqual(result["observed_local"][:16], "2026-12-13T17:53")
 
     def test_fresh_temperature_and_humidity(self):
         result = parse_page(CARD.replace("17:53", "19:55"), now=NOW)
