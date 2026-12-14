@@ -29,4 +29,14 @@ jobs:
                   print('MATCHES',re.findall(pattern,html)[:45])
           except Exception as e:
               print('Unverified diagnostic unavailable:',type(e).__name__,str(e)[:230])
+          for resource in ['/static/dados_observados/tabela.js','/static/dados_observados/search.js','/static/assets/js/config.js']:
+              try:
+                  u='https://simagro.rs.gov.br'+resource
+                  js=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),context=ctx,timeout=16).read(300000).decode('utf8','replace')
+                  print('SCRIPT',resource,'length',len(js))
+                  for term in ['fetch(','$.ajax','ajax(','/api/','apiUrl','endpoint','station','estacao','stationCode','SIMAGRORS','http://','https://','url:','url =','source','tabela']:
+                      points=list(re.finditer(re.escape(term),js,re.I))
+                      print('SCRIPT MATCH',term,len(points),[re.sub(r'\\s+',' ',js[max(0,m.start()-100):m.start()+170]) for m in points[:6]])
+              except Exception as e:
+                  print('SCRIPT ERROR',resource,type(e).__name__,str(e)[:160])
           PY
