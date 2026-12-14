@@ -92,6 +92,11 @@ def check_layout(browser,width,height,label):
     second_bg = stripes.nth(1).evaluate("(el) => getComputedStyle(el).backgroundColor")
     assert first_bg != second_bg, f"Daily rows need readable zebra contrast: {first_bg}"
     assert page.locator(".wx-week-row-click").count()==7
+    rainfall = page.locator(".wx-week.wx-compact-week .wx-compact-view")
+    assert rainfall.count()==7, "Every daily row must display the predicted mm"
+    rain_texts = rainfall.all_inner_texts()
+    assert all("mm" in x or "—" in x for x in rain_texts), f"Rainfall values missing: {rain_texts}"
+    assert not any("Ver chuva" in x for x in rain_texts), "Placeholder must not replace the mm"
     assert page.locator(".wx-detail").count()==0, "The hourly table must not appear on the home screen"
     assert page.get_by_role("radio",name="Windy").count()==1
     if label in ("desktop", "mobile"):
