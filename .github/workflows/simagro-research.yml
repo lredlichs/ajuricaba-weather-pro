@@ -1,0 +1,95 @@
+name: SIMAGRO public source research (read-only)
+on:
+  pull_request:
+    paths:
+      - .github/workflows/simagro-research.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Inspect public HTML and script URLs without trusting measurements
+        run: |
+          python - <<'PY'
+          import urllib.request, ssl, re, json
+          u='https://simagro.rs.gov.br/tabela-dados-observados'
+          ctx=ssl._create_unverified_context()
+          try:
+              raw=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),context=ctx,timeout=16).read(200000)
+              html=raw.decode('utf8','replace')
+              print('HTML length',len(html))
+              print('All script src:',re.findall(r'<script[^>]*?src=["\x27]([^"\x27]+)',html,re.I))
+              for pattern in [r'(?is)<script(?![^>]*src)[^>]*>(.*?)</script>',r'(?is)<select[^>]*>.*?</select>']:
+                  for group in re.findall(pattern,html)[:12]:
+                      print('BLOCK length',len(group),'snippet',re.sub(r'\s+',' ',group)[:10000])
+              for pattern in (r'(?i)(?:url\s*:|href\s*=|src\s*=)\s*["\x27]([^"\x27]{2,160})',r'(?i)(?:ajax|route|endpoint|estacoes|estacao|station|tabela|dado|api).{0,220}'):
+                  print('MATCHES',re.findall(pattern,html)[:45])
+          except Exception as e:
+              print('Unverified diagnostic unavailable:',type(e).__name__,str(e)[:230])
+          for resource in ['/static/dados_observados/tabela.js','/static/dados_observados/search.js','/static/assets/js/config.js']:
+              try:
+                  u='https://simagro.rs.gov.br'+resource
+                  js=urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),context=ctx,timeout=16).read(300000).decode('utf8','replace')
+                  print('SCRIPT',resource,'length',len(js))
+                  for term in ['fetch(','$.ajax','ajax(','/api/','apiUrl','endpoint','station','estacao','stationCode','SIMAGRORS','http://','https://','url:','url =','source','tabela']:
+                      points=list(re.finditer(re.escape(term),js,re.I))
+                      print('SCRIPT MATCH',term,len(points),[re.sub(r'\\s+',' ',js[max(0,m.start()-100):m.start()+170]) for m in points[:6]])
+              except Exception as e:
+                  print('SCRIPT ERROR',resource,type(e).__name__,str(e)[:160])
+          try:
+              tabla=urllib.request.urlopen('https://simagro.rs.gov.br/static/dados_observados/tabela.js',context=ctx,timeout=15).read().decode('utf8','replace')
+              search=urllib.request.urlopen('https://simagro.rs.gov.br/static/dados_observados/search.js',context=ctx,timeout=15).read().decode('utf8','replace')
+              print('TABELA FULL JS',tabla)
+              print('SEARCH JS relevant',search[:3300])
+              u='https://simagro.rs.gov.br/api/stations_simagro'
+              raw=urllib.request.urlopen(urllib.request.Request(u,headers={'Accept':'application/json'}),context=ctx,timeout=15).read(1500000).decode('utf8','replace')
+              data=json.loads(raw)
+              print('STATIONS LIST STATUS',len(raw),'type',type(data).__name__,'sample',str(data)[:550])
+              matches=[]
+              def walk(obj, path=''):
+                  if len(matches)>20:
+                      return
+                  if isinstance(obj, dict):
+                      if any(q in json.dumps(obj,ensure_ascii=False).lower() for q in ['simagrors064','linha 26','ajuricaba']):
+                          if len(json.dumps(obj))<1000:
+                              matches.append((path,obj))
+                      for k,v in obj.items():
+                          if isinstance(v,(dict,list)):walk(v,path+'/'+str(k))
+                  elif isinstance(obj,list):
+                      for i,v in enumerate(obj):
+                          walk(v,path+'/'+str(i))
+              walk(data)
+              print('STATION MATCHES',json.dumps(matches,ensure_ascii=False)[:8000])
+          except Exception as e:
+              print('STATION INSPECTION ERROR',type(e).__name__,str(e)[:280])
+          # Fixed station ID obtained from /api/stations_simagro:
+          # SIMAGRORS064 => 001D0A71875F (Ajuricaba - FETAG-RS_STR)
+          for kind in ['simagro_rs_davis','simagro_rs_dcs']:
+              endpoint='https://simagro.rs.gov.br/api/dados/diario/'+kind+'/001D0A71875F/20261201/20261213'
+              try:
+                  raw=urllib.request.urlopen(urllib.request.Request(endpoint,headers={'Accept':'application/json'}),context=ctx,timeout=22).read(500000)
+                  payload=json.loads(raw)
+                  print('DAILY QUERY',kind,'length',len(raw),'rows',len(payload) if isinstance(payload,list) else 'not-list')
+                  if isinstance(payload,list):
+                      print('DAILY KEYS',list(payload[0]) if payload and isinstance(payload[0],dict) else None)
+                      for day in payload[:15]:
+                          print('DAILY RECORD',json.dumps(day,ensure_ascii=False)[:1200])
+                  else:
+                      print('DAILY RESPONSE',str(payload)[:650])
+              except Exception as e:
+                  print('DAILY QUERY ERROR',kind,type(e).__name__,str(e)[:250])
+          url='https://simagro.rs.gov.br/api/dados_simagro_davis/001D0A71875F/20261212/20261214'
+          try:
+              raw=urllib.request.urlopen(urllib.request.Request(url,headers={'Accept':'application/json'}),context=ctx,timeout=22).read(900000)
+              records=json.loads(raw)
+              print('HOURLY ENDPOINT type',type(records).__name__,'rows',len(records) if isinstance(records,list) else None,'size',len(raw))
+              if isinstance(records,list):
+                  for r in records[:4]+records[-4:]:
+                      print('HOURLY SAMPLE',json.dumps(r,ensure_ascii=False)[:1900])
+                  print('HOURLY FIELDS',list(records[0]) if records else None)
+          except Exception as e:
+              print('HOURLY ERROR',type(e).__name__,str(e)[:260])
+          PY

@@ -57,6 +57,30 @@ jobs:
           print("Rain today, mm:", observation.get("rain_today_mm"))
           print("Outside temperature, C:", observation.get("temperature_c"))
           PY
+      - name: Probe SIMAGRO public observed-data form (research only)
+        continue-on-error: true
+        run: python daily_rain_audit.py --probe-simagro
+      - name: Inspect unverified SIMAGRO HTML (diagnostic only; never ingest data)
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import requests, re, warnings, urllib3
+          from html.parser import HTMLParser
+          urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+          url='https://simagro.rs.gov.br/tabela-dados-observados'
+          try:
+              r=requests.get(url,timeout=(7,20),verify=False,headers={'User-Agent':'Mozilla/5.0'})
+              content=r.text
+              print('HTML diagnostic status',r.status_code,'bytes',len(content),'final_url',r.url)
+              print('HTML forms:',re.findall(r'<form[^>]{0,400}>',content,re.I)[:5])
+              print('HTML select labels:',re.findall(r'<select[^>]{0,400}>',content,re.I)[:20])
+              print('JS files:',re.findall(r'<script[^>]*src=["\x27]([^"\x27]+)',content,re.I)[-18:])
+              for term in ('SIMAGRORS064','Ajuricaba','fetch(','axios','DataTable','/api/','download','historico'):
+                  i=content.lower().find(term.lower())
+                  print('Context',term, 'position', i, re.sub(r'\s+',' ',content[max(0,i-150):i+250]) if i>=0 else '')
+          except Exception as e:
+              print('Research-only retrieval failed:',type(e).__name__,str(e)[:250])
+          PY
       - name: Install dashboard and browser dependencies
         run: |
           python -m pip install -r requirements.txt playwright
