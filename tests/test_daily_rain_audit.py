@@ -50,7 +50,7 @@ class DailyRainAuditTests(unittest.TestCase):
             path = Path(tmp) / "line26_daily.json"
             verified = {"date": "2026-12-01", "mm": 12.0,
                         "coverage": "24/24", "verified": True,
-                        "source": "WeatherLink v2 Historic"}
+                        "source": "WeatherLink v2 Historic (ISS)"}
             def put(day):
                 path.write_text(json.dumps({
                     "station": audit.STATION,
