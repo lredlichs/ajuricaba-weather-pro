@@ -8,8 +8,6 @@ on:
       - line26_simagro.py
       - tests/test_line26_simagro.py
       - .github/workflows/line26-simagro.yml
-  schedule:
-    - cron: '47 * * * *'
 
 permissions:
   contents: write
@@ -20,6 +18,8 @@ concurrency:
 
 jobs:
   collect:
+    # Paused: focus on current observations, no historical collection.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
