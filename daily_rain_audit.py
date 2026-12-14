@@ -1,4 +1,4 @@
-"""Daily 24-hour-lead rain audit for Ajuricaba/RS, since 2026-12-01.
+"""Daily 24-hour-lead rain audit for Ajuricaba/RS, since 2026-12-13.
 
 Forecasters: Open-Meteo Previous Runs, per-valid-hour series with a 24-hour
 lead-time offset (not a single initialization snapshot of the whole day).
@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
-START = date(2026, 12, 1)
+START = date(2026, 12, 13)
 TZ = "America/Sao_Paulo"
 STATION = "SIMAGRORS064-FETAG-LINHA 26"
 MODELS = {"icon_global": "ICON", "ncep_gfs_global": "GFS", "jma_gsm": "JMA"}
