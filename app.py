@@ -977,6 +977,32 @@ with analysis:
         audit["scores"] = {}
         audit["observation_status"] = {"station": "SIMAGRORS064-FETAG-LINHA 26"}
 
+    # Yesterday's forecast comparison can be INDICATIVE when the public
+    # near-midnight reading has not been verified by a complete historic archive.
+    yesterday_forecast = next((day for day in audit.get("days", [])
+                               if day.get("date") == yesterday), None)
+    if recorded and yesterday_forecast:
+        model_rain = yesterday_forecast.get("models", {})
+        values = {name: model_rain.get(name) for name in ("ICON", "GFS", "JMA")}
+        if all(isinstance(value, (int, float)) and pd.notna(value)
+               for value in values.values()):
+            error_mm = {name: abs(float(value) - float(recorded["mm"]))
+                        for name, value in values.items()}
+            smallest = min(error_mm.values())
+            winners = [name for name, error in error_mm.items()
+                       if abs(error - smallest) < 1e-8]
+            provisional = recorded.get("coverage") != "24/24" or recorded.get("verified") is not True
+            st.dataframe(pd.DataFrame([
+                {"Modelo": name, "Previsão (mm)": round(float(values[name]), 1),
+                 "Diferença (mm)": round(error_mm[name], 1)}
+                for name in ("ICON", "GFS", "JMA")
+            ]).sort_values(["Diferença (mm)", "Modelo"]), hide_index=True,
+                use_container_width=True)
+            st.caption(("Mais próximo (indicativo, não é acerto validado): " if provisional
+                        else "Mais próximo ontem: ") +
+                       (winners[0] if len(winners) == 1 else "Empate") +
+                       ". A comparação indicativa não altera o ranking oficial.")
+
     if not audit or audit.get("start_local") != "2026-12-01":
         st.info("Coleta histórica ainda não concluída. Nenhum resultado de acerto foi calculado.")
     else:
