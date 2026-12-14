@@ -930,7 +930,7 @@ def show_hourly_dialog(day):
 def render_model_ranking(data):
     scores = accuracy_ranking(data)
     if not scores:
-        html('<section class="wx-shell wx-model-ranking"><strong>Ranking de chuva · B843</strong>'
+        html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · B843</strong>'
              '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · JMA — aguardando o primeiro dia completo com previsão anterior.</div></section>')
         return
     cells = "".join(
@@ -939,7 +939,7 @@ def render_model_ranking(data):
         f'<small>{s["hits"]}/{s["days"]} acertos · erro {fmt(s["mae"]," mm",1)}</small></div>'
         for s in scores)
     note = " · amostra inicial" if scores[0]["days"] < 7 else ""
-    html('<section class="wx-shell wx-model-ranking"><strong>Ranking de chuva · B843</strong>'
+    html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · B843</strong>'
          '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px">'
          f'{cells}</div><div style="font-size:.75rem;margin-top:8px">Previsões do dia anterior · '
          f'{scores[0]["days"]} dias avaliados{note}</div></section>')
@@ -949,7 +949,6 @@ def render_comparison(data):
     st.subheader("Comparação diária de chuva")
     st.caption("Somente a B843 (INMET) define o ranking. Linha 26 é uma referência visual independente.")
     render_model_ranking(data)
-    scores = accuracy_ranking(data)
     st.caption("Acerto = erro absoluto de até 2 mm ou 20% da chuva real (o maior dos dois). "
                "Desempate: menor erro médio absoluto. Dias incompletos ou sem os três modelos ficam fora.")
     now = pd.Timestamp.now(tz="UTC")
