@@ -21,7 +21,7 @@ from line26_live import STATION_UUID, get_recent_observation
 from line26_public import STATION_LABEL, fetch_public
 
 TZ = "America/Sao_Paulo"
-START = date(2026, 12, 1)
+START = date(2026, 12, 13)
 OUT = Path("data/line26_daily.json")
 HISTORIC_API = f"https://api.weatherlink.com/v2/historic/{STATION_UUID}"
 ARCHIVE_TYPES = {3, 4, 7, 11, 24}
