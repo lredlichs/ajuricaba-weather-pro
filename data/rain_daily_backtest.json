@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "start_local": "2026-12-01",
-  "generated_utc": "2026-12-14T02:47:54.622059+00:00",
+  "generated_utc": "2026-12-14T02:49:44.882041+00:00",
   "method": "Open-Meteo Previous Runs: previous_day1, 24h de antecedência em cada hora válida",
   "time_basis": "Dia local 00:00-24:00 America/Sao_Paulo; precipitação termina na hora indicada",
   "observed_source_policy": "Somente pluviômetro local com 24/24 horas verificadas; nunca reanálise",
@@ -215,7 +215,9 @@
     }
   },
   "common_days": 0,
-  "retrieval_errors": {},
+  "retrieval_errors": {
+    "JMA": "2026-12-10 a 2026-12-12: HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+  },
   "available_models": {
     "ICON": 12,
     "GFS": 12,
@@ -225,7 +227,7 @@
   "observation_status": {
     "station": "INMET B843",
     "last_verified_rain_utc": "2026-11-30T23:00:00+00:00",
-    "station_checked_utc": "2026-12-14T02:47:43.066091+00:00",
+    "station_checked_utc": "2026-12-14T02:49:44.451896+00:00",
     "state": "Sem dados recentes",
     "api_status": "HTTP 204: resposta sem observações",
     "issues": []
