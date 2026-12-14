@@ -1,11 +1,11 @@
 {
-  "checked_utc": "2026-12-14T01:21:12.009781+00:00",
+  "checked_utc": "2026-12-14T15:58:48.154980+00:00",
   "source": "Defesa Civil RS - Historic GraphQL HOUR_1",
   "lookback_days": 3,
   "requests_ok": 6,
   "request_errors": [],
   "valid_hourly_blocks": 136,
-  "new_hourly_blocks": 136,
-  "latest_block_utc": "2026-12-14T00:00:00+00:00",
+  "new_hourly_blocks": 32,
+  "latest_block_utc": "2026-12-14T14:00:00+00:00",
   "status": "Sucesso"
 }
