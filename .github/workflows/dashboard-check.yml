@@ -9,6 +9,8 @@ on:
       - collect.py
       - tests/test_rain_model_display.py
       - line26_public.py
+      - line26_live.py
+      - test_line26_live.py
       - local_weather_display.py
       - test_local_weather_display.py
       - tests/check_dashboard_browser.py
@@ -36,18 +38,6 @@ jobs:
           python -m py_compile app.py collect.py engine.py operational.py sky.py line26_live.py line26_public.py local_weather_display.py rain_model_display.py
           python -m unittest -v test_local_weather_display.py test_line26_live.py tests/test_rain_model_display.py
           python -c "import tomllib; tomllib.load(open('.streamlit/config.toml', 'rb'))"
-      - name: Probe public Linha 26 data (non-blocking)
-        continue-on-error: true
-        run: |
-          python - <<'PY'
-          from line26_public import fetch_public
-          observation = fetch_public()
-          print("Public station:", observation.get("station"))
-          print("Fetch state:", observation.get("state"))
-          print("Observed local:", observation.get("observed_local"))
-          print("Rain today, mm:", observation.get("rain_today_mm"))
-          print("Outside temperature, C:", observation.get("temperature_c"))
-          PY
       - name: Install dashboard and browser dependencies
         run: |
           python -m pip install -r requirements.txt playwright
@@ -62,3 +52,41 @@ jobs:
           path: dashboard-screenshots/
           if-no-files-found: ignore
           retention-days: 7
+  live-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install observation dependencies
+        run: python -m pip install 'pandas>=2.2,<3' 'requests>=2.32,<3'
+      - name: Check Linha 26 and public WIS2 B843
+        run: |
+          python - <<'PY'
+          import json
+          import pandas as pd
+          import requests
+          from line26_public import fetch_public
+          print("LINHA26:", json.dumps(fetch_public(), ensure_ascii=False), flush=True)
+          # Public, documented WIS2 OGC endpoint, not the restricted INMET API.
+          now = pd.Timestamp.now(tz="UTC")
+          url = "https://wis2bra.inmet.gov.br/oapi/collections/urn:wmo:md:br-inmet:synop/items"
+          params = {"f": "json", "wigos_station_identifier": "0-76-0-4300208000000644", "limit": 100, "sortby": "-resultTime", "datetime": f"{(now-pd.Timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ')}/{now.strftime('%Y-%m-%dT%H:%M:%SZ')}"}
+          try:
+              r = requests.get(url, params=params, timeout=(8, 20), headers={"Accept": "application/geo+json, application/json", "User-Agent": "AjuricabaWeatherPRO/1.0 public observation verification"})
+              print("B843 WIS2 HTTP:", r.status_code, flush=True)
+              if r.ok:
+                  body = r.json()
+                  features = body.get("features", [])
+                  print("B843 WIS2 matches:", body.get("numberMatched"), "returned:", len(features), flush=True)
+                  for feat in features[:50]:
+                      p = feat.get("properties", {})
+                      if p.get("wigos_station_identifier") == params["wigos_station_identifier"]:
+                          print("B843 WIS2 observation:", json.dumps(p, ensure_ascii=False)[:1500], flush=True)
+                  if not features:
+                      print("B843 WIS2 no observation in last 3 hours", flush=True)
+          except (requests.RequestException, ValueError, TypeError) as exc:
+              print("B843 WIS2 unavailable:", str(exc)[:350], flush=True)
+          PY
