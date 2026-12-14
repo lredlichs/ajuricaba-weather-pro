@@ -8,7 +8,6 @@ from operational import MODELS, BASE_MODELS, POLICY_VERSION, collect_operational
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
 from collect import read_json, frame_payload
 from sky import collect_sky
-from station_live import read_observations
 from line26_live import get_recent_observation
 from line26_public import fetch_public
 from local_weather_display import local_observations
@@ -727,8 +726,7 @@ def _line26_public_cached():
 
 # No account needed; when the public station is absent, it simply stays unavailable.
 line26_public = _line26_public_cached()
-local_station_data = read_json(DATA / "station_latest.json")
-local_sources = local_observations(line26, line26_public, local_station_data, now=now)
+local_sources = local_observations(line26, line26_public, now=now)
 metrics = [("◉","Umidade",fmt(u24.iloc[0],"%")),
            ("↝","Vento",fmt(w24.iloc[0]," km/h")),
            ("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
@@ -920,50 +918,6 @@ def local_station_cards(rows):
         )
     return '<div class="wx-local-observation-grid" aria-label="Medições locais em Ajuricaba">' + ''.join(cards) + '</div>'
 
-def station_card(station,now,compact=False):
-    last=station.get("last_observed_utc")
-    try:
-        age=(now-pd.Timestamp(last))/H if last else np.inf
-    except (TypeError,ValueError):
-        age=np.inf
-    recent=0<=age<=3
-    delayed=3<age<=6
-    label="Medição recente" if recent else ("Medição atrasada" if delayed else "Sem dados recentes")
-    cls="wx-agree-high" if recent else ("wx-agree-mid" if delayed else "wx-agree-unknown")
-    values=station.get("latest",{})
-    rain=station.get("today_rain",{})
-    rain_current=rain.get("date")==now.tz_convert(TZ).strftime("%Y-%m-%d")
-    r=rain.get("mm") if rain_current and age<=6 else None
-    items=[("Temperatura",fmt(values.get("temperature_2m"),"°C",1)),
-           ("Umidade",fmt(values.get("relative_humidity_2m"),"%")),
-           ("Chuva hoje",fmt(r," mm",1)),
-           ("Vento",fmt(values.get("wind_speed_10m")," km/h",1)),
-           ("Rajadas",fmt(values.get("wind_gusts_10m")," km/h",1))]
-    if not last:
-        items=[(name,"—") for name,_ in items]
-    measure=f"Última medição: {localtime(last)}" if last else "Nenhuma medição recuperada"
-    if not recent and last:
-        measure += " · Valores históricos, não condição atual"
-    if compact and not recent:
-        short_measure=f"Última medição: {localtime(last)}" if last else "Aguardando medições do INMET"
-        return (f'<section class="wx-station wx-station-compact"><div class="wx-station-inline">'
-                f'<strong>Estação local · B843</strong><span>{escape(short_measure)} · Histórico na aba Estação</span></div>'
-                f'<span class="wx-station-state {cls}">● {label}</span></section>')
-    cells=''.join(f'<div class="wx-station-cell"><small>{name}</small><b>{value}</b></div>' for name,value in items)
-    check=station.get("generated_utc")
-    foot=f"Consulta: {localtime(check)}" if check else "Primeira coleta pendente"
-    if rain_current and rain.get("expected_hours",0):
-        foot+=f" · Chuva: {rain.get('valid_hours',0)}/{rain['expected_hours']} horas observadas"
-        if r is not None and rain.get("through_utc"):
-            foot+=f" até {pd.Timestamp(rain['through_utc']).tz_convert(TZ):%Hh}"
-    return (f'<section class="wx-station {"wx-station-stale" if not recent else ""}"><div class="wx-station-top"><div>'
-            f'<div class="wx-station-title">ESTAÇÃO LOCAL · INMET B843</div><div class="wx-station-sub">{escape(measure)}</div></div>'
-            f'<div class="wx-station-state {cls}">● {label}</div></div><div class="wx-station-grid">{cells}</div>'
-            f'<div class="wx-station-foot">{escape(foot)} · Observações horárias, não previsões.</div></section>')
-
-
-station_payload = local_station_data
-
 overview, analysis = st.tabs(["Previsão", "Acerto diário da chuva"])
 
 with overview:
@@ -979,17 +933,41 @@ with overview:
 
     st.markdown("**Medições locais · Ajuricaba**")
     html(local_station_cards(local_sources))
-    st.caption("Linha 26 e INMET B843: medições reais, quando disponíveis. "
-               "Previsão não é medição; horário e fonte aparecem em cada cartão.")
+    st.caption("Linha 26 (SIMAGRORS064): única estação observada. "
+               "Medições WeatherLink / Estações RS, com hora e origem. "
+               "Traço significa ausência de dados, não chuva zero.")
 
 with analysis:
     st.subheader("Acerto diário da chuva · Ajuricaba")
     st.caption("Desde 01/12/2026 · ICON, GFS e JMA · previsões com antecedência de "
                "24 horas por hora válida, de rodadas sucessivas (Previous Runs). "
                "Dia local: 00h–24h, horário de Brasília. "
-               "A comparação exige 24 horas de medição real da mesma estação local.")
+               "A comparação exige histórico de chuva completo da Linha 26.")
+
+    line26_history = read_json(DATA / "line26_daily.json")
+    if line26_history.get("station_uuid") != "2fd50acd-d02b-4b69-9214-0fa4de00f703":
+        line26_history = {}
+    yesterday = (now.tz_convert(TZ).date() - pd.Timedelta(days=1)).isoformat()
+    recorded = next((day for day in line26_history.get("days", [])
+                     if isinstance(day, dict) and day.get("date") == yesterday), None)
+    st.markdown("**Chuva de ontem · Linha 26**")
+    if recorded:
+        st.metric("Acumulado registrado (mm)", f"{recorded['mm']:.1f}")
+        if recorded.get("coverage") != "24/24" or recorded.get("verified") is not True:
+            st.warning("Registro parcial: captura próxima da meia-noite, mas o total "
+                       "das 24 horas não foi confirmado. Não entra no ranking.")
+        else:
+            st.caption("Total validado com histórico integral da Linha 26.")
+        st.caption(f"Dia: {yesterday} · Fonte: {recorded.get('source', '—')} · "
+                   f"Cobertura: {recorded.get('coverage', '—')}")
+    else:
+        st.info(f"Chuva observada em {yesterday}: sem registro diário "
+                "da Linha 26. Previsões continuam disponíveis.")
 
     audit = read_json(DATA / "rain_daily_backtest.json")
+    if audit.get("observation_status", {}).get("station") != "SIMAGRORS064-FETAG-LINHA 26":
+        audit = {}
+
     if not audit or audit.get("start_local") != "2026-12-01":
         st.info("Coleta histórica ainda não concluída. Nenhum resultado de acerto foi calculado.")
     else:
@@ -1027,9 +1005,8 @@ with analysis:
             observation_status = audit.get("observation_status", {})
             last_rain = observation_status.get("last_verified_rain_utc")
             if last_rain:
-                st.caption("Último registro horário de chuva disponível na B843: "
-                           f"{localtime(last_rain)}. Os dias posteriores aguardam "
-                           "medições locais completas.")
+                st.caption("Último registro de chuva verificado da Linha 26: "
+                           f"{localtime(last_rain)}.")
 
         table_rows = []
         for day in results:
@@ -1041,6 +1018,9 @@ with analysis:
                 "ICON (mm)": models.get("ICON"),
                 "GFS (mm)": models.get("GFS"),
                 "JMA (mm)": models.get("JMA"),
+                "Erro ICON (mm)": day.get("errors_mm", {}).get("ICON"),
+                "Erro GFS (mm)": day.get("errors_mm", {}).get("GFS"),
+                "Erro JMA (mm)": day.get("errors_mm", {}).get("JMA"),
                 "Mais próximo": (day.get("best") or
                                  ("Empate" if day.get("status") == "Comparável"
                                   and day.get("errors_mm") else "—")),
@@ -1050,7 +1030,8 @@ with analysis:
         st.markdown("**Comparativo dia a dia**")
         if table_rows:
             view = pd.DataFrame(table_rows).iloc[::-1].reset_index(drop=True)
-            rain_columns = ["Chuva real (mm)", "ICON (mm)", "GFS (mm)", "JMA (mm)"]
+            rain_columns = ["Chuva real (mm)", "ICON (mm)", "GFS (mm)", "JMA (mm)",
+                            "Erro ICON (mm)", "Erro GFS (mm)", "Erro JMA (mm)"]
             # Format only this display copy; the archive and scores stay numeric.
             for column_name in rain_columns:
                 view[column_name] = view[column_name].map(lambda value: fmt(value, dec=1))
@@ -1063,7 +1044,7 @@ with analysis:
                 for model, message in errors.items():
                     st.text(f"{model}: {message}")
         st.caption("Fonte da previsão: Open-Meteo Previous Runs. Observação: somente "
-                   "pluviômetro local verificado (INMET B843; outras fontes só após "
-                   "validação de identidade, horário e cobertura). Um traço indica dado ausente. "
+                   "histórico verificado da Linha 26, com dia completo. "
+                   "Capturas parciais não entram no ranking. Um traço indica dado ausente. "
                    "Empates não contam como vitória exclusiva. "
                    "As chuvas dos três modelos são mantidas separadas.")
