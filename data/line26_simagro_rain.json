@@ -290,6 +290,7 @@
     }
   ],
   "station_id": "001D0A71875F",
-  "collection_status": "Histórico inicial importado; coleta API ainda não validada",
-  "last_success_utc": null
+  "collection_status": "Consulta indisponível (SSLError) · arquivo preservado",
+  "last_success_utc": null,
+  "last_checked_utc": "2026-12-14T18:37:53.962763+00:00"
 }
