@@ -709,27 +709,6 @@ def _line26_public_cached():
 line26_public = _line26_public_cached()
 local_station_data = read_json(DATA / "station_latest.json")
 local_sources = local_observations(line26, line26_public, local_station_data, now=now)
-local_temp, local_temp_time = current_temperature(line26, now=now)
-if local_temp is not None:
-    local_temp_value = fmt(local_temp, " °C", 1)
-    local_temp_meta = "Medida em " + localtime(local_temp_time) + " · WeatherLink · até 30 min"
-    local_temp_class = "wx-local-temperature-value"
-elif line26_api_key and line26_api_secret:
-    local_temp_value = "Indisponível"
-    local_temp_meta = "Sem temperatura medida recente nesta consulta · " + str(line26.get("state", "indisponível"))
-    local_temp_class = "wx-local-temperature-value wx-unavailable"
-else:
-    local_temp_value = "Indisponível"
-    local_temp_meta = "WeatherLink direto não configurado; verificando dados públicos da Linha 26 abaixo"
-    local_temp_class = "wx-local-temperature-value wx-unavailable"
-
-local_temp_html = (
-    '<div class="wx-local-temperature" role="group" aria-label="Temperatura realmente medida na Linha 26">'
-    '<div><div class="wx-local-temperature-label">🌡️ Temperatura medida · Linha 26 (Ajuricaba)</div>'
-    f'<div class="wx-local-temperature-meta">{escape(local_temp_meta)}</div></div>'
-    f'<strong class="{local_temp_class}">{escape(local_temp_value)}</strong></div>'
-)
-
 metrics = [("💧","Chuva em 24h",fmt(rain24," mm",1)),("◉","Umidade",fmt(u24.iloc[0],"%")),
            ("↝","Vento",fmt(w24.iloc[0]," km/h")),("⇢","Rajada máx. 24h",fmt(gust24," km/h"))]
 metric_classes = ["wx-metric-rain","wx-metric-humidity","wx-metric-wind",
@@ -743,7 +722,7 @@ html(f'<section class="wx-shell"><div class="wx-head"><div>'
      f'<div class="wx-forecast-origin">Temperatura prevista · modelos · próxima hora</div>'
      f'<div class="wx-label">{escape(label)}</div>'
      f'<div class="wx-sub">Previsão {start:%d/%m às %Hh} · {fmt(low,"°")} / {fmt(high,"°")} em 24h</div></div></div>'
-     f'<div class="wx-metrics">{metrics_html}</div></div>{local_temp_html}{range_html}</section>')
+     f'<div class="wx-metrics">{metrics_html}</div></div>{range_html}</section>')
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
@@ -929,10 +908,7 @@ station_payload=local_station_data
 # Show verified same-day observations from both Ajuricaba stations.
 # Never substitute Panambi/Ijui or a forecast for a local rain measurement.
 html(local_station_cards(local_sources))
-# Keep INMET historical link in the Station tab but avoid duplicating the stale banner.
-if not any(row.get("rain_today_mm") is not None or row.get("temperature_c") is not None
-           for row in local_sources):
-    html(station_card(station_payload,now,compact=True))
+# Historic INMET observations remain accessible in the Estação tab; no duplicate home banner.
 
 overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
 with overview:
