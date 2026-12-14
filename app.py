@@ -736,10 +736,61 @@ local_sources = [
 ]
 # Observations and forecasts are deliberately separate in the main header.
 station = local_sources[0] if local_sources else {}
-station_time = localtime(station.get("timestamp"))
-station_temp = fmt(station.get("temperature_c"), "°C", 1)
-station_rain = fmt(station.get("rain_today_mm"), " mm", 1)
-station_humidity = fmt(station.get("humidity_pct"), "%")
+
+@st.cache_data(ttl=600, show_spinner=False)
+def b843_live():
+    try:
+        from station_live import fetch_recent, summarize
+        checked_now = pd.Timestamp.now(tz="UTC")
+        obs, status = fetch_recent(checked_now)
+        if not obs.empty:
+            result = summarize(obs, checked_now)
+            result["source"] = "API oficial INMET"
+            return result
+    except Exception:
+        pass
+    cached = read_json(DATA / "station_latest.json")
+    if cached.get("station") == "B843":
+        cached["source"] = "INMET · última coleta arquivada"
+        return cached
+    return {}
+
+b843 = b843_live()
+b843_time = b843.get("last_observed_utc")
+try:
+    stamp = pd.Timestamp(b843_time)
+    recent = pd.notna(stamp) and 0 <= (now-stamp).total_seconds() <= 10800
+except (ValueError, TypeError):
+    recent = False
+values = b843.get("latest", {}) if recent else {}
+rain = b843.get("today_rain", {})
+total = rain.get("mm") if (
+    recent and rain.get("date") == now.tz_convert(TZ).strftime("%Y-%m-%d")
+    and rain.get("valid_hours") == rain.get("expected_hours")
+) else None
+
+def station_card(name, timestamp, source, state, temp, rain, humidity, extra=""):
+    return (
+        f'<div style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
+        f'<div style="color:#91D9E9;font-weight:700">{escape(name)}</div>'
+        f'<div style="font-size:.78rem;opacity:.85">{escape(localtime(timestamp))}</div>'
+        f'<div style="font-size:clamp(1.8rem,4vw,2.7rem);font-weight:750;color:#7DD3FC;margin:8px 0">{fmt(temp,"°C",1)}</div>'
+        f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">'
+        f'<div><small>Chuva acumulada hoje</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
+        f'<div><small>Umidade real</small><div style="color:#6EE7B7;font-size:1.2rem;font-weight:700">{fmt(humidity,"%",0)}</div></div></div>'
+        f'{extra}<div style="font-size:.75rem;opacity:.85;margin-top:8px">{escape(source)} · {escape(state)}</div></div>'
+    )
+
+station_cards = station_card(
+    "Linha 26 · SIMAGRORS064", station.get("timestamp"),
+    station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
+    station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct")
+) + station_card(
+    "INMET · B843", b843_time, b843.get("source", "API INMET"),
+    "Leitura recente" if recent else "Sem leitura recente confirmada",
+    values.get("temperature_2m"), total, values.get("relative_humidity_2m"),
+    f'<div style="font-size:.78rem;margin-top:8px">Chuva última hora: {fmt(values.get("precipitation")," mm",1)} · Vento: {fmt(values.get("wind_speed_10m")," km/h",1)} · Rajada: {fmt(values.get("wind_gusts_10m")," km/h",1)}</div>'
+)
 today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
 # Precipitation timestamps mark the end of an hour. Exclude the current
 # partially elapsed hour, which would overlap the observed accumulation.
@@ -755,13 +806,8 @@ future_cells = "".join(
 )
 html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
      f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
-     f'<div style="color:#91D9E9;margin-top:10px">Condições reais · Linha 26</div></div>'
-     f'<div class="wx-update">{escape(station_time)}</div></div>'
-     f'<div style="font-size:clamp(2rem,5vw,3rem);font-weight:750;color:#7DD3FC;margin:10px 0">{station_temp}</div>'
-     f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">'
-     f'<div><small>Chuva acumulada hoje</small><div style="color:#7DD3FC;font-size:1.3rem;font-weight:700">{station_rain}</div></div>'
-     f'<div><small>Umidade real</small><div style="color:#6EE7B7;font-size:1.3rem;font-weight:700">{station_humidity}</div></div></div>'
-     f'<div style="font-size:.78rem;opacity:.8;margin-top:8px">{escape(station.get("source", "Estação indisponível"))} · {escape(station.get("state", "Sem leitura"))}</div>'
+     f'<div style="color:#91D9E9;margin-top:10px">Condições reais · estações locais</div></div></div>'
+     f'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
      f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
      f'<div style="font-weight:700;margin-bottom:12px">Chuva prevista para o restante do dia</div>'
      f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
