@@ -1004,8 +1004,10 @@ with analysis:
     )
     local_date = now.tz_convert(TZ).date().isoformat()
     rainfall_records = {}
+    rain_archives = {}
     for name, code, filename, color, origin in rain_sources:
         archive = read_json(DATA / filename)
+        rain_archives[code] = archive if archive.get("station_code") == code else {}
         records = {}
         if archive.get("station_code") == code:
             for entry in archive.get("days", []):
@@ -1025,7 +1027,11 @@ with analysis:
                         status = (f"{hours}/24 h" if isinstance(hours, int) else "Cobertura desconhecida")
                         partial = hours != 24
                     else:
-                        status = "Parcial na exportação" if partial else "Total publicado; cobertura não confirmada"
+                        count = entry.get("prec_data_count")
+                        if type(count) is int:
+                            status = f"{count}/96 amostras" + (" · parcial" if partial else "")
+                        else:
+                            status = "Parcial na exportação" if partial else "Total publicado; cobertura não confirmada"
                     records[key] = {"mm": amount, "partial": partial, "status": status}
                 except (KeyError, ValueError, TypeError, OverflowError):
                     continue
@@ -1055,8 +1061,14 @@ with analysis:
         rainy = str(sum(row["mm"] > 0 for row in month)) if month else "—"
         annual = sum(row["mm"] for row in year) if year else None
         coverage = f"{len(month)}/{len(keys)} datas com registro"
-        source_note = ("CSV manual · fechamento a confirmar" if code == "SIMAGRORS064"
-                       else "CSV manual · coleta automática suspensa")
+        if code == "SIMAGRORS064":
+            source_archive = rain_archives[code]
+            last_success = source_archive.get("last_success_utc")
+            source_note = ("API SIMAGRO · última consulta válida: " + localtime(last_success)
+                           if last_success else "Histórico importado · coleta API programada; ainda sem consulta validada")
+            source_note += " · " + str(source_archive.get("collection_status", "Sem diagnóstico"))
+        else:
+            source_note = "CSV manual · coleta automática suspensa"
         cards.append(
             f'<div style="min-width:0;border:1px solid #527089;border-radius:12px;padding:14px;background:#1c354b">'
             f'<div style="font-size:1.05rem;color:{color};font-weight:700">{name}</div>'
@@ -1066,9 +1078,9 @@ with analysis:
             f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px">'
             f'<div><small>Dias com chuva</small><div style="font-weight:700">{rainy}</div></div>'
             f'<div><small>Maior registro diário</small><div style="font-weight:700">{fmt(maximum, " mm", 1)}</div></div>'
-            f'<div><small>Registros no ano</small><div style="font-weight:700">{fmt(annual, " mm", 1)}</div></div>'
+            f'<div><small>Soma dos registros no ano</small><div style="font-weight:700">{fmt(annual, " mm", 1)}</div></div>'
             f'<div><small>Cobertura por data</small><div style="font-weight:700">{coverage}</div></div></div>'
-            f'<div style="font-size:.72rem;opacity:.85;margin-top:10px">{source_note}</div></div>'
+            f'<div style="font-size:.72rem;opacity:.85;margin-top:10px">{escape(source_note)}</div></div>'
         )
     html('<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px;color:#e8eef5">'
          + "".join(cards) + '</div>')
@@ -1128,8 +1140,9 @@ with analysis:
                            mime="text/csv", key="line26_rain_csv")
     st.caption("* Registro parcial. — Sem dado. Totais somam apenas registros disponíveis. "
                "B843: dia local (00h–24h), com número de horas válidas. "
-               "Linha 26: datas originais do SIMAGRO; cobertura horária e fechamento ainda não confirmados. "
-               "Os dados são importados manualmente, não entram no ranking e não reativam a coleta INMET.")
+               "Linha 26: API SIMAGRO com coleta programada por hora; 96 amostras é uma referência observada, "
+               "não uma confirmação do fechamento diário local. Os registros importados ou coletados nessa API "
+               "ainda não entram no ranking. INMET: importação manual, coleta automática suspensa.")
     st.divider()
 
     st.subheader("Acerto diário da chuva · Ajuricaba")
