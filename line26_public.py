@@ -128,7 +128,7 @@ def parse_page(html, now=None):
         if stamp.date() != now.tz_convert(TZ).date():
             result["state"] = "Sem leitura de hoje"
             return result
-        match_rain = re.search(r"\bChuva\b.{0,20}?\b(\d+(?:[.,]\d+)?)\s*mm/dia\b", block, re.I)
+        match_rain = re.search(r"\bChuva\s*🌧️?\s*(\d+(?:[.,]\d+)?)\s*mm/dia\b", block, re.I)
         rain = _value(match_rain.group(1), maximum=1000) if match_rain else None
         result["rain_today_mm"] = round(rain, 2) if rain is not None else None
         # Only the first temperature directly after the validated station name
