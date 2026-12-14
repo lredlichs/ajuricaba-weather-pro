@@ -1,104 +1,95 @@
-"""Seven-model operational policy, isolated from five-model historical calibration.
-The UKMO/JMA additions are provisional, chosen on retrospective evidence only.
+"""Operational forecast using only ICON, GFS and JMA for Ajuricaba.
+
+Past multi-model calibration and research artifacts remain available to audit,
+but MUST NOT be applied to the new 3-model selection. A missing measurement or
+forecast never becomes a fabricated zero. These three centers are not yet
+proven to be the most accurate across all local weather events.
 """
 from concurrent.futures import ThreadPoolExecutor, as_completed
+
 import numpy as np
 import pandas as pd
-from engine import (MODELS as BASE_MODELS, VARIABLES, LIMITS, LEADS,
-                    fetch_model, forecast as base_forecast)
 
-UKMO="ukmo_global_deterministic_10km"
-JMA="jma_gsm"
-MODELS={**BASE_MODELS,UKMO:("UK Met Office Global","UKMO"),JMA:("JMA GSM","JMA")}
-POLICY_VERSION="v3-seven-selective"
-# Reuse existing lead bands; <12h and >168h remain on the original consensus.
-SPECIALISTS={
-    "temperature_2m":(UKMO,(1,)),
-    "relative_humidity_2m":(UKMO,(1,)),
-    "wind_speed_10m":(JMA,(1,3,5,7)),
-    "wind_gusts_10m":(UKMO,(1,3,5)),
+from engine import VARIABLES, LIMITS, fetch_model
+
+ICON = "icon_global"
+GFS = "ncep_gfs_global"
+JMA = "jma_gsm"
+
+# All three are independent operational sources, each counted once.
+BASE_MODELS = (ICON, GFS, JMA)
+MODELS = {
+    ICON: ("DWD ICON", "DWD"),
+    GFS: ("NOAA GFS", "NOAA"),
+    JMA: ("JMA GSM", "JMA"),
 }
-SPECIALIST_LABELS={
-    UKMO:"UKMO",JMA:"JMA",
-}
+SPECIALISTS = {}
+POLICY_VERSION = "v4-icon-gfs-jma"
 
 
 def collect_operational_models():
-    data,errors={},{}
+    """Only collect the three models selected by the user."""
+    data, errors = {}, {}
     with ThreadPoolExecutor(max_workers=3) as pool:
-        jobs={pool.submit(fetch_model,m):m for m in MODELS}
-        for job in as_completed(jobs):
-            m=jobs[job]
+        pending = {pool.submit(fetch_model, name): name for name in MODELS}
+        for task in as_completed(pending):
+            name = pending[task]
             try:
-                df,warnings=job.result()
-                if not df.empty and df.notna().any().any():
-                    data[m]=df
+                frame, warnings = task.result()
+                if frame.empty or not frame.notna().any().any():
+                    errors[name] = "Sem dados válidos"
                 else:
-                    errors[m]="Sem dados válidos"
+                    data[name] = frame
                 if warnings:
-                    errors[m]="; ".join(warnings)
-            except Exception as e:
-                errors[m]=str(e)
-    return data,errors
+                    errors[name] = "; ".join(warnings)
+            except Exception as exc:
+                errors[name] = str(exc)[:250]
+    return data, errors
 
 
-def family_frame(x):
-    families=sorted({MODELS[m][1] for m in x})
-    return pd.DataFrame({f:x[[m for m in x if MODELS[m][1]==f]].mean(axis=1)
-                         for f in families},index=x.index)
+def forecast(data, calibration=None, now=None):
+    """Mean of the available ICON, GFS and JMA forecasts; no old model weights.
 
-
-def forecast(data,calibration=None,now=None):
-    """Keep original calibration/precipitation. Add specialists on tested lead bands.
-    Raw comparison matrices retain all models; min/max/count refer to eligible raw sources.
-    Existing approved historical adjustment has priority over a provisional addition.
+    Preserve the historical forecast schema for the Streamlit dashboard, but
+    label values as a raw 3-model mean, NOT a calibrated probability. Physical
+    limits and missing-data checks are applied independently to each variable.
     """
-    now=pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
-    original={m:df for m,df in data.items() if m in BASE_MODELS}
-    out,matrices=base_forecast(original,calibration,now)
-    for v in VARIABLES:
-        raw=pd.DataFrame({m:df[v] for m,df in data.items()
-                          if m in MODELS and v in df}).sort_index()
+    now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
+    now = now.tz_localize("UTC") if now.tzinfo is None else now.tz_convert("UTC")
+    result, comparisons = {}, {}
+    for variable in VARIABLES:
+        raw = pd.DataFrame({
+            name: data[name][variable]
+            for name in MODELS if name in data and variable in data[name]
+        }).sort_index()
         if raw.empty:
             continue
-        raw=raw.loc[raw.index>=now.ceil("h")]
-        lo,hi=LIMITS[v]
-        raw=raw.where(raw.ge(lo)&raw.le(hi))
+        raw = raw.loc[raw.index >= now.ceil("h")]
         if raw.empty:
             continue
-        matrices[v]=raw
-        if v not in out:
-            # Do not invent a consensus from a candidate alone.
-            continue
-        f=out[v]
-        f["specialist"]=""
-        plan=SPECIALISTS.get(v)
-        if not plan:
-            continue
-        candidate,leads=plan
-        if candidate not in raw:
-            continue
-        x=raw.reindex(f.index).reindex(columns=list(BASE_MODELS)+[candidate])
-        fam=family_frame(x)
-        hours=np.asarray((f.index-now).total_seconds()/3600)
-        nearest=np.asarray(LEADS)[np.argmin(np.abs(hours[:,None]-np.asarray(LEADS)[None,:]*24),axis=1)]
-        eligible=((hours>=12)&(hours<=168)&np.isin(nearest,leads)&
-                  x[candidate].notna().to_numpy()&
-                  (f["families"].to_numpy()>=2)&
-                  ~f["status"].eq("Ajuste histórico").to_numpy())
-        if not eligible.any():
-            continue
-        f.loc[eligible,"consensus"]=fam.mean(axis=1).loc[eligible]
-        f.loc[eligible,"minimum"]=x.min(axis=1).loc[eligible]
-        f.loc[eligible,"maximum"]=x.max(axis=1).loc[eligible]
-        f.loc[eligible,"models"]=x.notna().sum(axis=1).loc[eligible]
-        f.loc[eligible,"families"]=fam.notna().sum(axis=1).loc[eligible]
-        f.loc[eligible,"specialist"]=candidate
-        f.loc[eligible,"status"]="Consenso especializado provisório"
-    return out,matrices
+        low, high = LIMITS[variable]
+        raw = raw.where(raw.ge(low) & raw.le(high))
+        raw.index.name = "time"
+        comparisons[variable] = raw
+        valid = raw.notna().sum(axis=1)
+        frame = pd.DataFrame(index=raw.index)
+        frame["consensus"] = raw.mean(axis=1).where(valid.gt(0))
+        frame["minimum"] = raw.min(axis=1)
+        frame["maximum"] = raw.max(axis=1)
+        frame["models"] = valid
+        frame["families"] = valid
+        frame["status"] = np.where(
+            valid.eq(3), "Média de ICON, GFS e JMA",
+            np.where(valid.gt(0), "Dados parciais - menos de 3 modelos",
+                     "Sem dados meteorológicos disponíveis"),
+        )
+        frame["rain_probability"] = np.nan
+        frame["calibration_lead"] = np.nan
+        frame["specialist"] = ""
+        result[variable] = frame
+    return result, comparisons
 
 
 def specialist_usage(output):
-    return {v:{m:int(f["specialist"].eq(m).sum()) for m in (UKMO,JMA)
-               if "specialist" in f and f["specialist"].eq(m).any()}
-            for v,f in output.items()}
+    """No specialist augmentation is used in the selected 3-model policy."""
+    return {}
