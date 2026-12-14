@@ -57,7 +57,10 @@ jobs:
           print("Rain today, mm:", observation.get("rain_today_mm"))
           print("Outside temperature, C:", observation.get("temperature_c"))
           PY
-      - name: Probe SIMAGRO public observed-data form (research only)\n        continue-on-error: true\n        run: python daily_rain_audit.py --probe-simagro\n      - name: Install dashboard and browser dependencies
+      - name: Probe SIMAGRO public observed-data form (research only)
+        continue-on-error: true
+        run: python daily_rain_audit.py --probe-simagro
+      - name: Install dashboard and browser dependencies
         run: |
           python -m pip install -r requirements.txt playwright
           python -m playwright install --with-deps chromium
