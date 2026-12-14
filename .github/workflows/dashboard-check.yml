@@ -35,6 +35,18 @@ jobs:
           python -m py_compile app.py forecast_attention.py test_forecast_attention.py line26_public.py local_weather_display.py test_local_weather_display.py
           python -m unittest -v test_forecast_attention.py test_local_weather_display.py
           python -c "import tomllib; tomllib.load(open('.streamlit/config.toml', 'rb'))"
+      - name: Probe public Linha 26 data (non-blocking)
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          from line26_public import fetch_public
+          observation = fetch_public()
+          print("Public station:", observation.get("station"))
+          print("Fetch state:", observation.get("state"))
+          print("Observed local:", observation.get("observed_local"))
+          print("Rain today, mm:", observation.get("rain_today_mm"))
+          print("Outside temperature, C:", observation.get("temperature_c"))
+          PY
       - name: Install dashboard and browser dependencies
         run: |
           python -m pip install -r requirements.txt playwright
