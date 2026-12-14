@@ -3,9 +3,8 @@ import numpy as np
 from html import escape
 import pandas as pd
 import streamlit as st
-from streamlit.components.v1 import html as component_html, iframe as component_iframe
 from engine import VARIABLES, TZ, LAT, LON, ELEV
-from operational import MODELS, BASE_MODELS, SPECIALISTS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
+from operational import MODELS, BASE_MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from collect import read_json, frame_payload
 from sky import collect_sky
 from station_live import read_observations
@@ -20,11 +19,7 @@ except ImportError:
     def current_temperature(observation, now=None):
         """Compatibility fallback: do not fabricate a station reading."""
         return None, None
-from defesa_rs_live import get_nearby
-from regional_rain_context import regional_references
 from forecast_attention import evaluate_attention
-from regional_rain_archive import recent_history, read_json as read_regional_json
-from regional_hourly_history import recent_history as recent_hourly_rain, daily_coverage as hourly_rain_coverage
 
 st.set_page_config(page_title="Ajuricaba Weather PRO", page_icon="🌦️", layout="wide")
 DATA = Path("data")
@@ -556,7 +551,7 @@ if not usable(payload) or payload.get("policy_version") != POLICY_VERSION or now
                 payload = fresh
         except Exception:
             st.warning("Consulta ao vivo indisponível. Tentando usar a última coleta.")
-if not usable(payload):
+if not usable(payload) or payload.get("policy_version") != POLICY_VERSION:
     st.title("Ajuricaba Weather PRO")
     st.error("Ainda não há previsões válidas disponíveis.")
     with st.expander("Diagnóstico"):
@@ -655,41 +650,10 @@ def period_symbol(first,stop):
 cloud_now,day_now = sky_interval(start,1)
 kind,label = sky_kind(r24.iloc[0],r24.iloc[0],cloud_now,day_now)
 icon = symbol(kind,label)
-rm24 = matrix["precipitation"].reindex(index=r24.index,columns=list(BASE_MODELS))
-totals24 = rm24.sum(min_count=24).dropna()
-family_totals = {}
-for m,total in totals24.items():
-    if m in MODELS:
-        family_totals.setdefault(MODELS[m][1],[]).append(float(total))
-family_amounts = pd.Series({family:float(np.mean(values)) for family,values in family_totals.items()},dtype=float)
-agree_label,agree_class,agree_n = agreement(family_amounts if age <= 8 else pd.Series(dtype=float))
-centros_usados = sorted(family_amounts.index) if age <= 8 else []
-centros_explicacao = ", ".join(centros_usados) if centros_usados else "nenhum centro com dados completos"
-agree_tip = ("Comparamos a chuva prevista para 24h entre centros de previsão: "
-             + centros_explicacao + ". O ECMWF reúne IFS e AIFS e conta como um centro. "
-             "UKMO e JMA são usados em outras variáveis, não nesta concordância. "
-             "São necessários 3 centros com dados completos. "
-             "Alta: diferença até 5 mm ou metade da mediana; "
-             "moderada: até 15 mm ou a mediana; baixa: acima disso. "
-             "Não representa probabilidade de acerto.")
-centros_label = (f"{agree_n} centro de previsão" if agree_n == 1
-                 else f"{agree_n} centros de previsão" if agree_n > 1
-                 else "sem centros com dados completos")
-agree_html = (f'<span class="wx-agreement {agree_class}" title="{escape(agree_tip)}">'
-              f'<span class="wx-agreement-dot"></span>Concordância da chuva: <b>{agree_label}</b> · {centros_label}</span>')
-if len(totals24) >= 2:
-    rmin,rmax = totals24.min(),totals24.max()
-    cls = "wx-range wx-warn" if agree_label == "Baixa" else "wx-range"
-    range_html = (f'<div class="{cls}">{agree_html}'
-                  f'<span title="Menor e maior acumulado bruto individual; não é intervalo de confiança">Faixa das fontes de chuva: '
-                  f'<strong>{fmt(rmin,"",1)}–{fmt(rmax," mm",1)}</strong></span></div>')
-else:
-    range_html = f'<div class="wx-range">{agree_html}<span>Faixa indisponível</span></div>'
-active_count = len(set(payload.get("models",[])).intersection(MODELS))
-policy_live = payload.get("policy_version")==POLICY_VERSION
-policy_tip = "UKMO: temperatura, umidade e rajadas; JMA: vento. Uso seletivo por antecedência, baseado no backtest; chuva mantém as fontes originais. Validação prospectiva em andamento."
-source_html = (f'<div class="wx-source-line"><span class="wx-count {"wx-sources-ok" if active_count == 7 and age <= 8 else "wx-sources-partial"}">{active_count}/7 fontes coletadas</span>'
-               f'<span class="wx-count wx-trial" title="{escape(policy_tip)}">{"Uso seletivo" if policy_live else "Coleta anterior"}</span></div>')
+active_count = len(set(payload.get("models", [])).intersection(MODELS))
+source_html = (f'<span class="wx-count {"wx-sources-ok" if active_count == 3 and age <= 8 else "wx-sources-partial"}">'
+               f'{active_count}/3 modelos: ICON · GFS · JMA</span>')
+range_html = ""
 
 # Local measurements are queried independently of the modeled forecast.
 # WeatherLink access requires station permissions and secrets; never invent a reading.
@@ -727,10 +691,10 @@ metric_classes = ["wx-metric-rain","wx-metric-humidity","wx-metric-wind",
 metrics_html = ''.join(f'<div class="wx-metric {metric_classes[i]}"><span class="wx-metric-icon">{ic}</span><div><small>{k}</small><b class="{rain_class(rain24) if i == 0 else ("wx-missing-value" if v=="—" else "")}">{v}</b></div></div>'
                        for i,(ic,k,v) in enumerate(metrics))
 html(f'<section class="wx-shell"><div class="wx-head"><div>'
-     f'<div class="wx-brand">WEATHER PRO · MULTIMODELOS</div><div class="wx-city">Ajuricaba / RS</div></div>'
+     f'<div class="wx-brand">WEATHER PRO · ICON + GFS + JMA</div><div class="wx-city">Ajuricaba / RS</div></div>'
      f'<div class="wx-update">Coleta {localtime(generated)} · Brasília{source_html}</div></div>'
      f'<div class="wx-overview"><div class="wx-now">{icon}<div><div class="wx-temp {temperature_class(t24.iloc[0])}">{fmt(t24.iloc[0],"°C")}</div>'
-     f'<div class="wx-forecast-origin">Temperatura prevista · modelos · próxima hora</div>'
+     f'<div class="wx-forecast-origin">Temperatura prevista · ICON, GFS e JMA · próxima hora</div>'
      f'<div class="wx-label">{escape(label)}</div>'
      f'<div class="wx-sub">Previsão {start:%d/%m às %Hh} · {fmt(low,"°")} / {fmt(high,"°")} em 24h</div></div></div>'
      f'<div class="wx-metrics">{metrics_html}</div></div>{range_html}</section>')
@@ -915,466 +879,136 @@ def station_card(station,now,compact=False):
             f'<div class="wx-station-foot">{escape(foot)} · Observações horárias, não previsões.</div></section>')
 
 
-station_payload=local_station_data
-# Show verified same-day observations from both Ajuricaba stations.
-# Never substitute Panambi/Ijui or a forecast for a local rain measurement.
-html(local_station_cards(local_sources))
-# Historic INMET observations remain accessible in the Estação tab; no duplicate home banner.
+station_payload = local_station_data
 
-overview, summary, hourly, compare, audit, station_tab = st.tabs(["Previsão", "Análise", "Gráficos", "Modelos", "Precisão", "Estação"])
+overview, analysis = st.tabs(["Previsão", "Análises e comparação"])
+
 with overview:
     html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
-         '<span>Chuva prevista em mm · toque no dia para ver os horários</span></div>')
+         '<span>Chuva prevista em mm · toque em um dia para ver os horários</span></div>')
     html(daily_table())
-    st.caption("Acumulados de chuva previstos (não medidos). Toque no dia para ver cada período e hora. Hoje inclui somente as horas futuras.")
-
+    st.caption("Previsão experimental de ICON, GFS e JMA. Hoje inclui apenas as horas futuras. "
+               "Toque em um dia para ver a chuva prevista por período e por hora.")
     requested_day = st.query_params.get("dia", "")
     selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
     if selected_day is not None:
         show_hourly_dialog(selected_day)
-    # Keep complementary sky diagnostics out of the compact first view.
-    if sky_errors:
-        with st.expander("Informações complementares da nebulosidade"):
-            st.caption("Nebulosidade estimada não representa medição em Ajuricaba nem altera os modelos de chuva.")
-            st.json(sky_errors)
 
-    html('<div class="wx-radar-header"><b>Radar meteorológico · Windy</b><span>Ajuricaba/RS · imagens de chuva</span></div>')
-    radar_source = st.radio("Radar", ["Windy", "RainViewer"], key="home_radar_source",
-                            horizontal=True, label_visibility="collapsed")
-    if radar_source == "Windy":
-        windy_embed = ("https://embed.windy.com/embed2.html"
-                       "?lat=-28.2208&lon=-53.6736&detailLat=-28.2208&detailLon=-53.6736"
-                       "&width=960&height=520&zoom=8&level=surface&overlay=radar&product=radar"
-                       "&menu=&message=&marker=true&calendar=now&pressure=&type=map"
-                       "&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1")
-        component_iframe(windy_embed, height=490, scrolling=False)
-        st.caption("Radar Windy incorporado, centrado em Ajuricaba. A cobertura e o período exibidos são definidos pelo Windy.")
-    else:
-        try:
-            map_html = (Path(__file__).resolve().parent / "radar.html").read_text(encoding="utf-8")
-            component_html(map_html, height=560, scrolling=False)
-        except OSError:
-            st.warning("Mapa RainViewer indisponível.")
-    st.markdown("[Abrir Windy completo e seus alertas](https://www.windy.com/-Weather-radar-radar?radar,-28.221,-53.674,8)"
-                " · [RainViewer](https://www.rainviewer.com/)")
-    st.caption("O radar é uma observação regional, não uma previsão de milímetros. Ausência de ecos não garante ausência de chuva.")
-    st.markdown("**Atenção para as próximas 24 horas**")
-    attention = evaluate_attention(
-        r24.tolist(), g24.tolist(), age
-    )
-    if attention["status"] == "atenção":
-        for signal in attention["signals"]:
-            st.warning(f"**{signal['label']}:** {fmt(signal['value'], '', 1)} {signal['unit']} (previsão experimental)")
-    elif attention["status"] == "sem_limite_atingido":
-        st.info("Nenhum limite experimental atingido nos dados disponíveis. Isso não significa ausência de risco.")
-    else:
-        st.info("Avisos experimentais indisponíveis: previsão desatualizada ou incompleta.")
-    st.caption("Estes são sinais do nosso algoritmo, NÃO notificações do Windy nem avisos oficiais."
-               " Critérios: 15 mm em 6h, 35 mm em 24h ou rajadas de 60 km/h.")
-    st.markdown("[Consultar meus alertas no Windy](https://www.windy.com/)"
-                " · [Avisos oficiais INMET](https://alertas2.inmet.gov.br/)"
-                " · [Defesa Civil RS](https://www.defesacivil.rs.gov.br/)")
+    st.markdown("**Medições locais · Ajuricaba**")
+    html(local_station_cards(local_sources))
+    st.caption("Linha 26 e INMET B843: medições reais, quando disponíveis. "
+               "Previsão não é medição; horário e fonte aparecem em cada cartão.")
 
+with analysis:
+    st.subheader("Análises e comparação · Ajuricaba")
+    st.caption("Somente ICON, GFS e JMA compõem a previsão atual. "
+               "Os estudos anteriores permanecem disponíveis como histórico, "
+               "mas seus pesos antigos não são aplicados aos três modelos.")
 
-with summary:
-    st.subheader("Chuva regional observada × previsão de Ajuricaba")
-    st.caption("Comparação de contexto: sensores de outros municípios observam horas passadas; a previsão abaixo representa horas futuras em Ajuricaba. Não é medição local nem avaliação direta de acerto.")
-    recent_three = interval(R, start, 3, rain=True)
-    future_rain = stat(recent_three, "sum")
-    st.metric("Previsão Ajuricaba · próximas 3 horas completas",
-              fmt(future_rain, " mm", 1))
-    if st.toggle("Consultar Panambi e Ijuí agora", key="regional_rain_enabled"):
-        @st.cache_data(ttl=300, show_spinner=False)
-        def _regional_rain_cached():
-            return get_nearby()
-        region_report = _regional_rain_cached()
-        references = regional_references(region_report, now=pd.Timestamp.now(tz="UTC"))
-        for city_ref in references:
-            with st.container(border=True):
-                col1, col2 = st.columns([3, 2])
-                with col1:
-                    st.write(f"**{city_ref['city']} · {city_ref['code']}**")
-                    distance = city_ref.get("distance_km")
-                    distance_str = fmt(distance, " km", 1) if distance is not None else "distância indisponível"
-                    st.caption(f"Distância até Ajuricaba: {distance_str} · {city_ref['state']}")
-                    if city_ref.get("observed_local"):
-                        st.caption("Leitura: " + localtime(city_ref["observed_local"]))
-                with col2:
-                    st.metric("Chuva observada · última hora",
-                              fmt(city_ref.get("rain_1h_mm"), " mm", 1))
-                    st.caption("Últimas 3 horas: " + fmt(city_ref.get("rain_3h_mm"), " mm", 1))
-        st.caption("Somente leituras recentes e homologadas são quantificadas. Traço (—) significa sem medição válida, nunca 0 mm. Consulta externa em cache de 5 minutos.")
-        if region_report.get("state") != "Consulta realizada":
-            st.warning("Fonte regional indisponível: " + region_report.get("state", "Sem diagnóstico"))
-    else:
-        st.info("Ative a consulta para visualizar chuva realmente medida em Panambi e Ijuí. Não são sensores instalados em Ajuricaba.")
-    st.subheader("Chuva regional · histórico instrumental")
-    st.caption("Estações de Panambi e Ijuí; os volumes horários medidos NÃO são medições de Ajuricaba. Fonte: Defesa Civil RS.")
-    regional_days = st.selectbox("Período do histórico regional", [1, 3, 7, 30], index=2,
-                                format_func=lambda value: f"Últimos {value} dia(s)",
-                                key="regional_history_days")
-    regional_hourly_status = read_regional_json(DATA / "regional_hourly_status.json")
-    regional_archived = recent_hourly_rain(root=DATA / "regional_hourly",
-                                          days=regional_days,
-                                          now=pd.Timestamp.now(tz="UTC"))
-    if regional_hourly_status:
-        st.caption("Consulta histórica: " + localtime(regional_hourly_status.get("checked_utc"))
-                   + " · " + str(regional_hourly_status.get("status", "Indisponível"))
-                   + " · leituras horárias válidas: " + str(regional_hourly_status.get("valid_hourly_blocks", 0)))
-        if regional_hourly_status.get("request_errors"):
-            st.warning("Algumas consultas históricas falharam; os períodos sem medição permanecem ausentes.")
-    if regional_archived:
-        hourly_df = pd.DataFrame(regional_archived)
-        hourly_df = hourly_df.rename(columns={"time": "Hora", "city": "Estação",
-                                              "rain_hour_mm": "Chuva horária medida (mm)",
-                                              "station_code": "Código"})
-        st.dataframe(hourly_df.sort_values("Hora", ascending=False), hide_index=True, use_container_width=True)
-        st.caption("Cada valor é o acumulado de um único bloco de uma hora. Não há preenchimento artificial de lacunas.")
-        coverage = pd.DataFrame(hourly_rain_coverage(regional_archived))
-        if not coverage.empty:
-            coverage = coverage.rename(columns={"city": "Estação", "date_local": "Dia",
-                                                 "observed_hours": "Horas medidas",
-                                                 "rain_day_mm": "Chuva diária (mm)",
-                                                 "coverage": "Cobertura"})
-            st.dataframe(coverage, hide_index=True, use_container_width=True)
-            st.caption("Total diário aparece apenas com 24 horas medidas; dias incompletos ficam sem total.")
-    else:
-        st.info("Histórico por hora ainda indisponível. As consultas anteriores de acumulado móvel não são somadas.")
-        rolling = recent_history(root=DATA / "regional_observations",
-                                 days=regional_days, now=pd.Timestamp.now(tz="UTC"))
-        if rolling:
-            st.dataframe(pd.DataFrame(rolling).rename(columns={
-                "time": "Horário", "city": "Estação", "station_code": "Código",
-                "rain_1h_mm": "Chuva na última hora (mm)"}),
-                hide_index=True, use_container_width=True)
-            st.caption("Leituras pontuais com janela móvel de 1h. Não somar para estimar chuva diária.")
-    st.divider()
-    if pd.notna(rain24):
-        wet = r24[r24 >= .2]
-        st.write(f"**Chuva estimada nas próximas 24h completas:** {fmt(rain24,' mm',1)}.")
-        if len(wet):
-            st.write(f"Primeira e última hora com chuva indicada: {(wet.index[0]-H):%d/%m %Hh} a {wet.index[-1]:%d/%m %Hh} (pode haver interrupções).")
-            st.write(f"Pico de chuva estimado: {fmt(wet.max(),' mm',1)} na hora encerrada às {wet.idxmax():%d/%m %Hh}.")
-        else:
-            st.write("Nenhuma hora com chuva estimada de pelo menos 0,2 mm. Chuva localizada não está descartada.")
-    else:
-        st.info("Cobertura insuficiente para estimar o acumulado das próximas 24h.")
-    rm = matrix["precipitation"].reindex(index=r24.index,columns=list(BASE_MODELS))
-    totals = rm.sum(min_count=24).dropna()
-    if len(totals) >= 2:
-        st.write(f"Acumulados dos modelos: **{fmt(totals.min(),' mm',1)} a {fmt(totals.max(),' mm',1)}**. É uma faixa de divergência, não um intervalo de confiança.")
-    if g24.notna().any() and g24.max() >= 60:
-        st.warning("Rajadas elevadas previstas. Consulte os avisos oficiais. Ainda não há previsão específica de tempestades severas.")
-    method = column(R,"status").reindex(r24.index)
-    st.caption(f"Horas de chuva com ajuste histórico: {int(method.eq('Ajuste histórico').sum())}/24.")
-    if payload.get("policy_version")==POLICY_VERSION:
-        st.caption("Sete fontes coletadas. UKMO e JMA incorporados provisoriamente por variável e prazo; precipitação mantém a configuração original.")
-        usage = payload.get("specialist_usage",{})
-        used = [{"Variável":VARIABLES.get(v,v),"Modelo":MODELS.get(m,(m,))[0],"Horas de contribuição":n}
-                for v,models in usage.items() for m,n in models.items()]
-        if used:
-            st.dataframe(pd.DataFrame(used),hide_index=True,use_container_width=True)
-    st.info("A previsão é experimental. Ajustes históricos não garantem desempenho futuro; divergência entre modelos não equivale a probabilidade.")
-
-with hourly:
-    v = st.selectbox("Variável",list(VARIABLES),format_func=VARIABLES.get,key="hourly")
-    hours = st.slider("Horas à frente",24,168,72,24)
-    rain = v == "precipitation"
-    idx = pd.date_range(start+(H if rain else pd.Timedelta(0)),periods=hours,freq="h")
-    subset = f[v].reindex(idx)
-    plot = subset.reindex(columns=["consensus","minimum","maximum"]).rename(columns={"consensus":"Consenso","minimum":"Menor modelo bruto","maximum":"Maior modelo bruto"})
-    if plot["Consenso"].notna().any():
+    st.markdown("**Previsão horária**")
+    variable = st.selectbox("Variável", list(VARIABLES), format_func=VARIABLES.get,
+                            key="analysis_variable")
+    horizon = st.slider("Período à frente (horas)", 24, 168, 72, 24,
+                        key="analysis_horizon")
+    rain = variable == "precipitation"
+    index = pd.date_range(start + (H if rain else pd.Timedelta(0)),
+                          periods=horizon, freq="h")
+    individual = matrix[variable].reindex(index).reindex(columns=list(MODELS))
+    individual = individual.rename(columns={key: item[0] for key, item in MODELS.items()})
+    individual["Média dos modelos"] = column(f[variable]).reindex(index)
+    if individual.notna().any().any():
         if rain:
-            st.bar_chart(plot[["Consenso"]],color="#65D7F6")
-            st.caption("Cada barra termina no horário indicado.")
+            st.line_chart(individual, use_container_width=True)
+            totals = individual.sum(min_count=horizon)
+            if totals.notna().any():
+                st.dataframe(totals.rename("Chuva prevista no período (mm)"),
+                             use_container_width=True)
         else:
-            st.line_chart(plot,color=["#65D7F6","#91CAFF","#FFD27D"])
-        with st.expander("Detalhes por hora"):
-            st.dataframe(subset,use_container_width=True)
+            st.line_chart(individual, use_container_width=True)
+        with st.expander("Valores previstos por hora"):
+            st.dataframe(individual, use_container_width=True)
     else:
-        st.info("Sem dados válidos para esta variável.")
+        st.info("Nenhuma previsão disponível nesta variável e período.")
+    st.caption("Os modelos são comparados para as mesmas horas. Dados ausentes "
+               "não são convertidos em zero; a média não é uma probabilidade.")
 
-with compare:
-    v = st.selectbox("Comparar",list(VARIABLES),format_func=VARIABLES.get,key="compare")
-    hours = st.slider("Período de comparação",24,168,72,24,key="compare_hours")
-    idx = pd.date_range(start+(H if v=="precipitation" else pd.Timedelta(0)),periods=hours,freq="h")
-    comp = matrix[v].reindex(idx).rename(columns={m:MODELS[m][0] for m in MODELS})
-    comp["Consenso"] = column(f[v]).reindex(idx)
-    if comp.notna().any().any():
-        chart_colors = {"Consenso":"#EDF6FF",**dict(zip([MODELS[m][0] for m in MODELS],["#65D7F6","#A6B9FF","#91E0CB","#FFD27D","#FFAC91","#C4B9FF","#F0A8E0"]))}
-        st.line_chart(comp,color=[chart_colors.get(c,"#A9BFD4") for c in comp.columns])
-        if v == "precipitation":
-            st.dataframe(comp.sum(min_count=hours).rename("Acumulado (mm)"),use_container_width=True)
-        with st.expander("Valores individuais"):
-            st.dataframe(comp,use_container_width=True)
-    else:
-        st.info("Sem comparação disponível.")
-    st.caption("As sete fontes são exibidas para comparação; o consenso usa fontes selecionadas por variável e antecedência. UKMO e JMA não alteram a chuva operacional. Ausências não são preenchidas com zeros. Modelos podem ser correlacionados.")
-
-with audit:
-    st.write("**Estação de referência:** INMET B843 — Ajuricaba/RS")
-    st.write("**Última calibração:**",localtime(cal.get("generated_utc")))
-    groups = cal.get("groups",{})
-    if groups:
-        lead = st.selectbox("Antecedência histórica",[1,3,5,7],format_func=lambda n:f"{n} dia(s)")
-        v = st.selectbox("Variável avaliada",list(VARIABLES),format_func=VARIABLES.get,key="audit")
-        spec = groups.get(f"{lead}:{v}")
-        if spec:
-            table = pd.DataFrame.from_dict(spec["test_scores"],orient="index")
-            st.dataframe(table.sort_values("MAE"),use_container_width=True)
-            st.caption("MAE e RMSE menores são melhores; viés próximo de zero; CSI maior é melhor.")
-            st.write("Método:",spec.get("selected_method","Consenso / ajuste histórico"))
-            st.write("Ajuste aprovado retrospectivamente:","Sim" if spec.get("approved_for_operation") else "Não")
-            st.write("Pesos:",{MODELS[m][0]:round(w,3) for m,w in spec["weights"].items()})
-            improvement = spec.get("test_improvement_vs_all_pct")
-            if improvement is not None:
-                st.metric("Redução de MAE vs. todas as fontes",f"{improvement:+.1f}%")
-            st.write("Treinamento / validação / teste (horas):",spec.get("train_n"),spec.get("validation_n"),spec.get("test_n"))
-            if spec.get("best_individual_on_validation"):
-                st.write("Melhor individual na validação:",spec["best_individual_on_validation"])
-                st.write("Superado no teste:","Sim" if spec.get("beats_validation_best_model_on_test") else "Não")
-            if spec.get("validation_candidates"):
-                st.bar_chart(pd.Series(spec["validation_candidates"],name="MAE"))
-            if spec.get("common_fraction"):
-                st.write("Cobertura comum:", {k:f"{100*v:.0f}%" for k,v in spec["common_fraction"].items()})
-            if spec.get("probability"):
-                ps=spec["probability"]
-                st.write(f"Brier: {ps['test_brier']:.3f} | Climatologia: {ps['test_climatology_brier']:.3f} (menor é melhor).")
-        else:
-            st.info("Amostra comum insuficiente para esta variável e antecedência.")
-        with st.expander("Períodos de avaliação"):
-            st.json(cal.get("periods",{}))
-    else:
-        st.warning("Ainda não há calibração local com amostra suficiente.")
     st.divider()
-    st.subheader("Seleção de modelos · backtest ampliado")
-    research = read_json(DATA/"model_backtest.json")
-    research_diag = read_json(DATA/"model_backtest_diagnostics.json")
+    st.subheader("Precisão histórica · estação INMET B843")
+    st.caption("Resultados retrospectivos já arquivados. São comparações com medições reais "
+               "de Ajuricaba, mas com lacunas e sem garantia de desempenho futuro.")
+    research = read_json(DATA / "model_backtest.json")
     if research.get("groups"):
-        st.caption("Estudo retrospectivo independente. Inclusões seletivas de UKMO e JMA são provisórias; nenhuma fonte ou peso é alterado automaticamente pelos testes.")
-        st.write("**Coleta do estudo:**",localtime(research.get("generated_utc")))
-        lead_r = st.selectbox("Antecedência do estudo",[1,3,5,7],format_func=lambda n:f"{n} dia(s)",key="research_lead")
-        var_r = st.selectbox("Variável do estudo",list(VARIABLES),format_func=VARIABLES.get,key="research_var")
-        g = research["groups"].get(f"{lead_r}:{var_r}",{})
-        labels = {m:x[0] for m,x in research.get("models",{}).items()}
-        rank = g.get("common_ranking",{})
-        if rank.get("n"):
-            st.markdown("**Ranking em horas idênticas**")
-            ranked = pd.DataFrame.from_dict(rank["scores"],orient="index").rename(index=labels).sort_values("MAE")
-            st.dataframe(ranked,use_container_width=True)
-            st.caption(f"{rank['n']} horas comuns em {rank['days']} dias; cobertura {rank['coverage']:.0%} das observações do teste. Modelos sem amostra comum não entram neste ranking.")
-        else:
-            st.info("Amostra comum insuficiente para ranking.")
-        st.markdown("**Impacto de adicionar ou retirar uma fonte**")
-        rows=[]
-        for name,c in g.get("contrasts",{}).items():
-            mode = c["primary"]
-            test=c["test"][mode]; val=c["validation"][mode]
-            if name=="median":
-                title="Mediana por família"
-            else:
-                action,m=name.split(":",1)
-                title=("Adicionar " if action=="add" else "Retirar ")+labels.get(m,m)
-            ci=test.get("delta_mae_ci95")
-            rows.append({"Estratégia":title,"N teste":test["n"],
-                         "MAE referência":test["baseline"].get("MAE"),
-                         "MAE alternativa":test["candidate"].get("MAE"),
-                         "Ganho validação (%)":val.get("improvement_pct"),
-                         "Ganho teste (%)":test.get("improvement_pct"),
-                         "IC95% diferença MAE":f"{ci[0]:.3f} a {ci[1]:.3f}" if ci else "—",
-                         "Resultado":c["signal"]})
+        lead = st.selectbox("Antecedência (dias)", [1, 3, 5, 7],
+                           key="research_lead")
+        metric = st.selectbox("Variável avaliada", list(VARIABLES),
+                             format_func=VARIABLES.get, key="research_metric")
+        study = research["groups"].get(f"{lead}:{metric}", {})
+        common = study.get("common_ranking", {})
+        raw_scores = common.get("scores", {})
+        history_names = research.get("models", {})
+        rows = []
+        for model_id, label in MODELS.items():
+            details = raw_scores.get(model_id)
+            if details:
+                rows.append({
+                    "Modelo": label[0],
+                    "MAE": details.get("MAE"),
+                    "RMSE": details.get("RMSE"),
+                    "Viés": details.get("bias"),
+                    "Amostras": details.get("n"),
+                    "CSI da chuva": details.get("CSI") if metric == "precipitation" else None,
+                })
         if rows:
-            st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
-            st.caption("Precipitação: MAE de acumulados em dias locais completos de 24h; demais variáveis: MAE horário. Ganho positivo = erro menor. Cada linha compara referência e alternativa nas mesmas horas, mas as amostras podem diferir entre linhas. Intervalos aproximados por blocos semanais; estudo exploratório, não garantia.")
-            if var_r=="precipitation":
-                choice=st.selectbox("Eventos de chuva por estratégia",list(g["contrasts"]),format_func=lambda n:rows[list(g["contrasts"]).index(n)]["Estratégia"],key="research_events")
-                events=g["contrasts"][choice]["test"]["daily"]
-                event_rows=[]
-                for key in ("1","10","25","50"):
-                    a=events["baseline"].get("events",{}).get(key)
-                    b=events["candidate"].get("events",{}).get(key)
-                    if a and b:
-                        event_rows.append({"Limiar (mm/dia)":int(key),"Eventos reais":a["events"],"Acertos referência":a["hits"],
-                                           "Acertos alternativa":b["hits"],"Omissões referência":a["misses"],"Omissões alternativa":b["misses"],
-                                           "CSI referência":a["CSI"],"CSI alternativa":b["CSI"]})
-                if event_rows:
-                    st.dataframe(pd.DataFrame(event_rows),hide_index=True,use_container_width=True)
-        with st.expander("Cobertura por fonte e período do teste"):
-            cov=pd.DataFrame.from_dict(g.get("coverage",{}),orient="index").rename(index=labels)
-            st.dataframe(cov,use_container_width=True)
-            st.write("Validação até:",localtime(g.get("validation_end")))
-            st.write("Teste:",localtime(g.get("test_start")),"—",localtime(g.get("test_end")))
+            st.dataframe(pd.DataFrame(rows).sort_values("MAE"),
+                         hide_index=True, use_container_width=True)
+            st.caption(f"Amostra comum: {common.get('n',0)} horas em "
+                       f"{common.get('days',0)} dias. MAE menor significa menor erro médio; "
+                       "para chuva, CSI maior significa melhor identificação de ocorrência.")
+        else:
+            st.info("Amostra comum insuficiente para esses modelos e essa antecedência.")
+        with st.expander("Cobertura da validação"):
+            coverage = study.get("coverage", {})
+            restricted = {
+                MODELS[key][0]: value for key, value in coverage.items()
+                if key in MODELS
+            }
+            if restricted:
+                st.dataframe(pd.DataFrame.from_dict(restricted, orient="index"),
+                             use_container_width=True)
+            st.caption("Não confundir uma comparação de poucas horas com a precisão "
+                       "de chuva diária acumulada. Pesos antigos não são usados.")
     else:
-        st.info("O estudo de seleção de modelos ainda não tem resultado publicado.")
-    if research_diag:
-        with st.expander("Diagnóstico do backtest ampliado"):
-            st.json(research_diag)
-    st.markdown("[Execuções do backtest no GitHub](https://github.com/lredlichs/ajuricaba-weather-pro/actions/workflows/model-backtest.yml)")
+        st.info("Estudo histórico ainda não disponível.")
+
     st.divider()
-    st.subheader("Validação prospectiva · UKMO e JMA")
-    st.caption("Previsões arquivadas antes de cada evento. UKMO e JMA têm uso operacional provisório e seletivo; o estudo mantém o consenso bruto das cinco fontes originais como referência fixa, não a previsão calibrada.")
-    live_trial=read_json(DATA/"prospective_status.json")
-    forward=read_json(DATA/"prospective_report.json")
-    if live_trial:
-        m1,m2,m3=st.columns(3)
-        m1.metric("Modelos na última coleta",f"{len(live_trial.get('models',[]))}/7")
-        m2.metric("Coletas arquivadas",live_trial.get("snapshot_count",0))
-        m3.metric("Estado",live_trial.get("state","—"))
-        st.caption(f"Última coleta: {localtime(live_trial.get('generated_utc'))}")
-        with st.expander("Cobertura e falhas da última coleta experimental"):
-            if live_trial.get("coverage"):
-                st.dataframe(pd.DataFrame.from_dict(live_trial["coverage"],orient="index").rename(columns=VARIABLES),use_container_width=True)
-            st.json(live_trial.get("errors",{}))
-    else:
-        st.info("Aguardando o primeiro arquivo de previsão experimental.")
-    if forward.get("groups"):
-        st.write("**Última observação disponível para avaliação:**",localtime(forward["observation_last"]) if forward.get("observation_last") else "Ainda indisponível")
-        st.caption(f"Relatório: {localtime(forward.get('generated_utc'))} · {forward.get('snapshot_count',0)} coletas avaliadas.")
-        selected_var=st.selectbox("Variável prospectiva",list(VARIABLES),format_func=VARIABLES.get,key="forward_var")
-        rows=[]
-        for g in forward["groups"]:
-            if g["variable"]!=selected_var:
-                continue
-            m=g["metrics"]
-            ci=m.get("delta_mae_ci95")
-            rows.append({"Estratégia":g["label"],"Prazo (dias)":g["lead_days"],
-                         "Amostra comum":g["matched"],"Elegíveis":g["eligible"],
-                         "MAE base":m["baseline"].get("MAE"),"MAE alternativa":m["candidate"].get("MAE"),
-                         "Ganho (%)":m.get("improvement_pct"),
-                         "IC95% ΔMAE":f"{ci[0]:.3f} a {ci[1]:.3f}" if ci else "—",
-                         "Resultado":g["signal"]})
-        if rows:
-            st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
-        if selected_var=="precipitation":
-            st.caption("Acumulados de dias locais completos, calculados com uma única coleta por dia e antecedência. Prazo contado até o fim do dia. Não combina rodadas para completar lacunas.")
-        else:
-            st.caption("Erro horário nas mesmas horas observadas. Prazo aproximado de 1, 3, 5 ou 7 dias desde a coleta, com tolerância de 3 horas.")
-        st.caption("Critérios mínimos: 30 dias completos para chuva, ou 500 horas em pelo menos 30 dias para outras variáveis; cobertura comum ≥50%, pelo menos seis blocos semanais para o intervalo de erro. Chuva forte também exige amostra de eventos. Nenhuma alteração automática.")
-        if forward.get("observation_issues"):
-            with st.expander("Limitações da coleta de observações"):
-                st.json(forward["observation_issues"])
-    else:
-        st.info("Ainda não há relatório prospectivo. É necessário observar os eventos após arquivar as previsões.")
-    st.markdown("[Execuções da validação prospectiva](https://github.com/lredlichs/ajuricaba-weather-pro/actions/workflows/prospective.yml)")
-    with st.expander("Diagnóstico das fontes"):
-        st.json(diag)
-        if payload.get("live_errors"):
-            st.json(payload["live_errors"])
-    st.markdown("[Open-Meteo](https://open-meteo.com/) · [INMET histórico](https://portal.inmet.gov.br/dadoshistoricos) · [Avisos INMET](https://alertas2.inmet.gov.br/) · [Defesa Civil RS](https://www.defesacivil.rs.gov.br/)")
-
-
-with station_tab:
-    st.subheader("Observações reais · Ajuricaba")
-    html(station_card(station_payload,now))
-    st.caption("INMET B843 · Altitude 416 m · Horário de Brasília · Consulta oficial a cada hora, quando disponível.")
+    st.subheader("Estação local · histórico INMET B843")
+    html(station_card(station_payload, now))
+    st.caption("Leituras instrumentais; podem estar atrasadas. "
+               "O cartão de Linha 26 permanece na aba Previsão.")
     if station_payload.get("last_observed_utc"):
-        station_last=pd.Timestamp(station_payload["last_observed_utc"])
-        d=st.selectbox("Período de observações",[1,3,7,30],index=2,format_func=lambda n:f"Últimos {n} dia(s) do histórico",key="station_days")
-        observed=read_observations(station_last-pd.Timedelta(days=d),station_last)
-        observed.index=observed.index.tz_convert(TZ)
+        last_observed = pd.Timestamp(station_payload["last_observed_utc"])
+        days_observed = st.selectbox("Período observado", [1, 3, 7, 30],
+                                   index=2, key="observed_days")
+        observed = read_observations(last_observed-pd.Timedelta(days=days_observed),
+                                     last_observed)
         if not observed.empty:
-            variable=st.selectbox("Variável observada",list(VARIABLES),format_func=VARIABLES.get,key="station_variable")
-            values=observed[variable].dropna()
-            if len(values):
-                st.write("Período observado:",f"{observed.index.min():%d/%m/%Y %Hh} a {observed.index.max():%d/%m/%Y %Hh}")
-                if variable=="precipitation":
-                    st.bar_chart(values.rename(VARIABLES[variable]),color="#65D7F6")
-                    st.caption("Cada barra representa a chuva da hora encerrada no horário indicado. Ausência de leitura não significa zero.")
-                else:
-                    st.line_chart(observed[variable].rename(VARIABLES[variable]),color={"temperature_2m":"#FFD27D","relative_humidity_2m":"#91E0CB","wind_speed_10m":"#C4B9FF","wind_gusts_10m":"#FFAC91"}.get(variable,"#65D7F6"))
-                st.dataframe(observed.rename(columns=VARIABLES).sort_index(ascending=False),use_container_width=True)
+            observed.index = observed.index.tz_convert(TZ)
+            observed_variable = st.selectbox("Medição", list(VARIABLES),
+                                             format_func=VARIABLES.get,
+                                             key="observed_variable")
+            series = observed[observed_variable].dropna()
+            if series.empty:
+                st.info("Nenhuma medição válida para essa variável.")
+            elif observed_variable == "precipitation":
+                st.bar_chart(series.rename(VARIABLES[observed_variable]))
             else:
-                st.info("Nenhuma leitura válida para esta variável no período.")
-    else:
-        st.info("Ainda não há observações oficiais disponíveis no arquivo local.")
-    st.write("**Estado da API oficial:**",station_payload.get("api_status","Primeira consulta pendente"))
-    with st.expander("Última leitura por sensor e diagnóstico"):
-        records=[]
-        for v,item in station_payload.get("latest_per_variable",{}).items():
-            if item:
-                records.append({"Variável":VARIABLES.get(v,v),"Valor":item["value"],"Medição":localtime(item["time"])})
-        if records:
-            st.dataframe(pd.DataFrame(records),hide_index=True,use_container_width=True)
-        st.json({"issues":station_payload.get("issues",[]),"sources":station_payload.get("sources_this_check",[]),
-                 "last_zip_success":station_payload.get("last_zip_success_utc")})
-    st.caption("Medições atrasadas são exibidas apenas como histórico. Nenhum dado de outro município, previsão ou reanálise é apresentado como observação B843.")
-    st.markdown("[Consultar estação oficial INMET](https://tempo.inmet.gov.br/TabelaEstacoes/B843)")
-
-    st.divider()
-    st.subheader("Linha 26 · leitura autorizada WeatherLink")
-    st.caption("Observações externas da Linha 26, independentes da B843 e dos sete modelos. A API WeatherLink requer permissão expressa para esta estação.")
-    st.write("**Situação da consulta:**", line26.get("state", "Indisponível"))
-    if local_temp is not None:
-        st.metric("Temperatura externa medida", fmt(local_temp, " °C", 1))
-        st.caption("Horário da temperatura: " + localtime(local_temp_time) + " · Fonte: WeatherLink v2")
-    else:
-        st.info("Temperatura externa local não disponível. O painel nunca troca uma medição ausente pela previsão dos modelos.")
-
-    rain_available = any(line26.get(field) is not None for field in
-                         ("rain_today_mm", "rain_rate_mm_h", "rain_15m_mm", "rain_60m_mm"))
-    if line26.get("state") == "Recente" and rain_available:
-        if line26.get("observed_utc"):
-            st.caption("Horário das observações de chuva: " + localtime(line26["observed_utc"]))
-        rain_cols = st.columns(2)
-        rain_cols[0].metric("Acumulado diário informado", fmt(line26.get("rain_today_mm"), " mm", 2))
-        rain_cols[1].metric("Intensidade informada", fmt(line26.get("rain_rate_mm_h"), " mm/h", 2))
-        rain_cols = st.columns(2)
-        rain_cols[0].metric("Últimos 15 minutos", fmt(line26.get("rain_15m_mm"), " mm", 2))
-        rain_cols[1].metric("Últimos 60 minutos", fmt(line26.get("rain_60m_mm"), " mm", 2))
-        st.caption("Acumulado diário não exibido se pertence a outro dia local. Valores dependem da configuração do sensor.")
-    else:
-        st.caption("Sem observação recente de chuva nesta conexão; campo indisponível não significa 0 mm.")
-    if line26_api_key and line26_api_secret:
-        with st.expander("Identificação dos sensores e origem dos campos"):
-            st.json({"rain_sensor_lsid": line26.get("sensor_lsid"),
-                     "temperature_sensor_lsid": line26.get("temperature_sensor_lsid"),
-                     "temperature_source_field": line26.get("temperature_source_field"),
-                     "source_fields": line26.get("source_fields", {})})
-    else:
-        st.caption("Para ativar o acesso, o responsável deve configurar [weatherlink] api_key e api_secret nos Secrets do Streamlit. Nunca incluir chaves no GitHub.")
-    st.divider()
-    st.subheader("Defesa Civil RS · chuva observada nas proximidades")
-    st.caption("Estações públicas em raio de 90 km, ordenadas pela distância até Ajuricaba. Cada leitura mantém seu município de origem. Não substitui a medição local.")
-    @st.cache_data(ttl=300, show_spinner=False)
-    def _defesa_rs_cached():
-        return get_nearby()
-    if st.toggle("Consultar estações públicas da Defesa Civil", key="defesa_rs_enabled"):
-        defesa = _defesa_rs_cached()
-        st.write("**Consulta:**", defesa.get("state", "Indisponível"))
-        nearby = defesa.get("stations", [])
-        if nearby:
-            rows = [{"Estação": item.get("name"), "Distância (km)": item.get("distance_km"),
-                     "Situação": item.get("state"), "Observação": item.get("observed_local") or "—",
-                     "5 min (mm)": item.get("rain_5m_mm"), "1 h (mm)": item.get("rain_1h_mm"),
-                     "3 h (mm)": item.get("rain_3h_mm"), "24 h (mm)": item.get("rain_24h_mm")}
-                    for item in nearby]
-            st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
-            st.caption("Acumulados só são exibidos quando a leitura é recente e homologada. Ausência de leitura NÃO significa 0 mm. Horários conforme informados pela rede.")
-        else:
-            st.info("Nenhuma estação próxima disponível na resposta da API. Isso não significa ausência de chuva.")
-    else:
-        st.caption("Consulta externa opcional para reduzir requisições. Atualização de cache a cada 5 minutos.")
-    st.markdown("[Rede Hidrometeorológica da Defesa Civil RS](https://redehidrometeorologica.defesacivil.rs.gov.br/) · [Documentação da API](https://sistemas.defesacivil.rs.gov.br/api-redehidrometeorologica)")
-    st.divider()
-    st.subheader("Rede observacional próxima · Ajuricaba e Ijuí")
-    st.caption("Fontes adicionais para conferência independente. Estes links NÃO substituem a observação B843, não integram o consenso dos modelos e não são leituras automáticas deste aplicativo.")
-    nearby_sources = [
-        {"Local": "Ajuricaba · Linha 26", "Estação": "SIMAGRORS064-FETAG",
-         "Rede": "WeatherLink / Estações RS", "Identificador": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-         "Estado no aplicativo": "Consulta externa; horário e leitura devem ser conferidos"},
-        {"Local": "Ijuí · Pé de Oliva, Floresta", "Estação": "Pé de Oliva",
-         "Rede": "Weather Underground / Estações RS", "Identificador": "IIJU3",
-         "Estado no aplicativo": "Consulta externa; horário e leitura devem ser conferidos"},
-        {"Local": "Ijuí · Arroio Leão", "Estação": "Arroio Leão",
-         "Rede": "Weather Underground / Estações RS", "Identificador": "IIJU7",
-         "Estado no aplicativo": "Consulta externa; horário e leitura devem ser conferidos"},
-        {"Local": "Ijuí · pluviômetros", "Estação": "Rede Cemaden",
-         "Rede": "Cemaden / Mapa Interativo", "Identificador": "Consultar equipamentos no mapa",
-         "Estado no aplicativo": "Dados brutos; atualização e localização dependem de conferência"},
-    ]
-    st.dataframe(pd.DataFrame(nearby_sources),hide_index=True,use_container_width=True)
-    st.markdown("[Estações RS — observações particulares](https://www.estacoesrs.com/estacoes) · [Cemaden — mapa e pluviômetros](https://mapainterativo.cemaden.gov.br/)")
-    st.info("Para validar chuva local: confira a data/hora da leitura, acumulação diária em mm, proximidade real da estação e continuidade das medições. Uma estação em Ijuí pode registrar chuva enquanto Ajuricaba permanece seca.")
-
-
-
+                st.line_chart(series.rename(VARIABLES[observed_variable]))
+            with st.expander("Tabela de medições"):
+                st.dataframe(observed.rename(columns=VARIABLES)
+                             .sort_index(ascending=False), use_container_width=True)
+    st.caption("Estação Linha 26 e B843 são locais; nenhuma leitura regional é "
+               "misturada com as medições de Ajuricaba.")
+    with st.expander("Diagnóstico técnico da coleta"):
+        st.json({"previsao": diag.get("forecast_state"),
+                 "erros": diag.get("forecast_errors", {}),
+                 "politica": payload.get("policy_version")})
