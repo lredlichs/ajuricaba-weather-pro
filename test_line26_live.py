@@ -134,8 +134,8 @@ class StreamlitImportCompatibilityTests(unittest.TestCase):
         tree = ast.parse(Path(__file__).with_name("app.py").read_text(encoding="utf-8"))
         position = next(i for i, node in enumerate(tree.body)
                         if isinstance(node, ast.ImportFrom) and node.module == "line26_live")
-        self.assertIsInstance(tree.body[position + 1], ast.Try)
-        code = compile(ast.Module(body=tree.body[position:position + 2], type_ignores=[]),
+        optional = next(node for node in tree.body[position + 1:] if isinstance(node, ast.Try) and any(isinstance(child, ast.ImportFrom) and child.module == "line26_live" for child in node.body))
+        code = compile(ast.Module(body=[tree.body[position], optional], type_ignores=[]),
                        "app.py", "exec")
         fake = types.ModuleType("line26_live")
         fake.get_recent_observation = lambda *args, **kwargs: {"state": "Sem leitura"}
