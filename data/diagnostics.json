@@ -1,289 +1,25 @@
 {
-  "attempted_utc": "2026-12-14T03:46:25.844016+00:00",
+  "attempted_utc": "2026-12-14T10:25:44.938788+00:00",
   "location": {
-    "station": "B843",
+    "station": "SIMAGRORS064-FETAG-LINHA 26",
     "lat": -28.2208,
     "lon": -53.6736,
     "elevation": 416
   },
   "mode": "forecast",
   "history": {
-    "station": "B843",
-    "sources": [
-      "INMET ZIP 2026"
-    ],
-    "issues": [
-      "2025-12-01 a 2025-12-30: Expecting value: line 1 column 1 (char 0)",
-      "2025-12-31 a 2026-01-29: Expecting value: line 1 column 1 (char 0)",
-      "INMET ZIP 2025: B843 não consta no arquivo oficial de 2025."
-    ],
-    "rows": 4324,
-    "coverage": {
-      "temperature_2m": 4313,
-      "precipitation": 4044,
-      "relative_humidity_2m": 4314,
-      "wind_speed_10m": 3174,
-      "wind_gusts_10m": 3171
-    },
-    "first": "2026-04-17T19:00:00+00:00",
-    "last": "2026-11-30T23:00:00+00:00",
-    "archive_batches": [
-      {
-        "start": "2026-04-17",
-        "end": "2026-05-16",
-        "errors": {},
-        "initial_errors": {},
-        "recovered": [],
-        "available": [
-          "ecmwf_aifs025_single",
-          "ecmwf_ifs",
-          "ncep_gfs_global",
-          "icon_global",
-          "cmc_gem_gdps"
-        ]
-      },
-      {
-        "start": "2026-05-17",
-        "end": "2026-06-15",
-        "errors": {},
-        "initial_errors": {},
-        "recovered": [],
-        "available": [
-          "ecmwf_ifs",
-          "ecmwf_aifs025_single",
-          "ncep_gfs_global",
-          "icon_global",
-          "cmc_gem_gdps"
-        ]
-      },
-      {
-        "start": "2026-06-16",
-        "end": "2026-07-15",
-        "errors": {
-          "icon_global": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "cmc_gem_gdps": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "initial_errors": {
-          "icon_global": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "cmc_gem_gdps": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "recovered": [],
-        "available": [
-          "ecmwf_aifs025_single",
-          "ecmwf_ifs",
-          "ncep_gfs_global"
-        ]
-      },
-      {
-        "start": "2026-07-16",
-        "end": "2026-08-14",
-        "errors": {
-          "ecmwf_ifs": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "cmc_gem_gdps": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "initial_errors": {
-          "ecmwf_ifs": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "ecmwf_aifs025_single": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "ncep_gfs_global": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "cmc_gem_gdps": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "icon_global": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "recovered": [
-          "ecmwf_aifs025_single",
-          "ncep_gfs_global",
-          "icon_global"
-        ],
-        "available": [
-          "ecmwf_aifs025_single",
-          "ncep_gfs_global",
-          "icon_global"
-        ]
-      },
-      {
-        "start": "2026-08-15",
-        "end": "2026-09-13",
-        "errors": {
-          "ecmwf_aifs025_single": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "initial_errors": {
-          "ecmwf_aifs025_single": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "recovered": [],
-        "available": [
-          "ncep_gfs_global",
-          "ecmwf_ifs",
-          "icon_global",
-          "cmc_gem_gdps"
-        ]
-      },
-      {
-        "start": "2026-09-14",
-        "end": "2026-10-13",
-        "errors": {
-          "ecmwf_ifs": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "initial_errors": {
-          "ecmwf_ifs": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-          "ncep_gfs_global": "HTTPSConnectionPool(host='previous-runs-api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
-        },
-        "recovered": [
-          "ncep_gfs_global"
-        ],
-        "available": [
-          "ecmwf_aifs025_single",
-          "icon_global",
-          "cmc_gem_gdps",
-          "ncep_gfs_global"
-        ]
-      },
-      {
-        "start": "2026-10-14",
-        "end": "2026-11-12",
-        "errors": {},
-        "initial_errors": {},
-        "recovered": [],
-        "available": [
-          "ecmwf_aifs025_single",
-          "ncep_gfs_global",
-          "ecmwf_ifs",
-          "icon_global",
-          "cmc_gem_gdps"
-        ]
-      },
-      {
-        "start": "2026-11-13",
-        "end": "2026-11-30",
-        "errors": {},
-        "initial_errors": {},
-        "recovered": [],
-        "available": [
-          "ecmwf_ifs",
-          "ncep_gfs_global",
-          "ecmwf_aifs025_single",
-          "icon_global",
-          "cmc_gem_gdps"
-        ]
-      }
-    ],
-    "archive_counts": {
-      "ecmwf_ifs": {
-        "temperature_2m_previous_day1": 4032,
-        "precipitation_previous_day1": 4032,
-        "relative_humidity_2m_previous_day1": 4032,
-        "wind_speed_10m_previous_day1": 3769,
-        "wind_gusts_10m_previous_day1": 0,
-        "temperature_2m_previous_day3": 4032,
-        "precipitation_previous_day3": 3769,
-        "relative_humidity_2m_previous_day3": 3565,
-        "wind_speed_10m_previous_day3": 4032,
-        "wind_gusts_10m_previous_day3": 0,
-        "temperature_2m_previous_day5": 4032,
-        "precipitation_previous_day5": 4032,
-        "relative_humidity_2m_previous_day5": 4032,
-        "wind_speed_10m_previous_day5": 4032,
-        "wind_gusts_10m_previous_day5": 0,
-        "temperature_2m_previous_day7": 4032,
-        "precipitation_previous_day7": 4032,
-        "relative_humidity_2m_previous_day7": 4032,
-        "wind_speed_10m_previous_day7": 4032,
-        "wind_gusts_10m_previous_day7": 0
-      },
-      "ecmwf_aifs025_single": {
-        "temperature_2m_previous_day1": 4752,
-        "precipitation_previous_day1": 4752,
-        "relative_humidity_2m_previous_day1": 4752,
-        "wind_speed_10m_previous_day1": 4752,
-        "wind_gusts_10m_previous_day1": 0,
-        "temperature_2m_previous_day3": 4752,
-        "precipitation_previous_day3": 4752,
-        "relative_humidity_2m_previous_day3": 4434,
-        "wind_speed_10m_previous_day3": 4752,
-        "wind_gusts_10m_previous_day3": 0,
-        "temperature_2m_previous_day5": 4434,
-        "precipitation_previous_day5": 4752,
-        "relative_humidity_2m_previous_day5": 4752,
-        "wind_speed_10m_previous_day5": 4752,
-        "wind_gusts_10m_previous_day5": 0,
-        "temperature_2m_previous_day7": 4434,
-        "precipitation_previous_day7": 4752,
-        "relative_humidity_2m_previous_day7": 4752,
-        "wind_speed_10m_previous_day7": 4752,
-        "wind_gusts_10m_previous_day7": 0
-      },
-      "ncep_gfs_global": {
-        "temperature_2m_previous_day1": 5472,
-        "precipitation_previous_day1": 5472,
-        "relative_humidity_2m_previous_day1": 5472,
-        "wind_speed_10m_previous_day1": 5472,
-        "wind_gusts_10m_previous_day1": 5472,
-        "temperature_2m_previous_day3": 5472,
-        "precipitation_previous_day3": 5472,
-        "relative_humidity_2m_previous_day3": 5472,
-        "wind_speed_10m_previous_day3": 5472,
-        "wind_gusts_10m_previous_day3": 5472,
-        "temperature_2m_previous_day5": 5472,
-        "precipitation_previous_day5": 5472,
-        "relative_humidity_2m_previous_day5": 5472,
-        "wind_speed_10m_previous_day5": 5472,
-        "wind_gusts_10m_previous_day5": 5472,
-        "temperature_2m_previous_day7": 5472,
-        "precipitation_previous_day7": 5472,
-        "relative_humidity_2m_previous_day7": 5472,
-        "wind_speed_10m_previous_day7": 5472,
-        "wind_gusts_10m_previous_day7": 5472
-      },
-      "icon_global": {
-        "temperature_2m_previous_day1": 4752,
-        "precipitation_previous_day1": 4752,
-        "relative_humidity_2m_previous_day1": 4752,
-        "wind_speed_10m_previous_day1": 4752,
-        "wind_gusts_10m_previous_day1": 4752,
-        "temperature_2m_previous_day3": 4752,
-        "precipitation_previous_day3": 4752,
-        "relative_humidity_2m_previous_day3": 4752,
-        "wind_speed_10m_previous_day3": 4752,
-        "wind_gusts_10m_previous_day3": 4752,
-        "temperature_2m_previous_day5": 4752,
-        "precipitation_previous_day5": 4752,
-        "relative_humidity_2m_previous_day5": 4752,
-        "wind_speed_10m_previous_day5": 4752,
-        "wind_gusts_10m_previous_day5": 4752,
-        "temperature_2m_previous_day7": 0,
-        "precipitation_previous_day7": 0,
-        "relative_humidity_2m_previous_day7": 0,
-        "wind_speed_10m_previous_day7": 0,
-        "wind_gusts_10m_previous_day7": 0
-      },
-      "cmc_gem_gdps": {
-        "temperature_2m_previous_day1": 3915,
-        "precipitation_previous_day1": 4032,
-        "relative_humidity_2m_previous_day1": 4032,
-        "wind_speed_10m_previous_day1": 4032,
-        "wind_gusts_10m_previous_day1": 3915,
-        "temperature_2m_previous_day3": 3915,
-        "precipitation_previous_day3": 3913,
-        "relative_humidity_2m_previous_day3": 3915,
-        "wind_speed_10m_previous_day3": 3915,
-        "wind_gusts_10m_previous_day3": 4032,
-        "temperature_2m_previous_day5": 4032,
-        "precipitation_previous_day5": 4032,
-        "relative_humidity_2m_previous_day5": 3915,
-        "wind_speed_10m_previous_day5": 3888,
-        "wind_gusts_10m_previous_day5": 3771,
-        "temperature_2m_previous_day7": 4032,
-        "precipitation_previous_day7": 4032,
-        "relative_humidity_2m_previous_day7": 4032,
-        "wind_speed_10m_previous_day7": 3915,
-        "wind_gusts_10m_previous_day7": 3915
-      }
-    },
-    "groups": 12,
-    "calibration_issues": [],
-    "state": "Calibração retrospectiva disponível"
+    "state": "Calibração INMET desativada; aguardando histórico completo Linha 26"
   },
   "calibration_generated_utc": "2026-12-13T20:24:53.638308+00:00",
   "forecast_errors": {},
   "forecast_counts": {
+    "icon_global": {
+      "temperature_2m": 181,
+      "precipitation": 181,
+      "relative_humidity_2m": 181,
+      "wind_speed_10m": 181,
+      "wind_gusts_10m": 181
+    },
     "jma_gsm": {
       "temperature_2m": 192,
       "precipitation": 192,
@@ -297,13 +33,6 @@
       "relative_humidity_2m": 192,
       "wind_speed_10m": 192,
       "wind_gusts_10m": 192
-    },
-    "icon_global": {
-      "temperature_2m": 169,
-      "precipitation": 169,
-      "relative_humidity_2m": 169,
-      "wind_speed_10m": 169,
-      "wind_gusts_10m": 169
     }
   },
   "forecast_state": "Dados coletados"
