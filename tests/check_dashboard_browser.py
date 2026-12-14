@@ -64,7 +64,7 @@ def check_layout(browser,width,height,label):
     assert page.locator(".wx-local-observation").count() == 2, "Both local Ajuricaba stations should be visible"
     assert "Linha 26" in page.locator(".wx-local-observation").nth(0).inner_text()
     assert "B843" in page.locator(".wx-local-observation").nth(1).inner_text()
-    page.locator(".wx-station-compact").wait_for(timeout=60000)
+    assert page.locator(".wx-local-observation-grid .wx-local-observation").count() == 2
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"
@@ -74,7 +74,7 @@ def check_layout(browser,width,height,label):
         const result={heroTop:hero.getBoundingClientRect().top,
             headerBottom:header?header.getBoundingClientRect().bottom:0,
             viewport:document.documentElement.clientWidth, overflow:[], cells:[]};
-        for(const node of document.querySelectorAll('.wx-shell,.wx-station-compact,.wx-week')){
+        for(const node of document.querySelectorAll('.wx-shell,.wx-local-observation-grid,.wx-week')){
             const r=node.getBoundingClientRect();
             if(r.left < -1 || r.right > result.viewport+1 || node.scrollWidth > node.clientWidth+2)
                 result.overflow.push({className:node.className,left:r.left,right:r.right,scroll:node.scrollWidth,client:node.clientWidth});
