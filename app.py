@@ -737,49 +737,23 @@ local_sources = [
 # Observations and forecasts are deliberately separate in the main header.
 station = local_sources[0] if local_sources else {}
 
-@st.cache_data(ttl=600, show_spinner=False)
-def b843_live():
-    issues = []
-    try:
-        from station_live import fetch_recent, summarize
-        checked_now = pd.Timestamp.now(tz="UTC")
-        obs, status = fetch_recent(checked_now)
-        if not obs.empty and checked_now - obs.index.max() <= pd.Timedelta(hours=3):
-            result = summarize(obs, checked_now)
-            result["source"] = "API oficial INMET"
-            return result
-        issues.append("INMET: " + str(status) + " (sem leitura recente)")
-    except Exception as exc:
-        issues.append("INMET: " + str(exc)[:240])
-    try:
-        from station_live import fetch_sertao, summarize
-        checked_now = pd.Timestamp.now(tz="UTC")
-        obs = fetch_sertao(checked_now)
-        if not obs.empty and checked_now - obs.index.max() <= pd.Timedelta(hours=3):
-            result = summarize(obs, checked_now)
-            result["source"] = "Agência Sertão · dados INMET"
-            return result
-        issues.append("Agência Sertão: sem leitura recente no CSV")
-    except Exception as exc:
-        issues.append("Agência Sertão: " + str(exc)[:240])
-    cached = read_json(DATA / "station_latest.json")
-    if cached.get("station") == "B843":
-        cached["source"] = "INMET · última coleta arquivada"
-        cached["live_issues"] = issues
-        return cached
-    return {"live_issues": issues}
+# Read the centralized observation cache; page visits never call the INMET
+# mirror directly. The scheduled collector honors rate limits.
+b843 = read_json(DATA / "b843_display.json")
+if b843.get("station") != "B843":
+    b843 = {}
 
-b843 = b843_live()
 b843_time = b843.get("last_observed_utc")
 try:
     stamp = pd.Timestamp(b843_time)
-    recent = pd.notna(stamp) and 0 <= (now-stamp).total_seconds() <= 10800
+    same_day = pd.notna(stamp) and stamp.tzinfo is not None and stamp.tz_convert(TZ).date() == now.tz_convert(TZ).date() and stamp <= now
+    recent = same_day and 0 <= (now-stamp).total_seconds() <= 10800
 except (ValueError, TypeError):
-    recent = False
-values = b843.get("latest", {}) if recent else {}
+    same_day = recent = False
+values = b843.get("latest", {}) if same_day else {}
 rain = b843.get("today_rain", {})
 total = rain.get("mm") if (
-    recent and rain.get("date") == now.tz_convert(TZ).strftime("%Y-%m-%d")
+    same_day and rain.get("date") == now.tz_convert(TZ).strftime("%Y-%m-%d")
     and rain.get("valid_hours") == rain.get("expected_hours")
 ) else None
 
@@ -801,9 +775,9 @@ station_cards = station_card(
     station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct")
 ) + station_card(
     "INMET · B843", b843_time, b843.get("source", "API INMET"),
-    "Leitura recente" if recent else "Sem leitura recente confirmada",
+    ("Última leitura de hoje" if recent else "Última leitura de hoje · atrasada" if same_day else "Sem leitura de hoje"),
     values.get("temperature_2m"), total, values.get("relative_humidity_2m"),
-    f'<div style="font-size:.78rem;margin-top:8px">Chuva última hora: {fmt(values.get("precipitation")," mm",1)} · Vento: {fmt(values.get("wind_speed_10m")," km/h",1)} · Rajada: {fmt(values.get("wind_gusts_10m")," km/h",1)}</div>'
+    f'<div style="font-size:.78rem;margin-top:8px">Chuva na hora da leitura: {fmt(values.get("precipitation")," mm",1)} · Vento: {fmt(values.get("wind_speed_10m")," km/h",1)} · Rajada: {fmt(values.get("wind_gusts_10m")," km/h",1)}</div>'
 )
 today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
 # Precipitation timestamps mark the end of an hour. Exclude the current
@@ -832,6 +806,10 @@ if b843.get("live_issues"):
     with st.expander("Diagnóstico da conexão B843"):
         for issue in b843["live_issues"]:
             st.text(issue)
+        if b843.get("checked_utc"):
+            st.caption(f"Última consulta central: {localtime(b843['checked_utc'])}")
+        if b843.get("mirror_not_before_utc"):
+            st.caption(f"Agência Sertão: pausa até {localtime(b843['mirror_not_before_utc'])}, no mínimo.")
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
