@@ -1,4 +1,4 @@
-name: B843 public observation verification
+name: B843 international cache exact prefix
 on:
   push:
     branches: [main]
@@ -7,91 +7,55 @@ on:
 permissions:
   contents: read
 jobs:
-  public-pages:
+  actual-cache:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Test public HTML without bypassing access controls
-        run: |
-          python -u - <<'PY'
-          import re, json, html
-          from urllib.request import Request,urlopen
-          from urllib.error import HTTPError
-          from html.parser import HTMLParser
-          from datetime import datetime, timezone
-          class Visible(HTMLParser):
-              def __init__(self):
-                  super().__init__(); self.parts=[]; self.hidden=0
-              def handle_starttag(self,t,a):
-                  if t in ('script','style','svg','noscript','template'): self.hidden+=1
-              def handle_endtag(self,t):
-                  if t in ('script','style','svg','noscript','template'): self.hidden=max(0,self.hidden-1)
-              def handle_data(self,d):
-                  if not self.hidden and d.strip(): self.parts.append(' '.join(d.split()))
-          print('TEST_UTC',datetime.now(timezone.utc).isoformat())
-          for url in [
-              'https://agenciasertao.com/cidades/ajuricaba-rs/',
-              'https://agenciasertao.com/tempo/estacao-b843/',
-              'https://agenciasertao.com/tempo/previsao-ajuricaba-rs/'
-          ]:
-              try:
-                  req=Request(url,headers={'User-Agent':'AjuricabaWeatherPRO/1.0 public observations verification','Accept':'text/html'})
-                  with urlopen(req,timeout=12) as r:
-                      raw=r.read(3000000).decode('utf-8','replace')
-                      print('PAGE',url,'HTTP',r.status,'BYTES',len(raw),'DATE',r.headers.get('Date'),'AGE',r.headers.get('Age'))
-                  v=Visible(); v.feed(raw); plain=' '.join(v.parts)
-                  patterns=[r'Estação do INMET\s*B843',r'Código\s*B843\s*·',r'Última medição recebida',r'Medição de \d{1,2}/\d{1,2}/\d{4}',r'Medição:\s*\d{1,2}/\d{1,2}/\d{4}',r'Registro do INMET:',r'Carregando informações da estação',r'Carregando catálogo local',r'Chuva em 1 hora']
-                  for p in patterns:
-                      m=re.search(p,plain,re.I)
-                      if m: print('VISIBLE',plain[max(0,m.start()-100):m.start()+650])
-                  for m in list(re.finditer(r'(?is)<script[^>]*>(.*?)</script>',raw))[:150]:
-                      s=m.group(1)
-                      if 'B843' in s:
-                          i=s.find('B843')
-                          print('EMBEDDED',s[max(0,i-240):i+550].replace('\n',' '))
-              except HTTPError as e:
-                  print('HTTP_ERROR',url,e.code,'Retry-After',e.headers.get('Retry-After'))
-                  if e.code in (401,403,429):
-                      print('ACCESS_LIMIT_STOP'); break
-              except Exception as e:
-                  print('ERROR',url,str(e)[:300])
-          PY
-  independent:
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Inspect international cache root and public university observation page
+      - name: Find actual public Brazil node in S3 catalogue
         run: |
           python -u - <<'PY'
           from urllib.request import Request,urlopen
-          from urllib.parse import urlencode
-          from urllib.error import HTTPError
+          from urllib.parse import urlencode,quote
           import xml.etree.ElementTree as ET
           import re
           from datetime import datetime, timezone
-          ua={'User-Agent':'AjuricabaWeatherPRO/1.0 public observation verification'}
-          ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
           base='https://wis2globalcache.s3.us-east-1.amazonaws.com/'
-          def fetch(url,cap=3000000):
-              with urlopen(Request(url,headers=ua),timeout=15) as r:
-                  b=r.read(cap); print('HTTP',r.status,url,'BYTES',len(b)); return b
-          try:
-              root=ET.fromstring(fetch(base+'?'+urlencode({'list-type':'2','delimiter':'/','max-keys':1000})))
-              prefixes=[x.text for x in root.findall('s:CommonPrefixes/s:Prefix',ns)]
-              print('CACHE_ROOT',len(prefixes),'BRAZIL',[x for x in prefixes if 'br-' in x.lower() or 'inmet' in x.lower()],'EXAMPLES',prefixes[:15])
-              for prefix in [p for p in prefixes if 'inmet' in p.lower()][:3]:
-                  root=ET.fromstring(fetch(base+'?'+urlencode({'list-type':'2','prefix':prefix,'max-keys':5})))
-                  print('BRAZIL_KEYS',[x.text for x in root.findall('s:Contents/s:Key',ns)])
-          except Exception as e: print('CACHE_ERROR',str(e)[:350])
-          try:
-              raw=fetch('https://nuance-lapat.iag.usp.br/phps/comp_prev/index.php?config=Operacional&data_ens=&datas=+&dias=2&est=B843&i_sond1=1&i_sond2=2&lang=1&met_var=temp&modelos=&quintis=0&rm=0').decode('utf-8','replace')
-              for p in [r'(?i)<(?:img|script|iframe)[^>]+(?:src|data-src)=["\x27][^"\x27]+["\x27][^>]*>',r'(?i)(?:B843|Ajuricaba|observa)[^<]{0,250}']:
-                  print('USP_MARKUP',re.findall(p,raw)[:25])
-          except Exception as e: print('USP_ERROR',str(e)[:350])
+          ns={'s':'http://s3.amazonaws.com/doc/2006-03-01/'}
+          ua={'User-Agent':'AjuricabaWeatherPRO/1.0 public WIS2 verification'}
+          def ls(prefix,delimiter='/',maxkeys=1000):
+              params={'list-type':'2','prefix':prefix,'max-keys':maxkeys}
+              if delimiter: params['delimiter']=delimiter
+              with urlopen(Request(base+'?'+urlencode(params),headers=ua),timeout=15) as r:
+                  root=ET.fromstring(r.read(5000000))
+                  dirs=[x.text for x in root.findall('s:CommonPrefixes/s:Prefix',ns)]
+                  keys=[(x.findtext('s:Key',namespaces=ns),x.findtext('s:LastModified',namespaces=ns)) for x in root.findall('s:Contents',ns)]
+                  print('LIST',prefix,'HTTP',r.status,'DIRS',len(dirs),'KEYS',len(keys),'TRUNC',root.findtext('s:IsTruncated',namespaces=ns))
+                  return dirs,keys
+          dirs,keys=ls('data/')
+          print('DATA_DIRS',dirs[:100])
+          print('DATA_KEYS',keys[:5])
+          # Follow actual directory entries, not guessed filenames.
+          queue=[p for p in dirs if re.search('br[-_/]|brazil|inmet|wis2|core|cache',p,re.I)]
+          visited=set()
+          matches=[]
+          while queue and len(visited)<15:
+              p=queue.pop(0)
+              if p in visited: continue
+              visited.add(p)
+              dirs,keys=ls(p)
+              print('DIR_CONTENT',p,dirs[:60],keys[:3])
+              if re.search('br-inmet|brazil|inmet',p,re.I):
+                  if 'synop' in p.lower() or (keys and not dirs):
+                      d,ks=ls(p,None,1000)
+                      matches.extend((k,t) for k,t in ks if '4300208000000644' in k or 'B843' in k.upper())
+                      print('STATION_MATCHES',matches)
+                      print('SAMPLE',ks[:4])
+                  else:
+                      queue.extend(d for d in dirs if re.search('core|weather|surface|synop',d,re.I))
+              else:
+                  queue.extend(d for d in dirs if re.search('br[-_/]|brazil|inmet|wis2|core|cache',d,re.I))
+          print('FINAL_MATCHES',matches)
           PY
