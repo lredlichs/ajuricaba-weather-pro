@@ -965,8 +965,17 @@ with analysis:
                 "da Linha 26. Previsões continuam disponíveis.")
 
     audit = read_json(DATA / "rain_daily_backtest.json")
-    if audit.get("observation_status", {}).get("station") != "SIMAGRORS064-FETAG-LINHA 26":
-        audit = {}
+    if audit and audit.get("observation_status", {}).get("station") != "SIMAGRORS064-FETAG-LINHA 26":
+        # Keep archived model predictions visible while rejecting all B843 observations,
+        # winner counts and pre-migration performance scores.
+        for old_day in audit.get("days", []):
+            old_day.update(observed_mm=None, station=None, source=None,
+                           observation_coverage=None, errors_mm={}, best=None,
+                           status="Sem medição local completa")
+        audit["common_days"] = 0
+        audit["observation_days"] = 0
+        audit["scores"] = {}
+        audit["observation_status"] = {"station": "SIMAGRORS064-FETAG-LINHA 26"}
 
     if not audit or audit.get("start_local") != "2026-12-01":
         st.info("Coleta histórica ainda não concluída. Nenhum resultado de acerto foi calculado.")
