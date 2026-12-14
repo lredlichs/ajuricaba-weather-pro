@@ -12,6 +12,7 @@ import time
 import urllib.request
 import pandas as pd
 from playwright.sync_api import sync_playwright
+from streamlit import dataframe_util
 from streamlit.testing.v1 import AppTest
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -117,6 +118,9 @@ def check_audit_states(folder):
         assert len(app.dataframe) == 1, "Forecast-only days have no ranking"
         assert app.dataframe[0].value["Chuva real (mm)"].isna().all()
         assert app.dataframe[0].value["Mais próximo"].eq("—").all()
+        arrow = getattr(app.dataframe[0].proto, "arrow_data", app.dataframe[0].proto)
+        display = dataframe_util.convert_arrow_bytes_to_pandas_df(arrow.styler.display_values)
+        assert display["Chuva real (mm)"].eq("—").all(), "Render absent gauge values as dashes"
 
         write_audit_fixture(folder, audit_fixture())
         app.run()
@@ -130,6 +134,10 @@ def check_audit_states(folder):
         assert pd.isna(daily.loc[1, "Chuva real (mm)"]), "Missing gauge must remain absent"
         assert pd.isna(daily.loc[0, "GFS (mm)"]), "Missing forecast must remain absent"
         assert daily.loc[2, "Chuva real (mm)"] == 0, "A measured zero is distinct from missing"
+        arrow = getattr(app.dataframe[1].proto, "arrow_data", app.dataframe[1].proto)
+        display = dataframe_util.convert_arrow_bytes_to_pandas_df(arrow.styler.display_values)
+        assert display.loc[2, "Chuva real (mm)"] == "0,0"
+        assert display.loc[0, "GFS (mm)"] == "—"
         print("daily-audit states: missing history, forecast-only, comparable, tie passed", flush=True)
     finally:
         os.chdir(previous)
@@ -139,6 +147,8 @@ def check_layout(browser,width,height,label):
     page=browser.new_page(viewport={"width":width,"height":height},device_scale_factor=1)
     page.goto(URL,wait_until="domcontentloaded")
     page.locator(".wx-shell").wait_for(timeout=60000)
+    page.locator(".wx-week").wait_for(timeout=60000)
+    page.locator(".wx-local-observation-grid").wait_for(timeout=60000)
     # Linha 26 must appear only once in the primary dashboard.
     assert page.locator(".wx-local-temperature").count() == 0, "Duplicate Linha 26 banner"
     assert page.locator(".wx-forecast-origin").count() == 1
@@ -147,8 +157,6 @@ def check_layout(browser,width,height,label):
     assert page.locator(".wx-local-observation").count() == 2
     assert "Linha 26" in page.locator(".wx-local-observation").nth(0).inner_text()
     assert "B843" in page.locator(".wx-local-observation").nth(1).inner_text()
-    page.locator(".wx-week").wait_for(timeout=60000)
-    page.locator(".wx-local-observation-grid").wait_for(timeout=60000)
     assert page.locator(".wx-local-observation").count() == 2, "Both local Ajuricaba stations should be visible"
     assert "Linha 26" in page.locator(".wx-local-observation").nth(0).inner_text()
     assert "B843" in page.locator(".wx-local-observation").nth(1).inner_text()
@@ -202,6 +210,7 @@ def check_layout(browser,width,height,label):
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
+        page.get_by_role("dialog").locator(".wx-detail").wait_for(timeout=45000)
         assert page.get_by_role("dialog").locator(".wx-detail").count()==1
         popup_rows = page.get_by_role("dialog").locator(".wx-detail tbody tr")
         assert popup_rows.count() > 1
@@ -216,11 +225,12 @@ def check_layout(browser,width,height,label):
         assert "dia=" in page.url
         page.get_by_role("button", name="Fechar detalhes").click()
         page.get_by_role("dialog").wait_for(state="hidden", timeout=15000)
+        page.wait_for_url(lambda url: "dia=" not in url, timeout=15000)
         assert "dia=" not in page.url
     page.get_by_role("tab", name="Acerto diário da chuva", exact=True).click()
     panel = page.locator('[role="tabpanel"]').last
     panel.get_by_text("Comparativo dia a dia", exact=True).wait_for(timeout=12000)
-    panel.locator('[data-testid="stDataFrame"]').last.wait_for(timeout=12000)
+    panel.locator('[data-testid="stDataFrame"]').nth(1).wait_for(timeout=12000)
     assert panel.locator('[data-testid="stDataFrame"]').count() == 2
     assert panel.locator('[data-testid="stMetricValue"]').all_inner_texts() == ["2", "3", "4"]
     page.screenshot(path=str(OUTPUT/f"{label}-analysis.png"))

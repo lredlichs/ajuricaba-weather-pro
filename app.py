@@ -1050,13 +1050,10 @@ with analysis:
         st.markdown("**Comparativo dia a dia**")
         if table_rows:
             view = pd.DataFrame(table_rows).iloc[::-1].reset_index(drop=True)
-            st.dataframe(view, hide_index=True, use_container_width=True,
-                         column_config={
-                             "Chuva real (mm)": st.column_config.NumberColumn(format="%.1f"),
-                             "ICON (mm)": st.column_config.NumberColumn(format="%.1f"),
-                             "GFS (mm)": st.column_config.NumberColumn(format="%.1f"),
-                             "JMA (mm)": st.column_config.NumberColumn(format="%.1f"),
-                         })
+            rain_columns = ["Chuva real (mm)", "ICON (mm)", "GFS (mm)", "JMA (mm)"]
+            view[rain_columns] = view[rain_columns].apply(pd.to_numeric, errors="coerce")
+            st.dataframe(view.style.format(na_rep="—", precision=1, decimal=","),
+                         hide_index=True, use_container_width=True)
         else:
             st.info("Nenhum dia completo processado até o momento.")
         errors = audit.get("retrieval_errors", {})
