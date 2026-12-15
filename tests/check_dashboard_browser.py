@@ -49,8 +49,9 @@ def prepare(folder):
                 for row in rows:
                     if "jma_gsm" in row and "ecmwf_ifs" not in row:
                         row["ecmwf_ifs"]=row.pop("jma_gsm")
-                    if rows is d["comparison"].get("precipitation"):
-                        row["cptec_wrf"] = 0.2
+            d["wrf"] = {"run_utc": now.floor("12h").isoformat(),
+                        "collected_utc": now.isoformat(),
+                        "accumulations": {str(step): round(step * 0.2, 1) for step in range(181)}}
             local_start=now.tz_convert("America/Sao_Paulo").normalize().tz_convert("UTC")
             windows={p.isoformat():{"members":51,"above":{"1":45,"10":30,"25":15,"50":5}}
                      for p in pd.date_range(local_start,periods=8*24,freq="h")}
@@ -110,16 +111,15 @@ def check_layout(browser,width,height,label):
     page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-live-grid").wait_for(timeout=60000)
     assert page.locator(".wx-live-station").count() == 2
-    assert "L26 · SIMAGRORS064 · Principal" in page.locator(".wx-live-station").nth(0).inner_text()
-    assert "IB · B843 · Consulta" in page.locator(".wx-live-station").nth(1).inner_text()
+    assert "EST1 - L26" in page.locator(".wx-live-station").nth(0).inner_text()
+    assert "EST2 - B843" in page.locator(".wx-live-station").nth(1).inner_text()
     assert page.locator(".wx-inmet-pending").count() == 0
     live_text = page.locator(".wx-line26").inner_text()
-    assert "L26 · SIMAGRORS064" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
-    assert "Leitura recente" in live_text
-    assert "Idade da leitura" in live_text
-    assert "Consulta automática a cada 10 min" in page.locator(".wx-shell").inner_text()
+    assert "EST1 - L26" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
+    assert "Medição há" in live_text
+    assert page.locator(".wx-future-rain-grid .wx-model-wrf").is_visible()
     ib = page.locator(".wx-b843").inner_text()
-    assert all(s in ib for s in ("B843", "20,4", "75,2", "95%", "0,6", "17/17 h", "WIS2")), ib
+    assert all(s in ib for s in ("EST2 - B843", "20,4", "75,2", "95%", "Medição há")), ib
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"
@@ -158,6 +158,7 @@ def check_layout(browser,width,height,label):
     assert page.locator(".wx-rain-models .wx-rain-model-line").count() == 28
     assert page.locator(".wx-rain-models .wx-ens-prob").count()==7
     assert "59%" in page.locator(".wx-rain-models .wx-ens-prob").nth(1).inner_text()
+    assert "4,8" in rows.nth(1).locator(".wx-model-wrf").inner_text()
     for day in range(7):
         texts = rows.nth(day).locator(".wx-rain-model-line").all_inner_texts()
         assert len(texts) == 4 and all(m in t for m,t in zip(("ICON","GFS","ECMWF","WRF"),texts)), texts
