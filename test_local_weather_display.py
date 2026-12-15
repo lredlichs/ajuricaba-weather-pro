@@ -26,6 +26,15 @@ class PublicPageTests(unittest.TestCase):
         self.assertEqual(result["temperature_c"], 23.7)
         self.assertEqual(result["observed_local"][:16], "2026-12-13T17:53")
 
+    def test_month_year_counters_from_identified_station(self):
+        result = parse_page(CARD, now=NOW)
+        self.assertEqual(result["rain_month_mm"], 96.6)
+        self.assertEqual(result["rain_year_mm"], 2264.8)
+        bad = parse_page(CARD.replace("96.6 mm/mês","1.0 mm/mês"), now=NOW)
+        self.assertIsNone(bad["rain_month_mm"])
+        self.assertIsNone(bad["rain_year_mm"])
+        self.assertEqual(bad["rain_today_mm"], 34.6)
+
     def test_stale_today_rain_is_kept_but_temperature_hidden(self):
         result = parse_page(CARD.replace("17:53", "15:00"), now=NOW)
         self.assertEqual(result["state"], "Leitura de hoje atrasada")

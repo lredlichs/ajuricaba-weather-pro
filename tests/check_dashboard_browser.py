@@ -61,13 +61,25 @@ def prepare(folder):
     day = (now.tz_convert("America/Sao_Paulo").date() - timedelta(days=1)).isoformat()
     start = pd.Timestamp(day,tz="America/Sao_Paulo").tz_convert("UTC")
     end = start + pd.Timedelta(days=1)
+    if start.tz_convert("America/Sao_Paulo").month != end.tz_convert("America/Sao_Paulo").month:
+        start -= pd.Timedelta(days=1)
+        end -= pd.Timedelta(days=1)
+        day = start.tz_convert("America/Sao_Paulo").date().isoformat()
+    uuid = "2fd50acd-d02b-4b69-9214-0fa4de00f703"
+    before = {"station_uuid":uuid,"observed_utc":(end-pd.Timedelta(hours=2)).isoformat(),
+              "rain_today_mm":24,"rain_month_mm":124,"rain_year_mm":524}
+    after = {"station_uuid":uuid,"observed_utc":min(now,end+pd.Timedelta(minutes=10)).isoformat(),
+             "rain_today_mm":2,"rain_month_mm":128,"rain_year_mm":528}
     record = {"issued_utc":(start-pd.Timedelta(hours=4)).isoformat(),
               "forecast":{"icon_global":25,"ncep_gfs_global":29,"ecmwf_ifs":42},
               "b843_mm":24,"b843_complete":True,"b843_hours":24,"b843_expected":24,
-              "b843_through":end.isoformat(),"line26_mm":27,
-              "line26_through":(end-pd.Timedelta(minutes=4)).isoformat()}
+              "b843_through":end.isoformat(),"line26_mm":24,
+              "line26_through":before["observed_utc"],"line26_complete":True,"line26_closed_mm":26,
+              "line26_close":{"method":"weatherlink-month-year-reconciliation-v1",
+                              "start_utc":start.isoformat(),"end_utc":end.isoformat(),
+                              "before":before,"after":after}}
     (folder/"data"/"rain_accuracy.json").write_text(json.dumps(
-        {"schema":1,"station":"B843","days":{day:record},"pending":{}}),encoding="utf-8")
+        {"schema":2,"station":"SIMAGRORS064","days":{day:record},"pending":{}}),encoding="utf-8")
     # Deterministic, current station reading: no calls to the live network.
     (folder/"line26_public.py").write_text(
         'import pandas as pd\n'
@@ -96,8 +108,8 @@ def check_layout(browser,width,height,label):
     page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-live-grid").wait_for(timeout=60000)
     assert page.locator(".wx-live-station").count() == 2
-    assert "IB · B843" in page.locator(".wx-live-station").nth(0).inner_text()
-    assert "L26 · SIMAGRORS064" in page.locator(".wx-live-station").nth(1).inner_text()
+    assert "L26 · SIMAGRORS064 · Principal" in page.locator(".wx-live-station").nth(0).inner_text()
+    assert "IB · B843 · Consulta" in page.locator(".wx-live-station").nth(1).inner_text()
     assert page.locator(".wx-inmet-pending").count() == 0
     live_text = page.locator(".wx-line26").inner_text()
     assert "L26 · SIMAGRORS064" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
@@ -155,7 +167,7 @@ def check_layout(browser,width,height,label):
     tabs = page.get_by_role("tab")
     assert tabs.count() == 2, "Exactly two tabs required"
     rank_text=page.locator(".wx-model-ranking:visible").inner_text()
-    assert "1º · ICON" in rank_text and "100%" in rank_text and "B843" in rank_text, rank_text
+    assert "1º · ICON" in rank_text and "1,0 mm" in rank_text and "L26 (MAE)" in rank_text, rank_text
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
@@ -182,8 +194,9 @@ def check_layout(browser,width,height,label):
         page.get_by_text("Comparação diária de chuva",exact=True).wait_for(timeout=20000)
         comparison=page.locator(".wx-model-ranking:visible").inner_text()
         assert "1º · ICON" in comparison and "3º · ECMWF" in comparison, comparison
-        assert page.get_by_text("Somente a B843",exact=False).is_visible()
-        assert page.locator('[data-testid="stDataFrame"]:visible').count()==1
+        assert page.get_by_text("Somente a L26",exact=False).is_visible()
+        assert page.get_by_text("Desempenho em eventos de chuva",exact=True).is_visible()
+        assert page.locator('[data-testid="stDataFrame"]:visible').count()==2
         page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"))
         page.get_by_role("tab",name="Previsão").click()
         page.locator(".wx-shell").first.wait_for(timeout=20000)

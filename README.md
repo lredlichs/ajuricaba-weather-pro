@@ -1,6 +1,6 @@
 # Ajuricaba Weather PRO
 
-Painel meteorológico de Ajuricaba/RS, em duas abas: condições observadas da Linha 26 (SIMAGRORS064) e INMET B843, previsão de sete dias com ICON, GFS e ECMWF IFS via Open-Meteo, e detalhes horários ao selecionar um dia. Não é um serviço oficial de alertas.
+Painel meteorológico de Ajuricaba/RS, em duas abas: condições observadas da Linha 26 (SIMAGRORS064, estação principal) e INMET B843 (consulta), previsão de sete dias com ICON, GFS e ECMWF IFS via Open-Meteo, e detalhes horários ao selecionar um dia. Não é um serviço oficial de alertas.
 
 ## Executar
 
@@ -38,4 +38,10 @@ Nunca incluir credenciais no código.
 
 ## Comparação e ranking
 
-A partir de 14/12/2026. A seleção atual é ICON/GFS/ECMWF; registros anteriores com JMA não entram no ranking atual. Se a previsão do próximo dia for atualizada antes da meia-noite, a anterior fica registrada para auditoria. O ranking usa exclusivamente a B843 e apenas dias fechados com 24 horas medidas e previsão completa dos três modelos, registrada no dia anterior. O último snapshot completo anterior à meia-noite é congelado. Se uma hora oficial não contém chuva válida, o subtotal de horas válidas é mostrado com a cobertura, sem pontuar o dia incompleto. Acerto: erro absoluto <= máximo de 2 mm e 20% da chuva observada. Ordenação por percentual de acertos, com desempate pelo menor erro médio absoluto; empates reais são mantidos. A Linha 26 aparece ao lado com o último acumulado publicado e horário, sem participar do ranking nem ser tratada como total diário confirmado. Não se inventam previsões antigas. Somente os acumulados diários são mantidos; as horas de chuva B843 de hoje e ontem ficam temporariamente no mesmo arquivo para lidar com a expiração do cache. Não há radar, backtests antigos nem outros históricos.
+A referência exclusiva é a L26/SIMAGRORS064; a IB permanece como observação independente. A migração do esquema 1 preserva todas as medições antigas e as previsões originais, mas não converte totais da IB em totais L26.
+
+- Previsões dos três modelos (ICON, GFS, ECMWF) capturadas antes da meia-noite local, sem reconstituir com previsões atuais. Um mesmo conjunto de datas válidas para todos.
+- Fechamento da L26: a partir das leituras publicadas em dias consecutivos pela mesma estação, subtrai-se o acumulado diário dos acumuladores mensal e anual para recuperar os valores à meia-noite. A diferença dos dois baselines precisa coincidir exatamente na precisão publicada, ser não negativa e não ser menor que o último subtotal conhecido. Guardam-se as duas leituras e a origem. Viradas de mês, reinícios, falta de dados e divergências ficam pendentes de confirmação por histórico. Trata-se de um total derivado dos contadores da estação, não de uma medição horária independente.
+- Ranking dos últimos 30 dias válidos: MAE (menor é melhor), desempate pelo menor RMSE; viés médio em mm (positivo = excesso). Empates reais são mantidos. A amostra é preliminar antes de 30 dias válidos. MAE em dias chuvosos (L26 ≥1 mm) e CSI nos limiares ≥1, ≥10, ≥25 e ≥50 mm complementam o ranking. CSI = acertos/(acertos + falsos alarmes + eventos perdidos), indefinido quando não há eventos observados nem previstos.
+- Metodologia adaptada de métricas convencionais de verificação de 24 h: https://www.ecmwf.int/en/newsletter/170/earth-system-science/ecmwfs-support-see-mhews-project . Não é o SEEPS completo do ECMWF, que requer climatologia local de longo prazo (https://www.ecmwf.int/en/research/modelling-and-prediction/forecast-evaluation).
+- Sem pontos, percentuais de acerto arbitrários ou substituição de observações ausentes. O ranking avalia a estação local, não a qualidade global dos modelos.

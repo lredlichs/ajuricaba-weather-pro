@@ -51,6 +51,7 @@ def _empty(state, when=None):
         "observed_local": when.isoformat() if when is not None else None,
         "observed_utc": when.tz_convert("UTC").isoformat() if when is not None else None,
         "age_minutes": None, "rain_today_mm": None,
+        "rain_month_mm": None, "rain_year_mm": None,
         "temperature_c": None, "relative_humidity_pct": None,
     }
 
@@ -131,6 +132,17 @@ def parse_page(html, now=None):
         match_rain = re.search(r"\bChuva\s*🌧️?\s*(\d+(?:[.,]\d+)?)\s*mm/dia\b", block, re.I)
         rain = _value(match_rain.group(1), maximum=1000) if match_rain else None
         result["rain_today_mm"] = round(rain, 2) if rain is not None else None
+        # These are accumulated counters from the SAME station and timestamp.
+        # They are used only for cross-midnight reconciliation, not rain forecasts.
+        if match_rain:
+            tail = block[match_rain.end():]
+            counters = re.match(r"\s*(\d+(?:[.,]\d+)?)\s*mm/m[eê]s\s*\|\s*(\d+(?:[.,]\d+)?)\s*mm/ano\b", tail, re.I)
+            if counters:
+                month = _value(counters.group(1), maximum=5000)
+                year = _value(counters.group(2), maximum=20000)
+                if rain is not None and month is not None and year is not None and rain <= month <= year:
+                    result["rain_month_mm"] = round(month, 2)
+                    result["rain_year_mm"] = round(year, 2)
         # Only the first temperature directly after the validated station name
         # is current outside temperature; remaining temperatures are min/max.
         after_label = re.split(r"SIMAGRORS064\s*-\s*FETAG\s*-\s*LINHA\s*26", block, maxsplit=1, flags=re.I)[-1]

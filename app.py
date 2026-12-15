@@ -13,7 +13,7 @@ from line26_live import get_recent_observation
 from line26_public import fetch_public
 from b843_wis2 import fetch_b843, MAX_AGE_MIN as B843_MAX_AGE
 from local_weather_display import local_observations
-from rain_accuracy import load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible, is_hit
+from rain_accuracy import load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
 # The optional local-temperature adapter must never take down the forecast UI.
 try:
@@ -720,7 +720,7 @@ def render_live_header():
             except (ValueError, TypeError, OverflowError):
                 pass
     l26_card = station_card(
-        "L26 · SIMAGRORS064", station.get("timestamp"),
+        "L26 · SIMAGRORS064 · Principal", station.get("timestamp"),
         station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
         station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct"), extra=extra
     )
@@ -747,11 +747,11 @@ def render_live_header():
             f'<div style="font-size:.75rem;margin-top:4px">Chuva na última hora: {fmt(ib.get("rain_hour_mm"), " mm", 1)}'
             f' · cobertura do dia: {ib.get("valid_hours", 0)}/{ib.get("expected_hours", 0)} h</div>'
         )
-    station_cards = station_card(
-        "IB · B843", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
+    station_cards = l26_card + station_card(
+        "IB · B843 · Consulta", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
         ib.get("state", "Sem leitura"), ib.get("temperature_c"), ib.get("rain_today_mm"),
         ib.get("humidity_pct"), extra=ib_extra, card_class="wx-b843"
-    ) + l26_card
+    )
 
 
     today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
@@ -944,28 +944,46 @@ def show_hourly_dialog(day):
 def render_model_ranking(data):
     scores = accuracy_ranking(data)
     if not scores:
-        html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · B843</strong>'
-             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF — aguardando o primeiro dia completo com previsão anterior.</div></section>')
-        return
+        html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26 (MAE)</strong>'
+             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF — aguardando o primeiro dia fechado da L26 com as três previsões anteriores.</div></section>')
+        return []
     cells = "".join(
         f'<div style="min-width:0"><small>{s["rank"]}º · {s["label"]}</small>'
-        f'<div style="font-size:1.2rem;color:#91eccc;font-weight:700">{fmt(s["percent"],"%",0)}</div>'
-        f'<small>{s["hits"]}/{s["days"]} acertos · erro {fmt(s["mae"]," mm",1)}</small></div>'
+        f'<div style="font-size:1.2rem;color:#91eccc;font-weight:700">{fmt(s["mae"]," mm",1)}</div>'
+        f'<small>RMSE {fmt(s["rmse"]," mm",1)} · viés {fmt(s["bias"]," mm",1)}</small></div>'
         for s in scores)
-    note = " · amostra inicial" if scores[0]["days"] < 7 else ""
-    html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · B843</strong>'
+    n = scores[0]["days"]
+    note = " · amostra preliminar" if n < 30 else ""
+    html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26 (MAE)</strong>'
          '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px">'
-         f'{cells}</div><div style="font-size:.75rem;margin-top:8px">Previsões do dia anterior · '
-         f'{scores[0]["days"]} dias avaliados{note}</div></section>')
+         f'{cells}</div><div style="font-size:.75rem;margin-top:8px">Menor erro médio absoluto · '
+         f'{n}/30 dias válidos{note} · previsões do dia anterior</div></section>')
+    return scores
 
 
 def render_comparison(data):
     st.subheader("Comparação diária de chuva")
-    st.caption("Somente a B843 (INMET) define o ranking. L26 é uma referência visual independente. "
-               "Nova seleção ICON/GFS/ECMWF: apenas dias com previsão anterior dos três atuais entram no ranking.")
-    render_model_ranking(data)
-    st.caption("Acerto = erro absoluto de até 2 mm ou 20% da chuva real (o maior dos dois). "
-               "Desempate: menor erro médio absoluto. Dias incompletos ou sem os três modelos ficam fora.")
+    st.caption("Somente a L26 (SIMAGRORS064) define o ranking. A IB (B843/INMET) permanece para consulta independente.")
+    scores = render_model_ranking(data)
+    st.caption("Últimos 30 dias válidos em comum: menor MAE (erro absoluto médio); "
+               "desempate pelo menor RMSE. Viés positivo = previsão acima da chuva real. "
+               "A avaliação é preliminar até atingir 30 dias válidos.")
+    if scores:
+        st.markdown("**Desempenho em eventos de chuva**")
+        metrics = []
+        for s in scores:
+            row = {"Modelo": s["label"], "MAE (dias chuvosos)": fmt(s["wet_mae"]," mm",1),
+                   "Dias ≥1 mm": s["wet_days"]}
+            for threshold in (1,10,25,50):
+                event = s["events"][str(threshold)]
+                csi = event["csi"]
+                row[f"CSI ≥{threshold} mm"] = "—" if csi is None else fmt(csi*100,"%",0)
+            metrics.append(row)
+        st.dataframe(pd.DataFrame(metrics),hide_index=True,width="stretch")
+        st.caption("CSI = acertos / (acertos + alarmes falsos + eventos perdidos); "
+                   "100% é ideal. Dias secos corretamente previstos não inflacionam esse índice. "
+                   "— indica que não houve eventos observados nem previstos no limiar. "
+                   "MAE chuvoso considera dias observados ≥1 mm.")
     now = pd.Timestamp.now(tz="UTC")
     if data.get("updated_utc"):
         try:
@@ -979,16 +997,17 @@ def render_comparison(data):
     for day, rec in sorted(data.get("days", {}).items(), reverse=True):
         evaluated = accuracy_eligible(day, rec, now)
         day_label = pd.Timestamp(day).strftime("%d/%m/%Y")
-        complete = rec.get("b843_complete") is True
+        ib_complete = rec.get("b843_complete") is True
         coverage = f'{rec.get("b843_hours",0)}/{rec.get("b843_expected",24)} h'
+        closed = rec.get("line26_complete") is True
         if evaluated:
-            status = "Avaliado"
-        elif complete:
+            status = "Avaliado · L26"
+        elif closed:
             status = "Sem previsão anterior dos 3 atuais"
         elif pd.Timestamp(day).date() < now.tz_convert(TZ).date():
-            status = f"Incompleto · {coverage}"
+            status = "L26 · fechamento pendente"
         else:
-            status = f"Em andamento · {coverage}"
+            status = "Em andamento"
         def observed(value, stamp, complete=False):
             if value is None or pd.isna(value):
                 return "—"
@@ -998,23 +1017,23 @@ def render_comparison(data):
                 return f'{fmt(value," mm",1)} · {suffix}'
             except (ValueError,TypeError):
                 return fmt(value," mm",1)
-        ib_display = observed(rec.get("b843_mm"),rec.get("b843_through"),complete)
-        if not complete:
+        ib_display = observed(rec.get("b843_mm"),rec.get("b843_through"),ib_complete)
+        if not ib_complete:
             subtotal = rec.get("b843_partial_mm",rec.get("b843_mm"))
             if subtotal is not None and pd.notna(subtotal):
                 ib_display = f'{fmt(subtotal," mm",1)} · {coverage} parcial'
             else:
                 ib_display = f"— · {coverage}"
-        row = {"Dia": day_label,
-               "IB · B843": ib_display,
-               "L26": observed(rec.get("line26_mm"),rec.get("line26_through"))}
+        l26_display = (f'{fmt(rec.get("line26_closed_mm")," mm",1)} · 24 h'
+                       if closed else observed(rec.get("line26_mm"),rec.get("line26_through")))
+        row = {"Dia": day_label, "L26 · Principal": l26_display, "IB · Consulta": ib_display}
         for model,label in RAIN_MODELS:
             predicted = rec.get("forecast",{}).get(model)
             value = fmt(predicted," mm",1)
             if evaluated:
-                delta = predicted - rec["b843_mm"]
+                delta = predicted - rec["line26_closed_mm"]
                 sign = "+" if delta > 0 else ""
-                value += f' · {"✓" if is_hit(predicted,rec["b843_mm"]) else "×"} {sign}{fmt(delta," mm",1)}'
+                value += f' · {sign}{fmt(delta," mm",1)}'
             row[label] = value
         row["Situação"] = status
         items.append(row)
@@ -1022,10 +1041,11 @@ def render_comparison(data):
         st.dataframe(pd.DataFrame(items), hide_index=True, width="stretch")
     else:
         st.info("Coleta diária iniciada. Os registros reais aparecerão após a primeira execução automática.")
-    st.caption("B843: soma de horas válidas; subtotais parciais não entram no ranking. "
-               "L26: último acumulado publicado no dia, "
-               "com o horário da leitura; pode não incluir chuva após esse horário. "
-               "✓ = acerto; × = erro; sinal positivo indica previsão acima da B843. "
+    st.caption("L26: fechamento pelas diferenças dos acumuladores mensal e anual da estação, "
+               "descontando a chuva do dia em cada leitura. Ambos precisam coincidir; viradas de mês, "
+               "reinícios ou divergências ficam pendentes de confirmação histórica. "
+               "IB: consulta independente, nunca entra no cálculo. "
+               "Erros com sinal positivo indicam previsão acima da L26. "
                "Nenhum dia antigo é reconstruído com previsão atual.")
 
 

@@ -1,9 +1,10 @@
-"""Prospective daily rainfall verification; B843 is the ONLY scoring reference.
+"""Prospective daily rainfall verification against Linha 26 (SIMAGRORS064).
 
-Forecasts are captured before the target day, then frozen. The daily ledger
-contains compact totals and the latest Linha 26 cumulative reading. Only the
-current and previous day's hourly B843 rain are kept temporarily to bridge
-WIS2 cache expiration. Missing or partial days cannot count as hits or misses.
+Forecasts are captured before the target day, then frozen. L26 is the only
+scoring reference. B843 stays in the ledger for independent consultation.
+A cross-midnight total is reconciled from the station's own monthly and
+yearly counters, with exact agreement at published precision. A partial
+daily reading or an unverified rollover never enters the ranking.
 """
 from datetime import timedelta
 from pathlib import Path
@@ -17,6 +18,11 @@ PATH = Path("data/rain_accuracy.json")
 MODELS = tuple(m for m, _ in RAIN_MODELS)
 H = pd.Timedelta(hours=1)
 START_DATE = "2026-12-14"
+REFERENCE = "SIMAGRORS064"
+LINE26_UUID = "2fd50acd-d02b-4b69-9214-0fa4de00f703"
+COUNTER_METHOD = "weatherlink-month-year-reconciliation-v1"
+EVENT_THRESHOLDS = (1, 10, 25, 50)
+WINDOW_DAYS = 30
 
 
 def utc(value):
@@ -37,12 +43,18 @@ def valid(value, maximum=10000):
 
 
 def empty():
-    return {"schema": 1, "station": "B843", "start_date": START_DATE, "days": {}, "pending": {}}
+    return {"schema": 2, "station": REFERENCE, "start_date": START_DATE, "days": {}, "pending": {}}
 
 
 def load(path=PATH):
     data = read_json(path)
-    if data.get("schema") == 1 and data.get("station") == "B843" and isinstance(data.get("days"), dict) and isinstance(data.get("pending"), dict):
+    if not isinstance(data.get("days"), dict) or not isinstance(data.get("pending"), dict):
+        return empty()
+    if data.get("schema") == 1 and data.get("station") == "B843":
+        # Preserve all old forecasts, observations and source audit fields.
+        # Old B843 totals do not become closed L26 totals.
+        data.update(schema=2, station=REFERENCE, previous_reference="B843")
+    if data.get("schema") == 2 and data.get("station") == REFERENCE:
         return data
     return empty()
 
@@ -135,62 +147,180 @@ def ingest_b843(data, rows, now):
             del pending[day]
 
 
+def counter_snapshot(reading):
+    """Validate counters from one identified public WeatherLink reading."""
+    try:
+        if reading.get("station_uuid") != LINE26_UUID:
+            return None
+        stamp = utc(reading["observed_utc"])
+        daily, month, year = (reading.get(k) for k in
+                              ("rain_today_mm", "rain_month_mm", "rain_year_mm"))
+        if not (valid(daily, 1000) and valid(month, 5000) and valid(year, 20000)
+                and daily <= month <= year):
+            return None
+        return {"station_uuid": LINE26_UUID, "observed_utc": stamp.isoformat(),
+                "rain_today_mm": round(daily, 2), "rain_month_mm": round(month, 2),
+                "rain_year_mm": round(year, 2),
+                "source": reading.get("source") or "Estações RS / WeatherLink",
+                "source_url": reading.get("source_url") or reading.get("url") or "https://www.estacoesrs.com/estacoes"}
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return None
+
+
+def counter_baselines(snapshot):
+    # Subtract today's rain to reconstruct the counters at local midnight.
+    return tuple(round(snapshot[k] - snapshot["rain_today_mm"], 2)
+                 for k in ("rain_month_mm", "rain_year_mm"))
+
+
+def reconciled_total(day, before, after):
+    """Close a local day from two adjacent-day counter snapshots.
+
+    WeatherLink's daily and monthly counters reset at local midnight, its
+    yearly counter may reset at the first of a configured season month.
+    Both longer counters must agree exactly at the published precision.
+    Month changes, counter resets, conflicting or missing data remain pending.
+    This is a derived station total, not a separate measurement or estimate
+    from a numerical weather model.
+    """
+    a, b = counter_snapshot(before or {}), counter_snapshot(after or {})
+    if a is None or b is None:
+        return None
+    t0, t1 = utc(a["observed_utc"]).tz_convert(TZ), utc(b["observed_utc"]).tz_convert(TZ)
+    if t0.date().isoformat() != day or t1.date() != t0.date() + timedelta(days=1):
+        return None
+    if (t0.year, t0.month) != (t1.year, t1.month):
+        return None
+    m0, y0 = counter_baselines(a)
+    m1, y1 = counter_baselines(b)
+    by_month, by_year = round(m1-m0, 2), round(y1-y0, 2)
+    if not valid(by_month, 1000) or not valid(by_year, 1000):
+        return None
+    if by_month != by_year or by_month < a["rain_today_mm"]:
+        return None
+    return by_month
+
+
+def close_line26(data, day, after, now):
+    rec = data["days"].get(day)
+    if not rec:
+        return False
+    if rec.get("line26_complete") is True:
+        # Preserve a verified historical close, unless fresh counters conflict.
+        old = rec.get("line26_close", {})
+        if old.get("method") != COUNTER_METHOD:
+            return False
+    before = rec.get("line26_counter_snapshot")
+    next_day = utc(after["observed_utc"]).tz_convert(TZ).date().isoformat()
+    if rec.get("line26_counter_conflict") or data["days"].get(next_day, {}).get("line26_counter_conflict"):
+        total = None
+    else:
+        total = reconciled_total(day, before, after)
+    _, end = bounds(day)
+    if utc(now) < end or utc(after["observed_utc"]) > utc(now):
+        return False
+    last = rec.get("line26_mm")
+    if total is None or (valid(last, 1000) and total < last):
+        if rec.get("line26_close", {}).get("method") == COUNTER_METHOD:
+            rec.update(line26_complete=False, line26_closed_mm=None,
+                       line26_close_state="Acumuladores divergentes; revisão necessária")
+        return False
+    rec.update(line26_complete=True, line26_closed_mm=total,
+               line26_close_state="Fechado por acumuladores",
+               line26_close={"method": COUNTER_METHOD, "start_utc": bounds(day)[0].isoformat(),
+                             "end_utc": end.isoformat(), "before": before, "after": after})
+    return True
+
+
 def ingest_line26(data, reading, now):
-    """Save the latest published daily accumulation; never call it a full day."""
+    """Save the newest live reading; only checked counters close a past day."""
     try:
         now = utc(now)
         stamp = utc(reading["observed_utc"])
         rain = reading.get("rain_today_mm")
         day = stamp.tz_convert(TZ).date().isoformat()
-        if reading.get("station_uuid") != "2fd50acd-d02b-4b69-9214-0fa4de00f703":
+        if reading.get("station_uuid") != LINE26_UUID:
             return False
         if not valid(rain, 1000) or day < START_DATE or stamp > now:
             return False
         record = data["days"].setdefault(day, {})
-        if record.get("line26_through") and utc(record["line26_through"]) >= stamp:
+        if record.get("line26_through") and utc(record["line26_through"]) > stamp:
             return False
+        snapshot = counter_snapshot(reading)
+        previous = record.get("line26_counter_snapshot")
+        if snapshot is not None:
+            if previous is not None and counter_snapshot(previous) is not None:
+                # A reset/correction inside one local day makes its baseline suspect.
+                if (counter_baselines(previous) != counter_baselines(snapshot)
+                        or snapshot["rain_today_mm"] < previous["rain_today_mm"]):
+                    record["line26_counter_conflict"] = True
+            record["line26_counter_snapshot"] = snapshot
         record.update(line26_mm=round(float(rain), 2), line26_through=stamp.isoformat())
+        if snapshot is not None:
+            prior_day = (stamp.tz_convert(TZ).date()-timedelta(days=1)).isoformat()
+            close_line26(data, prior_day, snapshot, now)
         return True
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return False
 
 
 def eligible(day, record, now):
-    """All models evaluated on exactly the same completed B843 days."""
+    """Use exactly the same verified L26 days for all three models."""
     try:
         start, end = bounds(day)
-        if utc(now) < end or record.get("b843_complete") is not True:
+        now = utc(now)
+        if now < end or record.get("line26_complete") is not True:
             return False
         issued = utc(record["issued_utc"])
         if issued >= start or issued.tz_convert(TZ).date() != (start.tz_convert(TZ).date() - timedelta(days=1)):
             return False
-        if record.get("b843_hours") != int((end-start)/H) or utc(record["b843_through"]) != end:
+        close = record["line26_close"]
+        if (close.get("method") != COUNTER_METHOD or utc(close["start_utc"]) != start
+                or utc(close["end_utc"]) != end or utc(close["after"]["observed_utc"]) > now):
             return False
-        return (valid(record.get("b843_mm")) and set(record.get("forecast", {})) == set(MODELS)
+        total = reconciled_total(day, close["before"], close["after"])
+        return (total is not None and total == record.get("line26_closed_mm")
+                and not record.get("line26_counter_conflict")
+                and (not valid(record.get("line26_mm"), 1000) or total >= record["line26_mm"])
+                and set(record.get("forecast", {})) == set(MODELS)
                 and all(valid(record["forecast"].get(m)) for m in MODELS))
     except (KeyError, ValueError, TypeError, OverflowError):
         return False
 
 
-def is_hit(predicted, observed):
-    return abs(predicted-observed) <= max(2.0, .2*observed) + 1e-9
+def event_score(pairs, threshold):
+    """CSI: hits / (hits + false alarms + misses); correct dry days excluded."""
+    hits = sum(p >= threshold and o >= threshold for p,o in pairs)
+    false_alarms = sum(p >= threshold and o < threshold for p,o in pairs)
+    misses = sum(p < threshold and o >= threshold for p,o in pairs)
+    denominator = hits + false_alarms + misses
+    return {"csi": hits/denominator if denominator else None, "hits": hits,
+            "false_alarms": false_alarms, "misses": misses, "observed_events": hits+misses}
 
 
 def ranking(data, now=None):
     now = pd.Timestamp.now(tz="UTC") if now is None else utc(now)
-    scored = [(d,r) for d,r in data.get("days", {}).items() if eligible(d,r,now)]
+    scored = sorted(((d,r) for d,r in data.get("days", {}).items() if eligible(d,r,now)),
+                    key=lambda item:item[0])[-WINDOW_DAYS:]
     if not scored:
         return []
     result = []
     for model,label in RAIN_MODELS:
-        errors = [abs(r["forecast"][model]-r["b843_mm"]) for _,r in scored]
-        hits = sum(is_hit(r["forecast"][model],r["b843_mm"]) for _,r in scored)
-        result.append({"model": model, "label": label, "hits": hits, "days": len(scored),
-                       "percent": 100*hits/len(scored), "mae": sum(errors)/len(scored)})
-    result.sort(key=lambda r: (-r["hits"], round(r["mae"], 9), r["label"]))
+        pairs = [(r["forecast"][model],r["line26_closed_mm"]) for _,r in scored]
+        errors = [p-o for p,o in pairs]
+        wet = [abs(p-o) for p,o in pairs if o >= 1]
+        n = len(scored)
+        result.append({"model": model, "label": label, "days": n,
+                       "from_day": scored[0][0], "to_day": scored[-1][0],
+                       "mae": sum(abs(x) for x in errors)/n,
+                       "rmse": math.sqrt(sum(x*x for x in errors)/n),
+                       "bias": sum(errors)/n, "wet_days": len(wet),
+                       "wet_mae": sum(wet)/len(wet) if wet else None,
+                       "events": {str(t):event_score(pairs,t) for t in EVENT_THRESHOLDS}})
+    result.sort(key=lambda r: (round(r["mae"],9),round(r["rmse"],9),r["label"]))
     previous, position = None, 0
     for i,r in enumerate(result,1):
-        score = (r["hits"], round(r["mae"],9))
+        score = (round(r["mae"],9),round(r["rmse"],9))
         if score != previous:
             position = i
         r["rank"] = position

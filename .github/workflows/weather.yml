@@ -12,6 +12,7 @@ on:
       - 'rain_model_display.py'
       - 'collect.py'
       - 'rain_accuracy.py'
+      - 'line26_public.py'
       - 'b843_wis2.py'
       - 'tests/**'
       - 'requirements.txt'
