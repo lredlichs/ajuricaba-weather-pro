@@ -448,6 +448,37 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
   .wx-rain-model-line b{font-size:.76rem}
   .wx-rain-day-total-models .wx-rain-model-line b{font-size:1rem}
 }
+
+/* Readable weather dashboard: consistent semantic colors and visual hierarchy. */
+.wx-shell{background:linear-gradient(145deg,#142b40,#102233)!important;border-color:#36546b!important;padding:16px!important}
+.wx-city{font-size:1.65rem!important;letter-spacing:-.025em}
+.wx-live-station{box-sizing:border-box;position:relative;border-radius:13px!important;box-shadow:0 4px 16px #07121d30}
+.wx-live-station.wx-line26{background:linear-gradient(135deg,#183b43,#172c3e)!important;border-color:#4c998e!important;border-top:3px solid #6ee7b7!important}
+.wx-live-station.wx-b843{background:linear-gradient(135deg,#253550,#172c3e)!important;border-color:#607c9f!important;border-top:3px solid #8cb9fa!important}
+.wx-live-title{color:#f1f8ff;font-size:.95rem;font-weight:800;letter-spacing:.02em}
+.wx-live-station small{color:#d2e3ef;font-size:.76rem}
+.wx-live-station>div:nth-child(3){color:#ffdc91!important;font-variant-numeric:tabular-nums}
+.wx-live-station>div:nth-child(4)>div{background:#0b20346b;padding:9px;border-radius:9px;min-width:0}
+.wx-section-label{font-size:1rem;font-weight:800;margin-bottom:10px;color:#f2f8ff}
+.wx-future-cell{padding:10px 12px;border:1px solid currentColor;border-radius:10px;min-width:0}
+.wx-future-cell>div{color:inherit;font-variant-numeric:tabular-nums}
+.wx-compact-heading{margin:14px 0 9px}
+.wx-compact-heading strong{font-size:1.16rem}
+.wx-week.wx-compact-week .wx-week-row{border-top:3px solid #7894b0}
+.wx-week.wx-compact-week .wx-week-row.wx-day-heavy{border-top-color:#f4b66d}
+.wx-week.wx-compact-week .wx-week-row.wx-day-rain{border-top-color:#70c9f5}
+.wx-week.wx-compact-week .wx-week-row.wx-day-dry{border-top-color:#79d9b5}
+.wx-week.wx-compact-week .wx-week-row.wx-today{outline:2px solid #85e3f8;outline-offset:-2px}
+.wx-rain-model-line{padding:5px 6px}
+.wx-ens-prob{background:#392c5a;border-radius:7px;line-height:1.35;white-space:normal;text-align:center}
+.wx-model-ranking{margin-top:12px;background:#15283c!important}
+.wx-rank-card{min-width:0;padding:9px;border-radius:9px;background:#20364a;border-top:2px solid #7894b0}
+.wx-rank-1{border-top-color:#ffd475;background:#3b342b}
+.wx-rank-2{border-top-color:#b4c7df}
+.wx-rank-3{border-top-color:#d9a380}
+.wx-rank-value{font-size:1.18rem;color:#f5f8ff;font-weight:800}
+.wx-rank-detail{font-size:.67rem;color:#c3d4e6;margin-top:5px;overflow-wrap:anywhere}
+@media(max-width:480px){.wx-shell{padding:10px!important}.wx-future-cell{padding:7px 5px}.wx-rank-card{padding:6px}.wx-rank-value{font-size:1rem}.wx-rain-model-line{padding:3px 4px}.wx-ens-prob{font-size:.65rem!important}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -666,12 +697,12 @@ def _b843_cached(local_date):
 def station_card(name, timestamp, source, state, temp, rain, humidity, extra="", card_class="wx-line26"):
     return (
         f'<div class="wx-live-station {card_class}" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
-        f'<div style="color:#91D9E9;font-weight:700">{escape(name)}</div>'
+        f'<div class="wx-live-title">{escape(name)}</div>'
         f'<div style="font-size:.78rem;opacity:.85">{escape("Medição: " + localtime(timestamp) if timestamp else "Sem horário de medição válido")}</div>'
         f'<div style="font-size:clamp(1.8rem,4vw,2.7rem);font-weight:750;color:#7DD3FC;margin:8px 0">{fmt(temp,"°C",1)}</div>'
         f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">'
-        f'<div><small>Chuva de hoje até a leitura</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
-        f'<div><small>Umidade real</small><div style="color:#6EE7B7;font-size:1.2rem;font-weight:700">{fmt(humidity,"%",0)}</div></div></div>'
+        f'<div><small>Chuva acumulada hoje</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
+        f'<div><small>Umidade do ar</small><div style="color:#6EE7B7;font-size:1.2rem;font-weight:700">{fmt(humidity,"%",0)}</div></div></div>'
         f'{extra}</div>'
     )
 
@@ -760,7 +791,7 @@ def render_live_header():
     future_totals = (complete_totals(matrix["precipitation"], future_start, future_hours)
                      if future_hours else {m: None for m, _ in RAIN_MODELS})
     future_cells = "".join(
-        f'<div><small style="color:{color};font-weight:700">{name}</small>'
+        f'<div class="wx-future-cell wx-model-{name.lower()}"><small style="color:{color};font-weight:700">{name}</small>'
         f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">'
         f'{fmt(future_totals.get(model), " mm", 1)}</div></div>'
         for (model, name), color in zip(RAIN_MODELS, ("#7DD3FC", "#F6C76B", "#6EE7B7"))
@@ -770,7 +801,7 @@ def render_live_header():
          f'<div style="color:#91D9E9;margin-top:10px">Estações Locais</div></div></div>'
          f'<div class="wx-live-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
          f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
-         f'<div style="font-weight:700;margin-bottom:12px">Chuva prevista para o restante do dia</div>'
+         f'<div class="wx-section-label">Chuva prevista para o restante do dia</div>'
          f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
          f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
          f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
@@ -836,14 +867,14 @@ def daily_table():
         probability = ensemble_probability(first, 10) if hours else None
         ens_note = (f'<div class="wx-ens-prob" style="font-size:.69rem;color:#d9c7ff;padding:2px 5px" '
                     f'title="ECMWF ENS global: chance de superar 10 mm no período indicado; 51 membros">'
-                    f'ENS &gt;10 mm: <strong>{fmt(probability,"%",0)}</strong></div>')
+                    f'Chance de chuva &gt;10 mm: <strong>{fmt(probability,"%",0)}</strong></div>')
         accessible = "; ".join(
             f'{name}: {fmt(totals[model], " mm", 1) if totals[model] is not None else "indisponível"}'
             for model, name in RAIN_MODELS)
         rows.append(
-            f'<div class="wx-week-row{today_class}" role="group">'
+            f'<div class="wx-week-row{today_class} {"wx-day-heavy" if valid and maximum >= 25 else "wx-day-rain" if valid and maximum >= 1 else "wx-day-dry" if valid else ""}" role="group">'
             f'<div class="wx-daycell">{escape(title)}<small>{day:%d/%m}</small></div>'
-            f'<div class="wx-compact-icon" aria-hidden="true">{icon_html}</div>'
+            f'<div class="wx-compact-icon" title="{escape(sky_description)}">{icon_html}</div>'
             f'<div class="wx-week-temp"><span class="wx-low">{low}</span>'
             f'<span class="wx-sep">/</span><span class="wx-high">{high}</span></div>'
             f'<div class="wx-rain-models" aria-label="Chuva prevista por modelo">{cells}{note}{ens_note}</div>'
@@ -945,9 +976,9 @@ def render_model_ranking(data):
              '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF — aguardando o primeiro dia fechado da L26 com as três previsões anteriores.</div></section>')
         return []
     cells = "".join(
-        f'<div style="min-width:0"><small>{s["rank"]}º · {s["label"]}</small>'
-        f'<div style="font-size:1.2rem;color:#91eccc;font-weight:700">{fmt(s["mae"]," mm",1)}</div>'
-        f'<small>RMSE {fmt(s["rmse"]," mm",1)} · viés {fmt(s["bias"]," mm",1)}</small></div>'
+        f'<div class="wx-rank-card wx-rank-{s["rank"]}"><small>{s["rank"]}º · {s["label"]}</small>'
+        f'<div class="wx-rank-value">{fmt(s["mae"]," mm",1)}</div><small>Erro médio</small>'
+        f'<div class="wx-rank-detail">RMSE {fmt(s["rmse"]," mm",1)} · viés {fmt(s["bias"]," mm",1)}</div></div>'
         for s in scores)
     n = scores[0]["days"]
     note = " · amostra preliminar" if n < 30 else ""
@@ -1050,9 +1081,9 @@ accuracy_data = load_accuracy()
 tab_home, tab_comparison = st.tabs(["Previsão", "Comparação e ranking"])
 with tab_home:
     render_live_header()
-    render_model_ranking(accuracy_data)
-    html('<div class="wx-compact-heading"><strong>Previsão 7 dias</strong></div>')
+    html('<div class="wx-compact-heading"><strong>Previsão 7 dias</strong><span>Toque em um dia para ver os horários</span></div>')
     html(daily_table())
+    render_model_ranking(accuracy_data)
     requested_day = st.query_params.get("dia", "")
     selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
     if selected_day is not None:
