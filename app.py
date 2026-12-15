@@ -767,7 +767,7 @@ def render_live_header():
     )
     html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
          f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
-         f'<div style="color:#91D9E9;margin-top:10px">Condições reais · estações locais</div></div></div>'
+         f'<div style="color:#91D9E9;margin-top:10px">Estações Locais</div></div></div>'
          f'<div class="wx-live-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
          f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
          f'<div style="font-weight:700;margin-bottom:12px">Chuva prevista para o restante do dia</div>'
