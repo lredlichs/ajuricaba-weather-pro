@@ -34,7 +34,8 @@ permissions:
 
 jobs:
   syntax:
-    runs-on: ubuntu-latest
+    # Pin a supported, stable browser-test image rather than the moving latest tag.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
