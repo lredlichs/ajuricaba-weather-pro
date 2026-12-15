@@ -1,14 +1,9 @@
 name: Cloud cover collection
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - sky.py
-      - .github/workflows/sky.yml
+  # Main weather.yml now handles periodic cloud collection, avoiding competition
+  # for the single data-writing concurrency group.
   workflow_dispatch:
-  schedule:
-    - cron: '47 */6 * * *'
 
 permissions:
   contents: write
@@ -31,35 +26,10 @@ jobs:
           cache: pip
       - name: Install
         run: python -m pip install -r requirements.txt
-      - name: Validate fallback logic offline
+      - name: Validate three-model sky logic offline
         run: |
           python -m py_compile sky.py app.py
-          python - <<'PY'
-          from unittest.mock import patch
-          import pandas as pd
-          import sky
-          idx = pd.date_range('2026-12-12',periods=192,freq='h',tz=sky.TZ,name='Horário')
-          data = pd.DataFrame({'cloud_cover':42.,'is_day':1.},index=idx)
-          def best_only(model):
-              if model == 'best_match':
-                  return data
-              raise RuntimeError('simulated failure')
-          with patch.object(sky,'fetch_sky_model',side_effect=best_only):
-              out,models,stamp,errors = sky.collect_sky()
-              assert out.cloud_cover.notna().sum()==192
-              assert set(out.source)=={'Open-Meteo Best Match'}
-              assert set(out.is_day)=={0.,1.}
-              assert out.families.max()==0
-          with patch.object(sky,'fetch_sky_model',return_value=data):
-              out,models,stamp,errors = sky.collect_sky()
-              assert out.cloud_cover.notna().sum()==192
-              assert set(out.source)=={'Consenso multimodelos'}
-              assert out.families.min()==4
-          with patch.object(sky,'fetch_sky_model',side_effect=RuntimeError('offline')):
-              out,models,stamp,errors = sky.collect_sky()
-              assert out.empty and len(errors)==5
-          print('All three sky fallback scenarios passed')
-          PY
+          python -m unittest -v tests/test_sky.py
       - name: Collect actual cloud data
         run: python sky.py
       - name: Save sky data and diagnostics

@@ -12,6 +12,9 @@ from engine import LAT, LON, ELEV, TZ, fetch_json
 MODEL = "ecmwf_ifs025"
 URL = "https://ensemble-api.open-meteo.com/v1/ensemble"
 MEMBERS = 51
+# The live API returned physically impossible -0.03/-0.07 mm values.
+# Explicit conservative numerical tolerance; larger negatives remain missing.
+NEGATIVE_TOLERANCE_MM = 0.1
 THRESHOLDS = (1, 10, 25, 50)
 H = pd.Timedelta(hours=1)
 
@@ -43,7 +46,12 @@ def member_frame(body):
     if idx.has_duplicates or not idx.equals(idx.floor("h")):
         raise ValueError("Horários ENS inválidos")
     data = pd.DataFrame({k: pd.to_numeric(pd.Series(h[k],index=idx),errors="coerce") for k in keys})
-    return data.sort_index().where(data.ge(0)&data.le(300))
+    tiny_negative = data.lt(0) & data.ge(-NEGATIVE_TOLERANCE_MM)
+    valid = data.where(data.ge(-NEGATIVE_TOLERANCE_MM)&data.le(300)).clip(lower=0).sort_index()
+    valid.attrs["quality"] = {"small_negative_corrected": int(tiny_negative.sum().sum()),
+                              "large_negative_rejected": int(data.lt(-NEGATIVE_TOLERANCE_MM).sum().sum()),
+                              "negative_tolerance_mm": NEGATIVE_TOLERANCE_MM}
+    return valid
 
 
 def probabilities(data, first, end):
@@ -73,7 +81,8 @@ def build_snapshot(data, now):
             if result is not None:
                 windows[begin.isoformat()] = result
     return {"model": MODEL, "generated_utc": now.isoformat(), "members": MEMBERS,
-            "windows": windows, "state": "Dados coletados" if windows else "Sem períodos completos"}
+            "quality": data.attrs.get("quality", {}), "windows": windows,
+            "state": "Dados coletados" if windows else "Sem períodos completos"}
 
 
 def fetch_ensemble():

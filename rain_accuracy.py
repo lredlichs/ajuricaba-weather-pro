@@ -121,7 +121,12 @@ def ingest_b843(data, rows, now):
         # Partial display requires all elapsed hours up to the last observation.
         prefix = [t for t in all_hours if latest is not None and t <= latest]
         total = round(sum(available[t] for t in prefix), 3) if prefix and all(t in available for t in prefix) else None
-        record.update(b843_mm=total, b843_complete=complete, b843_hours=len(available),
+        # Show the subtotal of verified hours separately even if an interior
+        # hour is missing. It must never be scored as a complete daily total.
+        partial = round(sum(available.values()), 3) if available else None
+        missing = [t.isoformat() for t in elapsed if t not in available]
+        record.update(b843_mm=total, b843_partial_mm=partial, b843_missing_hours=missing,
+                      b843_complete=complete, b843_hours=len(available),
                       b843_expected=len(all_hours), b843_through=latest.isoformat() if latest is not None else None)
         if complete:
             pending.pop(day, None)
@@ -205,6 +210,8 @@ def main():
     ingest_b843(data, rows, now)
     line26 = fetch_public()
     ingest_line26(data, line26, pd.Timestamp.now(tz="UTC"))
+    data["updated_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
+    data["collection_state"] = {"B843": state, "L26": line26.get("state")}
     write_json(PATH, data)
     print("B843", state, "observations", len(rows), "Linha 26", line26.get("state"))
     print("DAILY_RECORDS", {k:v for k,v in data["days"].items() if k >= first})

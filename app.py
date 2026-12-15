@@ -967,11 +967,28 @@ def render_comparison(data):
     st.caption("Acerto = erro absoluto de até 2 mm ou 20% da chuva real (o maior dos dois). "
                "Desempate: menor erro médio absoluto. Dias incompletos ou sem os três modelos ficam fora.")
     now = pd.Timestamp.now(tz="UTC")
+    if data.get("updated_utc"):
+        try:
+            stamp = pd.Timestamp(data["updated_utc"])
+            st.caption(f"Última coleta da aba 2: {stamp.tz_convert(TZ):%d/%m %H:%M} (horário local).")
+            if now-stamp > 4*H:
+                st.warning("Coleta comparativa atrasada; medições parciais não são totais fechados.")
+        except (ValueError, TypeError):
+            pass
     items = []
     for day, rec in sorted(data.get("days", {}).items(), reverse=True):
         evaluated = accuracy_eligible(day, rec, now)
         day_label = pd.Timestamp(day).strftime("%d/%m/%Y")
-        status = "Avaliado" if evaluated else ("Sem previsão anterior dos 3 atuais" if rec.get("b843_complete") else "Aguardando fechamento")
+        complete = rec.get("b843_complete") is True
+        coverage = f'{rec.get("b843_hours",0)}/{rec.get("b843_expected",24)} h'
+        if evaluated:
+            status = "Avaliado"
+        elif complete:
+            status = "Sem previsão anterior dos 3 atuais"
+        elif pd.Timestamp(day).date() < now.tz_convert(TZ).date():
+            status = f"Incompleto · {coverage}"
+        else:
+            status = f"Em andamento · {coverage}"
         def observed(value, stamp, complete=False):
             if value is None or pd.isna(value):
                 return "—"
@@ -981,8 +998,15 @@ def render_comparison(data):
                 return f'{fmt(value," mm",1)} · {suffix}'
             except (ValueError,TypeError):
                 return fmt(value," mm",1)
+        ib_display = observed(rec.get("b843_mm"),rec.get("b843_through"),complete)
+        if not complete:
+            subtotal = rec.get("b843_partial_mm",rec.get("b843_mm"))
+            if subtotal is not None and pd.notna(subtotal):
+                ib_display = f'{fmt(subtotal," mm",1)} · {coverage} parcial'
+            else:
+                ib_display = f"— · {coverage}"
         row = {"Dia": day_label,
-               "IB · B843": observed(rec.get("b843_mm"),rec.get("b843_through"),rec.get("b843_complete") is True),
+               "IB · B843": ib_display,
                "L26": observed(rec.get("line26_mm"),rec.get("line26_through"))}
         for model,label in RAIN_MODELS:
             predicted = rec.get("forecast",{}).get(model)
@@ -998,7 +1022,8 @@ def render_comparison(data):
         st.dataframe(pd.DataFrame(items), hide_index=True, width="stretch")
     else:
         st.info("Coleta diária iniciada. Os registros reais aparecerão após a primeira execução automática.")
-    st.caption("B843: soma de horas completas, de 00h a 24h. L26: último acumulado publicado no dia, "
+    st.caption("B843: soma de horas válidas; subtotais parciais não entram no ranking. "
+               "L26: último acumulado publicado no dia, "
                "com o horário da leitura; pode não incluir chuva após esse horário. "
                "✓ = acerto; × = erro; sinal positivo indica previsão acima da B843. "
                "Nenhum dia antigo é reconstruído com previsão atual.")

@@ -35,6 +35,21 @@ class EnsembleTests(unittest.TestCase):
         b["hourly"][KEYS[0]][3]=None
         self.assertIsNone(probabilities(member_frame(b),START,END))
 
+    def test_tiny_negative_is_zero_but_invalid_negative_stays_missing(self):
+        b=body()
+        b["hourly"][KEYS[0]][2]=-0.03
+        b["hourly"][KEYS[1]][3]=-0.07
+        frame=member_frame(b)
+        self.assertEqual(frame.iloc[2,0],0)
+        self.assertEqual(frame.iloc[3,1],0)
+        self.assertEqual(frame.attrs["quality"]["small_negative_corrected"],2)
+        self.assertEqual(probabilities(frame,START,END)["above"]["10"],25)
+        b["hourly"][KEYS[0]][2]=-0.11
+        frame=member_frame(b)
+        self.assertTrue(pd.isna(frame.iloc[2,0]))
+        self.assertEqual(frame.attrs["quality"]["large_negative_rejected"],1)
+        self.assertIsNone(probabilities(frame,START,END))
+
     def test_stale(self):
         snap=build_snapshot(member_frame(body()),START)
         self.assertIsNone(get_probability(snap,START,10,START+pd.Timedelta(hours=13)))

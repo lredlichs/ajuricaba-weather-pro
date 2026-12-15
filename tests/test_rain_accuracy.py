@@ -68,6 +68,24 @@ class AccuracyTests(unittest.TestCase):
         self.assertTrue(is_hit(2,0))
         self.assertFalse(is_hit(2.1,0))
 
+    def test_interior_gap_has_subtotal_but_no_rank(self):
+        d=empty()
+        capture_forecast(d,forecast(),ISSUED)
+        rows=observations()
+        ingest_b843(d,rows[:22]+rows[23:],NOW)
+        rec=d["days"][DAY]
+        self.assertEqual(rec["b843_hours"],23)
+        self.assertIsNone(rec["b843_mm"])
+        self.assertEqual(rec["b843_partial_mm"],23)
+        self.assertEqual(rec["b843_missing_hours"],[rows[22]["timestamp"].isoformat()])
+        self.assertFalse(rec["b843_complete"])
+        self.assertEqual(ranking(d,NOW),[])
+        ingest_b843(d,[rows[22]],NOW)
+        self.assertEqual(d["days"][DAY]["b843_mm"],24)
+        self.assertTrue(d["days"][DAY]["b843_complete"])
+        self.assertEqual(d["days"][DAY]["b843_missing_hours"],[])
+        self.assertEqual(len(ranking(d,NOW)),3)
+
     def test_missing_forecast(self):
         d=empty()
         ingest_b843(d,observations(),NOW)

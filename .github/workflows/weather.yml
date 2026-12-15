@@ -8,6 +8,7 @@ on:
       - 'engine.py'
       - 'operational.py'
       - 'ensemble_rain.py'
+      - 'sky.py'
       - 'rain_model_display.py'
       - 'collect.py'
       - 'rain_accuracy.py'
@@ -16,8 +17,10 @@ on:
       - 'requirements.txt'
   workflow_dispatch:
   schedule:
-    - cron: '17 */6 * * *'
-    # 23:50 and 00:45 in Brazil: late Linha 26 snapshot and B843 day closure.
+    # Unified collector: every two hours, away from the top of the hour.
+    # GitHub schedule delivery can be delayed; each run recovers today's and yesterday's B843 hours.
+    - cron: '23 */2 * * *'
+    # 23:50 and 00:45 in Brazil: late L26 snapshot and B843 day closure.
     - cron: '50 2 * * *'
     - cron: '45 3 * * *'
 
@@ -49,10 +52,8 @@ jobs:
       - name: Preserve previous forecast and collect station comparison
         run: python rain_accuracy.py
       - name: Collect current forecast
-        if: github.event_name != 'schedule' || github.event.schedule == '17 */6 * * *'
         run: python collect.py
       - name: Capture refreshed next-day forecast
-        if: github.event_name != 'schedule' || github.event.schedule == '17 */6 * * *'
         run: |
           python - <<'PY'
           import pandas as pd
@@ -62,11 +63,13 @@ jobs:
           capture_forecast(data, read_json("data/latest.json"), pd.Timestamp.now(tz="UTC"))
           write_json(PATH, data)
           PY
+      - name: Collect complementary cloud cover
+        run: python sky.py
       - name: Save current forecast and daily comparison
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/latest.json data/diagnostics.json data/rain_accuracy.json
+          git add data/latest.json data/diagnostics.json data/rain_accuracy.json data/sky.json data/sky_diagnostics.json
           if ! git diff --cached --quiet; then
             git commit -m "Update weather forecast and diagnostic report"
             git pull --rebase origin main
@@ -81,5 +84,6 @@ jobs:
             data/latest.json
             data/diagnostics.json
             data/rain_accuracy.json
+            data/sky_diagnostics.json
           if-no-files-found: ignore
           retention-days: 14
