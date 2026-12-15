@@ -672,7 +672,7 @@ def station_card(name, timestamp, source, state, temp, rain, humidity, extra="",
         f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">'
         f'<div><small>Chuva de hoje até a leitura</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
         f'<div><small>Umidade real</small><div style="color:#6EE7B7;font-size:1.2rem;font-weight:700">{fmt(humidity,"%",0)}</div></div></div>'
-        f'{extra}<div style="font-size:.75rem;opacity:.85;margin-top:8px">{escape(source)} · {escape(state)}</div></div>'
+        f'{extra}</div>'
     )
 
 
@@ -744,8 +744,6 @@ def render_live_header():
                       state="Leitura horária atrasada")
         ib_extra = (
             f'<div style="font-size:.75rem;margin-top:8px">Idade da leitura: {ib_age} min · medição horária</div>'
-            f'<div style="font-size:.75rem;margin-top:4px">Chuva na última hora: {fmt(ib.get("rain_hour_mm"), " mm", 1)}'
-            f' · cobertura do dia: {ib.get("valid_hours", 0)}/{ib.get("expected_hours", 0)} h</div>'
         )
     station_cards = l26_card + station_card(
         "IB · B843 · Consulta", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
