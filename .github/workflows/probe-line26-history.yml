@@ -1,0 +1,43 @@
+name: Inspect public SIMAGRO history
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/probe-line26-history.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests beautifulsoup4
+      - name: Inspect public table and station selector
+        run: |
+          python -u - <<'PY'
+          import requests, re
+          from bs4 import BeautifulSoup
+          from urllib.parse import urljoin
+          s=requests.Session()
+          for path in ('tabela-dados-observados','grafico-dados-observados'):
+              try:
+                  r=s.get('https://simagro.rs.gov.br/'+path,timeout=15)
+                  soup=BeautifulSoup(r.text,'html.parser')
+                  print('PAGE',path,r.status_code,len(r.content))
+                  for form in soup.select('form'):
+                      print('FORM',str(form.attrs)[:600])
+                      for field in form.select('input,select,button'):
+                          print('FIELD',str(field.attrs)[:350],str(field.get_text(' ',strip=True))[:250])
+                  for field in soup.select('input,select,button'):
+                      if field.get('name') or field.get('id'): print('ALL_FIELD',str(field.attrs)[:300],str(field.get_text(' ',strip=True))[:150])
+                  for el in soup.find_all(string=re.compile('SIMAGRORS064')):
+                      print('STATION',str(el.parent)[:1000])
+                  for script in soup.select('script'):
+                      src=script.get('src')
+                      if src: print('SCRIPT',urljoin(r.url,src))
+                      elif re.search(r'ajax|fetch\(|XMLHttpRequest|estacao|prec_accum',script.get_text(),re.I):
+                          print('INLINE',script.get_text()[:16000])
+              except Exception as e: print('ERROR',repr(e))
+          PY
