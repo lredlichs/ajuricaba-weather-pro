@@ -26,10 +26,10 @@
       "b843_expected": 24,
       "b843_through": "2026-12-15T14:00:00+00:00",
       "line26_mm": 0.0,
-      "line26_through": "2026-12-15T14:36:00+00:00",
+      "line26_through": "2026-12-15T14:48:00+00:00",
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-        "observed_utc": "2026-12-15T14:36:00+00:00",
+        "observed_utc": "2026-12-15T14:48:00+00:00",
         "rain_today_mm": 0.0,
         "rain_month_mm": 176.8,
         "rain_year_mm": 2345.0,
@@ -49,7 +49,8 @@
       "forecast": {
         "icon_global": 88.3,
         "ncep_gfs_global": 41.4,
-        "ecmwf_ifs": 36.4
+        "ecmwf_ifs": 36.4,
+        "cptec_wrf": 39.236
       },
       "forecast_source_commit": "3f2da6c8409b897850e2ad6fa24ca2ffbc2c867b",
       "forecast_source_policy": "v3-seven-selective",
@@ -93,21 +94,41 @@
         },
         "after": {
           "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-          "observed_utc": "2026-12-15T14:36:00+00:00",
+          "observed_utc": "2026-12-15T14:48:00+00:00",
           "rain_today_mm": 0.0,
           "rain_month_mm": 176.8,
           "rain_year_mm": 2345.0,
           "source": "Estações RS (republicação WeatherLink)",
           "source_url": "https://www.estacoesrs.com/estacoes"
         }
+      },
+      "wrf_archive": {
+        "run_utc": "2026-12-13T00:00:00+00:00",
+        "start_utc": "2026-12-14T03:00:00+00:00",
+        "end_utc": "2026-12-15T03:00:00+00:00",
+        "forecast_cutoff_utc": "2026-12-14T01:44:19.341148+00:00",
+        "latest_source_modified_utc": "2026-12-13T06:57:24+00:00",
+        "source": "https://dataserver.cptec.inpe.br/dataserver_modelos/wrf/ams_07km/brutos/2026/12/13/00/",
+        "start_mm": 72.436,
+        "end_mm": 111.672,
+        "total_mm": 39.236
       }
     },
     "2026-12-16": {
-      "issued_utc": "2026-12-15T14:38:52.767716+00:00",
+      "issued_utc": "2026-12-15T14:50:21.802059+00:00",
       "forecast": {
         "icon_global": 0.0,
         "ncep_gfs_global": 0.0,
-        "ecmwf_ifs": 0.0
+        "ecmwf_ifs": 0.0,
+        "cptec_wrf": 0.0
+      },
+      "previous_model_forecast": {
+        "issued_utc": "2026-12-15T14:38:52.767716+00:00",
+        "forecast": {
+          "icon_global": 0.0,
+          "ncep_gfs_global": 0.0,
+          "ecmwf_ifs": 0.0
+        }
       }
     }
   },
@@ -126,7 +147,7 @@
       "2026-12-15T14:00:00+00:00": 0.0
     }
   },
-  "updated_utc": "2026-12-15T14:38:52.024536+00:00",
+  "updated_utc": "2026-12-15T14:50:09.161243+00:00",
   "collection_state": {
     "B843": "Dados coletados",
     "L26": "Leitura de hoje"
