@@ -17,14 +17,23 @@
           "ncep_gfs_global": 0.7,
           "jma_gsm": 4.44
         }
-      }
+      },
+      "b843_mm": 0.0,
+      "b843_partial_mm": 0.0,
+      "b843_missing_hours": [],
+      "b843_complete": false,
+      "b843_hours": 6,
+      "b843_expected": 24,
+      "b843_through": "2026-12-15T09:00:00+00:00",
+      "line26_mm": 0.0,
+      "line26_through": "2026-12-15T09:56:00+00:00"
     },
     "2026-12-14": {
-      "b843_mm": 77.8,
+      "b843_mm": null,
       "b843_complete": false,
-      "b843_hours": 22,
+      "b843_hours": 23,
       "b843_expected": 24,
-      "b843_through": "2026-12-15T01:00:00+00:00",
+      "b843_through": "2026-12-15T03:00:00+00:00",
       "line26_mm": 80.2,
       "line26_through": "2026-12-15T01:31:00+00:00",
       "issued_utc": "2026-12-14T01:44:19.341148+00:00",
@@ -35,7 +44,19 @@
       },
       "forecast_source_commit": "3f2da6c8409b897850e2ad6fa24ca2ffbc2c867b",
       "forecast_source_policy": "v3-seven-selective",
-      "forecast_source": "Original GitHub snapshot before local midnight; three raw model columns; complete 24-hour period"
+      "forecast_source": "Original GitHub snapshot before local midnight; three raw model columns; complete 24-hour period",
+      "b843_partial_mm": 77.8,
+      "b843_missing_hours": [
+        "2026-12-15T02:00:00+00:00"
+      ]
+    },
+    "2026-12-16": {
+      "issued_utc": "2026-12-15T09:58:48.129337+00:00",
+      "forecast": {
+        "icon_global": 0.0,
+        "ncep_gfs_global": 0.0,
+        "ecmwf_ifs": 0.0
+      }
     }
   },
   "pending": {
@@ -61,7 +82,21 @@
       "2026-12-14T22:00:00+00:00": 1.0,
       "2026-12-14T23:00:00+00:00": 1.0,
       "2026-12-15T00:00:00+00:00": 0.0,
-      "2026-12-15T01:00:00+00:00": 0.0
+      "2026-12-15T01:00:00+00:00": 0.0,
+      "2026-12-15T03:00:00+00:00": 0.0
+    },
+    "2026-12-15": {
+      "2026-12-15T04:00:00+00:00": 0.0,
+      "2026-12-15T05:00:00+00:00": 0.0,
+      "2026-12-15T06:00:00+00:00": 0.0,
+      "2026-12-15T07:00:00+00:00": 0.0,
+      "2026-12-15T08:00:00+00:00": 0.0,
+      "2026-12-15T09:00:00+00:00": 0.0
     }
+  },
+  "updated_utc": "2026-12-15T09:58:47.675124+00:00",
+  "collection_state": {
+    "B843": "Dados coletados",
+    "L26": "Leitura de hoje"
   }
 }
