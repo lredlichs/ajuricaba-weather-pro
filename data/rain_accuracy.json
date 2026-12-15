@@ -7,7 +7,7 @@
       "issued_utc": "2026-12-15T01:33:12.176844+00:00",
       "forecast": {
         "icon_global": 2.2,
-        "ncep_gfs_global": 1.0,
+        "ncep_gfs_global": 1,
         "ecmwf_ifs": 0.2
       },
       "previous_model_forecast": {
@@ -18,20 +18,20 @@
           "jma_gsm": 4.44
         }
       },
-      "b843_mm": 0.0,
-      "b843_partial_mm": 0.0,
+      "b843_mm": 0,
+      "b843_partial_mm": 0,
       "b843_missing_hours": [],
       "b843_complete": false,
       "b843_hours": 6,
       "b843_expected": 24,
       "b843_through": "2026-12-15T09:00:00+00:00",
-      "line26_mm": 0.0,
+      "line26_mm": 0,
       "line26_through": "2026-12-15T09:56:00+00:00"
     },
     "2026-12-14": {
-      "b843_mm": null,
-      "b843_complete": false,
-      "b843_hours": 23,
+      "b843_mm": 77.8,
+      "b843_complete": true,
+      "b843_hours": 24,
       "b843_expected": 24,
       "b843_through": "2026-12-15T03:00:00+00:00",
       "line26_mm": 80.2,
@@ -46,52 +46,35 @@
       "forecast_source_policy": "v3-seven-selective",
       "forecast_source": "Original GitHub snapshot before local midnight; three raw model columns; complete 24-hour period",
       "b843_partial_mm": 77.8,
-      "b843_missing_hours": [
-        "2026-12-15T02:00:00+00:00"
-      ]
+      "b843_missing_hours": [],
+      "b843_recovery": {
+        "source": "INMET TabelaEstacoes CSV export supplied by user in B843 verification conversation",
+        "source_url": "https://tempo.inmet.gov.br/TabelaEstacoes/",
+        "source_filename": "generatedBy_react-csv (1).csv",
+        "sha256": "8d39bad8e9e01adb7e268678f2d4bc9b6ef438988026091435ae28bf1726c9af",
+        "recovered_hour_utc": "2026-12-15T02:00:00+00:00",
+        "rain_hour_mm": 0,
+        "independent_wis2_matching_hours": 23,
+        "station_identification": "Station code not included in CSV; identified by user context and exact match of all 23 independently collected B843 hourly rain values."
+      }
     },
     "2026-12-16": {
       "issued_utc": "2026-12-15T09:58:48.129337+00:00",
       "forecast": {
-        "icon_global": 0.0,
-        "ncep_gfs_global": 0.0,
-        "ecmwf_ifs": 0.0
+        "icon_global": 0,
+        "ncep_gfs_global": 0,
+        "ecmwf_ifs": 0
       }
     }
   },
   "pending": {
-    "2026-12-14": {
-      "2026-12-14T04:00:00+00:00": 30.9,
-      "2026-12-14T05:00:00+00:00": 3.5,
-      "2026-12-14T06:00:00+00:00": 1.2,
-      "2026-12-14T07:00:00+00:00": 2.2,
-      "2026-12-14T08:00:00+00:00": 2.8,
-      "2026-12-14T09:00:00+00:00": 1.4,
-      "2026-12-14T10:00:00+00:00": 6.3,
-      "2026-12-14T11:00:00+00:00": 6.1,
-      "2026-12-14T12:00:00+00:00": 5.3,
-      "2026-12-14T13:00:00+00:00": 6.7,
-      "2026-12-14T14:00:00+00:00": 3.2,
-      "2026-12-14T15:00:00+00:00": 1.0,
-      "2026-12-14T16:00:00+00:00": 1.8,
-      "2026-12-14T17:00:00+00:00": 0.6,
-      "2026-12-14T18:00:00+00:00": 0.4,
-      "2026-12-14T19:00:00+00:00": 1.2,
-      "2026-12-14T20:00:00+00:00": 0.6,
-      "2026-12-14T21:00:00+00:00": 0.6,
-      "2026-12-14T22:00:00+00:00": 1.0,
-      "2026-12-14T23:00:00+00:00": 1.0,
-      "2026-12-15T00:00:00+00:00": 0.0,
-      "2026-12-15T01:00:00+00:00": 0.0,
-      "2026-12-15T03:00:00+00:00": 0.0
-    },
     "2026-12-15": {
-      "2026-12-15T04:00:00+00:00": 0.0,
-      "2026-12-15T05:00:00+00:00": 0.0,
-      "2026-12-15T06:00:00+00:00": 0.0,
-      "2026-12-15T07:00:00+00:00": 0.0,
-      "2026-12-15T08:00:00+00:00": 0.0,
-      "2026-12-15T09:00:00+00:00": 0.0
+      "2026-12-15T04:00:00+00:00": 0,
+      "2026-12-15T05:00:00+00:00": 0,
+      "2026-12-15T06:00:00+00:00": 0,
+      "2026-12-15T07:00:00+00:00": 0,
+      "2026-12-15T08:00:00+00:00": 0,
+      "2026-12-15T09:00:00+00:00": 0
     }
   },
   "updated_utc": "2026-12-15T09:58:47.675124+00:00",
