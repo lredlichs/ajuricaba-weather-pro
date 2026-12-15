@@ -14,69 +14,64 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Verify persisted records and live sources without saving data
+      - run: python -m pip install -r requirements.txt
+      - name: Inspect exact missing observation and ensemble values
         run: |
           python -u - <<'PY'
-          import json
+          import json, tempfile, re
           import pandas as pd
+          import requests
           from datetime import timedelta
-          from concurrent.futures import ThreadPoolExecutor
-          from b843_wis2 import fetch_rows, summarize
-          from line26_public import fetch_public
-          from rain_accuracy import load, bounds, ingest_b843, ingest_line26, ranking
-          from operational import collect_operational_models
-          from ensemble_rain import member_frame, build_snapshot, probabilities, MODEL, URL, MEMBERS, H
+          from b843_wis2 import fetch_rows, BASE, PREFIX
+          from rain_accuracy import load,bounds,ingest_b843,ranking
+          from ensemble_rain import MODEL,URL,MEMBERS,member_frame,H
           from engine import LAT,LON,ELEV,TZ,fetch_json
-          from sky import collect_sky
-          now = pd.Timestamp.now(tz='UTC')
-          today = now.tz_convert(TZ).date()
-          yesterday = (today-timedelta(days=1)).isoformat()
-          print('CHECK_TIME',now.isoformat(),now.tz_convert(TZ).isoformat())
-          data = load()
-          def obs():
-              begin,_ = bounds(yesterday)
-              rows,state = fetch_rows(begin+H,now)
-              ib = summarize(rows,now=now)
-              print('IB_LIVE',json.dumps(ib,ensure_ascii=False))
-              print('IB_FILES',state,len(rows))
-              ingest_b843(data,rows,now)
-              l26=fetch_public()
-              print('L26_LIVE',json.dumps(l26,ensure_ascii=False))
-              ingest_line26(data,l26,pd.Timestamp.now(tz='UTC'))
-              print('CHECK_DAYS',json.dumps({k:v for k,v in data['days'].items() if k>=yesterday},ensure_ascii=False))
-              print('CHECK_RANKING',json.dumps(ranking(data,now=now),ensure_ascii=False))
-          def models():
-              raw,err=collect_operational_models()
-              s,e=bounds(today.isoformat())
-              idx=pd.date_range(s+H,e,freq='h')
-              totals={}
-              for k,d in raw.items():
-                  v=d['precipitation'].reindex(idx)
-                  totals[k]={'hours':int(v.notna().sum()),'mm':float(v.sum()) if v.notna().all() else None}
-              print('MODELS_LIVE',json.dumps({'totals':totals,'errors':err},ensure_ascii=False))
-          def ensemble():
-              try:
-                  payload=fetch_json(URL,{'latitude':LAT,'longitude':LON,'elevation':ELEV,'models':MODEL,'hourly':'precipitation','timezone':'GMT','precipitation_unit':'mm','forecast_days':8})
-                  frame=member_frame(payload)
-                  details={}
-                  for i in range(7):
-                      date=(today+timedelta(days=i)).isoformat()
-                      start,end=bounds(date)
-                      first=max(start,now.ceil('h'))
-                      idx=pd.date_range(first+H,end,freq='h')
-                      d=frame.reindex(idx)
-                      details[date]={'hours':len(idx),'complete_members':int(d.notna().all(axis=0).sum()) if len(idx) else 0,'hours_with_all_members':int(d.notna().all(axis=1).sum()),'probabilities':probabilities(frame,first,end)}
-                  print('ENS_LIVE',json.dumps(details,ensure_ascii=False))
-              except Exception as exc:
-                  print('ENS_ERROR',type(exc).__name__,str(exc)[:250])
-          def sky_check():
-              out,models,stamp,errors=collect_sky()
-              print('SKY_LIVE',json.dumps({'models':models,'hours':int(out.cloud_cover.notna().sum()),'errors':errors},ensure_ascii=False))
-          with ThreadPoolExecutor(max_workers=4) as pool:
-              tasks=[pool.submit(f) for f in (obs,models,ensemble,sky_check)]
-              for t in tasks:
-                  try:t.result()
-                  except Exception as exc:print('CHECK_ERROR',type(exc).__name__,str(exc)[:250])
+          from eccodes import codes_bufr_new_from_file,codes_set,codes_get,codes_is_missing,codes_release,codes_bufr_keys_iterator_new,codes_bufr_keys_iterator_next,codes_bufr_keys_iterator_get_name,codes_bufr_keys_iterator_delete
+          now=pd.Timestamp.now(tz='UTC')
+          yesterday=(now.tz_convert(TZ).date()-timedelta(days=1)).isoformat()
+          start,end=bounds(yesterday)
+          rows,state=fetch_rows(start+H,end)
+          print('RAIN_HOURLY',json.dumps([{'time':str(r['timestamp']),'rain':r['rain_hour_mm']} for r in sorted(rows,key=lambda r:r['timestamp'])]))
+          actual={r['timestamp']:r['rain_hour_mm'] for r in rows}
+          data=load()
+          ingest_b843(data,rows,now)
+          expected=pd.date_range(start+H,end,freq='h')
+          known=data['pending'].get(yesterday,{})
+          for stamp in expected:
+              if actual.get(stamp) is not None or stamp.isoformat() in known:continue
+              key=PREFIX+stamp.strftime('%Y%m%dT%H%M%S')+'.bufr4'
+              r=requests.get(BASE+key,timeout=15)
+              print('MISSING_HOUR',stamp.isoformat(),r.status_code,len(r.content))
+              if not r.ok:continue
+              with tempfile.TemporaryFile() as f:
+                  f.write(r.content);f.seek(0)
+                  h=codes_bufr_new_from_file(f)
+                  if h is None:continue
+                  try:
+                      codes_set(h,'unpack',1)
+                      it=codes_bufr_keys_iterator_new(h)
+                      values={}
+                      try:
+                          while codes_bufr_keys_iterator_next(it):
+                              k=codes_bufr_keys_iterator_get_name(it)
+                              if re.search('precipitation|timePeriod|timeSignificance|waterEquivalent',k,re.I):
+                                  try:values[k]=None if codes_is_missing(h,k) else codes_get(h,k)
+                                  except Exception:pass
+                      finally:codes_bufr_keys_iterator_delete(it)
+                      print('MISSING_BUFR_FIELDS',json.dumps(values))
+                  finally:codes_release(h)
+          print('LEDGER_TEST',json.dumps(data['days'].get(yesterday,{}),ensure_ascii=False))
+          print('RANK_TEST',json.dumps(ranking(data,now=now),ensure_ascii=False))
+          raw=fetch_json(URL,{'latitude':LAT,'longitude':LON,'elevation':ELEV,'models':MODEL,'hourly':'precipitation','timezone':'GMT','precipitation_unit':'mm','forecast_days':8})
+          if isinstance(raw,list):raw=raw[0]
+          hr=raw['hourly']
+          idx=pd.DatetimeIndex(pd.to_datetime(hr['time'],utc=True))
+          keys=[k for k in hr if re.fullmatch(r'precipitation(?:_member\d+)?',k)]
+          raw_frame=pd.DataFrame({k:pd.to_numeric(pd.Series(hr[k],index=idx),errors='coerce') for k in keys})
+          for i in range(2):
+              day=(now.tz_convert(TZ).date()+timedelta(days=i)).isoformat()
+              a,b=bounds(day)
+              subset=raw_frame.reindex(pd.date_range(max(a,now.ceil('h'))+H,b,freq='h'))
+              invalid=subset.isna()|subset.lt(0)|subset.gt(300)
+              print('ENS_MISSING_DETAIL',day,json.dumps({'nulls':int(subset.isna().sum().sum()),'negative':int(subset.lt(0).sum().sum()),'too_high':int(subset.gt(300).sum().sum()),'examples':[{'member':c,'time':t.isoformat(),'value':None if pd.isna(subset.at[t,c]) else float(subset.at[t,c])} for t,c in [(t,c) for t in subset.index for c in subset.columns if invalid.at[t,c]][:20]]}))
           PY
