@@ -1,0 +1,57 @@
+name: Verify missing B843 observation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/recover-b843-hour.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - name: Check official observation sources
+        run: |
+          python -u - <<'PY'
+          import requests,json,hashlib
+          from concurrent.futures import ThreadPoolExecutor
+          from b843_wis2 import BASE,PREFIX,_decode
+          from datetime import datetime
+          import pandas as pd
+          urls=[
+              ('INMET current API','https://apitempo.inmet.gov.br/estacao/2026-12-14/2026-12-15/B843'),
+              ('INMET legacy API','https://api.inmet.gov.br/estacao/2026-12-14/2026-12-15/B843'),
+              ('INMET table service','https://tempo.inmet.gov.br/api/estacao/2026-12-14/2026-12-15/B843'),
+              ('INMET WIS2',BASE+PREFIX+'20261215T020000.bufr4')
+          ]
+          def check(item):
+              name,url=item
+              try:
+                  r=requests.get(url,timeout=(5,15),headers={'User-Agent':'AjuricabaWeatherPRO/1.0 (public observations)'})
+                  result={'source':name,'status':r.status_code,'size':len(r.content),'type':r.headers.get('content-type')}
+                  if r.ok and name=='INMET WIS2' and r.content.startswith(b'BUFR'):
+                      row=_decode(r.content,PREFIX+'20261215T020000.bufr4')
+                      result['record']=row
+                      result['sha256']=hashlib.sha256(r.content).hexdigest()
+                  elif r.ok and r.content and 'json' in r.headers.get('content-type',''):
+                      body=r.json()
+                      if isinstance(body,list):
+                          matches=[]
+                          for row in body:
+                              if not isinstance(row,dict):continue
+                              d=str(row.get('DT_MEDICAO',row.get('data','')))
+                              h=str(row.get('HR_MEDICAO',row.get('hora','')))
+                              if d.startswith('2026-12-15') and h in ('0200','02:00','02:00:00','200','2','02'):
+                                  matches.append(row)
+                          result['rows']=len(body)
+                          result['matches']=matches
+                      else:result['shape']=str(type(body))
+                  print('SOURCE_RESULT',json.dumps(result,ensure_ascii=False,default=str),flush=True)
+              except Exception as exc:print('SOURCE_ERROR',name,type(exc).__name__,str(exc)[:180],flush=True)
+          with ThreadPoolExecutor(max_workers=4) as pool:list(pool.map(check,urls))
+          PY
