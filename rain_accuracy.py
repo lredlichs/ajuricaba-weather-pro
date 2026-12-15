@@ -12,10 +12,13 @@ import math
 import pandas as pd
 from collect import read_json, write_json
 from rain_model_display import RAIN_MODELS, complete_totals
+from wrf_rain import WRF
 
 TZ = "America/Sao_Paulo"
 PATH = Path("data/rain_accuracy.json")
+WRF_ARCHIVE = PATH.with_name("wrf_archive.json")
 MODELS = tuple(m for m, _ in RAIN_MODELS)
+BASE_MODELS = tuple(m for m in MODELS if m != WRF)
 H = pd.Timedelta(hours=1)
 START_DATE = "2026-12-14"
 REFERENCE = "SIMAGRORS064"
@@ -55,8 +58,30 @@ def load(path=PATH):
         # Old B843 totals do not become closed L26 totals.
         data.update(schema=2, station=REFERENCE, previous_reference="B843")
     if data.get("schema") == 2 and data.get("station") == REFERENCE:
+        add_archived_wrf(data, read_json(Path(path).with_name(WRF_ARCHIVE.name)))
         return data
     return empty()
+
+
+def add_archived_wrf(data, archive):
+    """Accept an archived forecast only if its source predates the existing cutoff."""
+    for day, entry in archive.items():
+        try:
+            record = data["days"][day]
+            start, end = bounds(day)
+            issued = utc(record["issued_utc"])
+            forecast = record["forecast"]
+            if valid(forecast.get(WRF)) or not all(valid(forecast.get(m)) for m in BASE_MODELS):
+                continue
+            if (issued != utc(entry["forecast_cutoff_utc"]) or
+                    not utc(entry["run_utc"]) <= utc(entry["latest_source_modified_utc"]) <= issued < start or
+                    utc(entry["start_utc"]) != start or utc(entry["end_utc"]) != end or
+                    not valid(entry["total_mm"])):
+                continue
+            forecast[WRF] = entry["total_mm"]
+            record["wrf_archive"] = entry
+        except (KeyError, ValueError, TypeError, OverflowError):
+            continue
 
 
 def capture_forecast(data, payload, now):
@@ -77,19 +102,21 @@ def capture_forecast(data, payload, now):
         if raw.index.has_duplicates:
             return False
         totals = complete_totals(raw, start, int((end-start)/H))
-        if not all(valid(totals.get(m)) for m in MODELS):
+        if not all(valid(totals.get(m)) for m in BASE_MODELS):
             return False
         record = data["days"].setdefault(target, {})
         if record.get("issued_utc"):
             if now >= start or utc(record["issued_utc"]) >= issued:
                 return False
-        if record.get("forecast") and set(record["forecast"]) != set(MODELS):
-            # Keep the original prospective forecast for audit; never score it
-            # in the new 3-model cohort or pretend ECMWF was available earlier.
+            if valid(record.get("forecast", {}).get(WRF)) and not valid(totals.get(WRF)):
+                return False
+        new_forecast = {m: round(totals[m], 4) for m in MODELS if valid(totals.get(m))}
+        if record.get("forecast") and set(record["forecast"]) != set(new_forecast):
+            # Preserve earlier captures when moving to a new model cohort.
             record.setdefault("previous_model_forecast", {"issued_utc": record.get("issued_utc"),
                                                            "forecast": record["forecast"]})
-        record.update(issued_utc=issued.isoformat(),
-                      forecast={m: round(totals[m], 4) for m in MODELS})
+        record.pop("wrf_archive", None)
+        record.update(issued_utc=issued.isoformat(), forecast=new_forecast)
         return True
     except (KeyError, ValueError, TypeError, OverflowError):
         return False
@@ -265,7 +292,7 @@ def ingest_line26(data, reading, now):
 
 
 def eligible(day, record, now):
-    """Use exactly the same verified L26 days for all three models."""
+    """Use exactly the same verified L26 days for all four models."""
     try:
         start, end = bounds(day)
         now = utc(now)

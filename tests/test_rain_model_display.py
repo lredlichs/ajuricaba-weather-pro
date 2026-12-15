@@ -1,10 +1,11 @@
-"""Validation of separately presented ICON, GFS, and ECMWF precipitation."""
+"""Validation of separately presented ICON, GFS, ECMWF, and WRF precipitation."""
 import unittest
 
 import numpy as np
 import pandas as pd
 
 from operational import ICON, GFS, ECMWF
+from wrf_rain import WRF
 from rain_model_display import RAIN_MODELS, complete_totals, high_outlier, hourly_model_rain
 
 
@@ -13,13 +14,13 @@ class ModelRainDisplayTests(unittest.TestCase):
         self.first = pd.Timestamp("2026-12-14T00:00:00-03:00")
         self.time = pd.date_range(self.first + pd.Timedelta(hours=1), periods=24, freq="h")
         self.data = pd.DataFrame({
-            ICON: [2.0] * 24, GFS: [1.0] * 24, ECMWF: [0.0] * 24
+            ICON: [2.0] * 24, GFS: [1.0] * 24, ECMWF: [0.0] * 24, WRF: [1.5] * 24
         }, index=self.time)
 
-    def test_three_separate_sources_in_correct_order(self):
-        self.assertEqual(RAIN_MODELS, ((ICON, "ICON"), (GFS, "GFS"), (ECMWF, "ECMWF")))
+    def test_four_separate_sources_in_correct_order(self):
+        self.assertEqual(RAIN_MODELS, ((ICON, "ICON"), (GFS, "GFS"), (ECMWF, "ECMWF"), (WRF, "WRF")))
         totals = complete_totals(self.data, self.first, 24)
-        self.assertEqual(totals, {ICON: 48.0, GFS: 24.0, ECMWF: 0.0})
+        self.assertEqual(totals, {ICON: 48.0, GFS: 24.0, ECMWF: 0.0, WRF: 36.0})
 
     def test_end_of_hour_timestamps_preserved(self):
         rows = hourly_model_rain(self.data, self.first, 24)
@@ -43,7 +44,7 @@ class ModelRainDisplayTests(unittest.TestCase):
     def test_no_sample_is_not_zero(self):
         missing = pd.DataFrame(index=self.time)
         totals = complete_totals(missing, self.first, 24)
-        self.assertEqual(totals, {ICON: None, GFS: None, ECMWF: None})
+        self.assertEqual(totals, {ICON: None, GFS: None, ECMWF: None, WRF: None})
 
     def test_genuine_zero_is_displayable(self):
         totals = complete_totals(self.data, self.first, 24)

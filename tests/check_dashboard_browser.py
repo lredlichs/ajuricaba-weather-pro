@@ -49,6 +49,8 @@ def prepare(folder):
                 for row in rows:
                     if "jma_gsm" in row and "ecmwf_ifs" not in row:
                         row["ecmwf_ifs"]=row.pop("jma_gsm")
+                    if rows is d["comparison"].get("precipitation"):
+                        row["cptec_wrf"] = 0.2
             local_start=now.tz_convert("America/Sao_Paulo").normalize().tz_convert("UTC")
             windows={p.isoformat():{"members":51,"above":{"1":45,"10":30,"25":15,"50":5}}
                      for p in pd.date_range(local_start,periods=8*24,freq="h")}
@@ -71,7 +73,7 @@ def prepare(folder):
     after = {"station_uuid":uuid,"observed_utc":min(now,end+pd.Timedelta(minutes=10)).isoformat(),
              "rain_today_mm":2,"rain_month_mm":128,"rain_year_mm":528}
     record = {"issued_utc":(start-pd.Timedelta(hours=4)).isoformat(),
-              "forecast":{"icon_global":25,"ncep_gfs_global":29,"ecmwf_ifs":42},
+              "forecast":{"icon_global":25,"ncep_gfs_global":29,"ecmwf_ifs":42,"cptec_wrf":31},
               "b843_mm":24,"b843_complete":True,"b843_hours":24,"b843_expected":24,
               "b843_through":end.isoformat(),"line26_mm":24,
               "line26_through":before["observed_utc"],"line26_complete":True,"line26_closed_mm":26,
@@ -153,12 +155,12 @@ def check_layout(browser,width,height,label):
     rows = page.locator(".wx-week.wx-compact-week .wx-week-row")
     assert rows.count() == 7
     assert page.locator(".wx-rain-models").count() == 7
-    assert page.locator(".wx-rain-models .wx-rain-model-line").count() == 21
+    assert page.locator(".wx-rain-models .wx-rain-model-line").count() == 28
     assert page.locator(".wx-rain-models .wx-ens-prob").count()==7
     assert "59%" in page.locator(".wx-rain-models .wx-ens-prob").nth(1).inner_text()
     for day in range(7):
         texts = rows.nth(day).locator(".wx-rain-model-line").all_inner_texts()
-        assert len(texts) == 3 and all(m in t for m,t in zip(("ICON","GFS","ECMWF"),texts)), texts
+        assert len(texts) == 4 and all(m in t for m,t in zip(("ICON","GFS","ECMWF","WRF"),texts)), texts
         assert all(("mm" in t or "—" in t) for t in texts), texts
     assert "Chuva em 24h" not in page.locator(".wx-shell").inner_text()
     assert page.locator(".wx-detail").count()==0, "The hourly table must not appear on the home screen"
@@ -166,8 +168,7 @@ def check_layout(browser,width,height,label):
     assert page.locator("iframe[src*='windy'],iframe[src*='rainviewer']").count() == 0
     tabs = page.get_by_role("tab")
     assert tabs.count() == 2, "Exactly two tabs required"
-    rank_text=page.locator(".wx-model-ranking:visible").inner_text()
-    assert "1º · ICON" in rank_text and "1,0 mm" in rank_text and "L26 (MAE)" in rank_text, rank_text
+    assert page.locator(".wx-model-ranking:visible").count() == 0
     if label in ("desktop", "mobile"):
         page.locator(".wx-week-row-click").nth(1).click()
         page.get_by_role("dialog").wait_for(timeout=45000)
@@ -176,9 +177,9 @@ def check_layout(browser,width,height,label):
         popup_rows = page.get_by_role("dialog").locator(".wx-detail tbody tr")
         assert popup_rows.count() > 1
         hourly_headers = page.get_by_role("dialog").locator(".wx-detail thead th").all_inner_texts()
-        assert all(model in hourly_headers for model in ("ICON (mm)","GFS (mm)","ECMWF (mm)")), hourly_headers
+        assert all(model in hourly_headers for model in ("ICON (mm)","GFS (mm)","ECMWF (mm)","WRF (mm)")), hourly_headers
         assert "Chuva (mm)" not in hourly_headers, "No mean rain column in hourly popup"
-        assert page.get_by_role("dialog").locator(".wx-rain-day-total-models .wx-rain-model-line").count() == 3
+        assert page.get_by_role("dialog").locator(".wx-rain-day-total-models .wx-rain-model-line").count() == 4
         assert "ECMWF ENS" in page.get_by_role("dialog").locator(".wx-ens-prob").inner_text()
         pop_bg_a = popup_rows.nth(0).evaluate("(el) => getComputedStyle(el).backgroundColor")
         pop_bg_b = popup_rows.nth(1).evaluate("(el) => getComputedStyle(el).backgroundColor")
@@ -193,7 +194,7 @@ def check_layout(browser,width,height,label):
         page.get_by_role("tab",name="Comparação e ranking").click()
         page.get_by_text("Comparação diária de chuva",exact=True).wait_for(timeout=20000)
         comparison=page.locator(".wx-model-ranking:visible").inner_text()
-        assert "1º · ICON" in comparison and "3º · ECMWF" in comparison, comparison
+        assert "1º · ICON" in comparison and "3º · WRF" in comparison and "4º · ECMWF" in comparison, comparison
         assert page.get_by_text("Somente a L26",exact=False).is_visible()
         assert page.get_by_text("Desempenho em eventos de chuva",exact=True).is_visible()
         assert page.locator('[data-testid="stDataFrame"]:visible').count()==2

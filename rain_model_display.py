@@ -1,4 +1,4 @@
-"""Rain forecasts as independent ICON, GFS and ECMWF totals.
+"""Rain forecasts as independent ICON, GFS, ECMWF and WRF totals.
 
 The raw model comparison already carries hourly rainfall in mm, timestamped
 at the END of each one-hour interval (UTC internally, local timezone in UI).
@@ -11,8 +11,9 @@ import math
 import pandas as pd
 
 from operational import ICON, GFS, ECMWF
+from wrf_rain import WRF
 
-RAIN_MODELS = ((ICON, "ICON"), (GFS, "GFS"), (ECMWF, "ECMWF"))
+RAIN_MODELS = ((ICON, "ICON"), (GFS, "GFS"), (ECMWF, "ECMWF"), (WRF, "WRF"))
 HOUR = pd.Timedelta(hours=1)
 
 
@@ -51,7 +52,7 @@ def high_outlier(totals):
     """Flag a substantial isolated high forecast; never drop or reweight it.
 
     This is a UI-only screening heuristic, not a validated skill/accuracy score.
-    Require three complete model totals, at least 20 mm above the second
+    Require at least three complete model totals and a leader at least 20 mm above the second
     highest and at least 1.75x the second highest.
     """
     if not isinstance(totals, dict):
@@ -60,8 +61,10 @@ def high_outlier(totals):
     for model, _ in RAIN_MODELS:
         value = totals.get(model)
         if not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
-            return None
+            continue
         pairs.append((model, float(value)))
+    if len(pairs) < 3:
+        return None
     pairs.sort(key=lambda pair: pair[1])
     (model, high), (_, second) = pairs[-1], pairs[-2]
     return model if high - second >= 20 and high >= 1.75 * second else None

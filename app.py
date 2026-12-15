@@ -9,7 +9,7 @@ from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, 
 from collect import read_json, frame_payload
 from sky import collect_sky
 from ensemble_rain import fetch_ensemble, get_probability
-from wrf_rain import remaining_rain
+from wrf_rain import WRF, hourly_rain, remaining_rain
 from line26_live import get_recent_observation
 from line26_public import fetch_public
 from b843_wis2 import fetch_b843, MAX_AGE_MIN as B843_MAX_AGE
@@ -423,7 +423,7 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 .wx-future-rain-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media(max-width:650px){.wx-future-rain-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wx-rain-divergence{font-size:.61rem;color:#ffd18d;text-align:center;font-weight:750;line-height:1.2}
-.wx-rain-day-total-models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.wx-rain-day-total-models{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
 .wx-rain-day-total-models .wx-rain-model-line{flex-direction:column;padding:9px}
 .wx-rain-day-total-models .wx-rain-model-line b{font-size:1.14rem}
 .wx-rain-day-period .wx-rain-model-line{padding:2px 3px}
@@ -612,6 +612,7 @@ def usable(payload):
 
 diag = read_json(DATA / "diagnostics.json")
 payload = read_json(DATA / "latest.json")
+wrf_snapshot = payload.get("wrf", {})
 now = pd.Timestamp.now(tz="UTC")
 if not usable(payload) or payload.get("policy_version") != POLICY_VERSION or now - pd.Timestamp(payload["generated_utc"]) > 8 * H:
     with st.spinner("Consultando os modelos meteorológicos..."):
@@ -634,6 +635,10 @@ age = (now - generated).total_seconds() / 3600
 start = now.ceil("h").tz_convert(TZ)
 f = {v: frame(payload["forecast"].get(v, [])) for v in VARIABLES}
 matrix = {v: frame(payload.get("comparison", {}).get(v, [])) for v in VARIABLES}
+wrf_hours = hourly_rain(wrf_snapshot, now).loc[start + H:]
+matrix["precipitation"] = matrix["precipitation"].drop(columns=[WRF], errors="ignore").join(
+    wrf_hours.tz_convert(TZ), how="outer"
+)
 T, W, G = (f[v] for v in ("temperature_2m", "wind_speed_10m", "wind_gusts_10m"))
 
 if age > 12:
@@ -673,9 +678,9 @@ def temperature_class(value):
     return "wx-temp-hot"
 
 
-active_count = len(set(payload.get("models", [])).intersection(MODELS))
-source_html = (f'<span class="wx-count {"wx-sources-ok" if active_count == 3 and age <= 8 else "wx-sources-partial"}">'
-               f'{active_count}/3 modelos: ICON · GFS · ECMWF</span>')
+global_count = len(set(payload.get("models", [])).intersection(MODELS))
+source_html = (f'<span class="wx-count {"wx-sources-ok" if global_count == 3 and age <= 8 else "wx-sources-partial"}">'
+               f'{global_count}/3 modelos globais: ICON · GFS · ECMWF</span>')
 
 # Local measurements are queried independently of the modeled forecast.
 # WeatherLink access requires station permissions and secrets; never invent a reading.
@@ -800,12 +805,15 @@ def render_live_header():
     future_totals = (complete_totals(matrix["precipitation"], future_start, future_hours)
                      if future_hours else {m: None for m, _ in RAIN_MODELS})
     future_cells = "".join(
-        f'<div class="wx-future-cell wx-model-{name.lower()}"><small style="color:{color};font-weight:700">{name}</small>'
+        f'<div class="wx-future-cell wx-model-{name.lower()}"><small style="font-weight:700">{name}</small>'
         f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">'
         f'{fmt(future_totals.get(model), " mm", 1)}</div></div>'
-        for (model, name), color in zip(RAIN_MODELS, ("#7DD3FC", "#F6C76B", "#6EE7B7"))
+        for model, name in RAIN_MODELS if model != WRF
     )
-    wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end) if future_hours else (None, None)
+    wrf_total = future_totals.get(WRF)
+    wrf_run = wrf_snapshot.get("run_utc")
+    if wrf_total is None and future_hours:
+        wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end)
     wrf_source = f"CPTEC/INPE · rodada {localtime(wrf_run)}" if wrf_run else "CPTEC/INPE · sem dados para toda a janela"
     future_cells += (
         f'<div class="wx-future-cell wx-model-wrf" title="{escape(wrf_source, quote=True)}">'
@@ -836,7 +844,7 @@ def day_name(day):
 
 
 def rain_totals(first, hours):
-    """Only complete per-model periods; no synthetic 3-model rain average."""
+    """Only complete per-model periods; no synthetic rain average."""
     return complete_totals(matrix["precipitation"], first, hours)
 
 
@@ -855,7 +863,7 @@ def ensemble_probability(first, mm):
 
 
 def daily_table():
-    """Seven-day view: three distinct rain accumulations, never their average."""
+    """Seven-day view: four distinct rain accumulations, never their average."""
     rows = []
     for day in days:
         first = max(day, start)
@@ -899,7 +907,7 @@ def daily_table():
             f'title="Abrir previsão por hora de {day:%d/%m}"></a></div>'
         )
     return ('<div class="wx-week wx-compact-week" role="group" '
-            'aria-label="Previsão dos próximos sete dias; chuva separada por ICON GFS ECMWF">'
+            'aria-label="Previsão dos próximos sete dias; chuva separada por ICON, GFS, ECMWF e WRF">'
             + ''.join(rows) + '</div>')
 
 
@@ -935,7 +943,7 @@ def rain_day_detail(day):
 
 
 def detailed_day(day):
-    """Hourly precipitation columns are exclusively ICON, GFS and ECMWF."""
+    """Hourly precipitation is displayed separately for all four models."""
     first = max(day, start)
     hours = int((day+pd.Timedelta(days=1)-first)/H)
     t = interval(T,first,hours)
@@ -962,7 +970,7 @@ def detailed_day(day):
     return ('<div class="wx-detail-wrap"><table class="wx-detail" '
             'aria-label="Previsão de chuva por hora separada por modelo"><thead><tr>'
             '<th>Hora</th><th>Tempo</th><th>Temp.</th>'
-            '<th>ICON (mm)</th><th>GFS (mm)</th><th>ECMWF (mm)</th>'
+            '<th>ICON (mm)</th><th>GFS (mm)</th><th>ECMWF (mm)</th><th>WRF (mm)</th>'
             '<th>Vento (km/h)</th><th>Rajada (km/h)</th></tr></thead>'
             '<tbody>'+''.join(rows)+'</tbody></table></div>')
 
@@ -978,7 +986,7 @@ def show_hourly_dialog(day):
     st.caption(f"Ajuricaba/RS · {day_name(day).replace('*', '')} · {day:%d/%m/%Y}")
     st.markdown(rain_day_detail(day), unsafe_allow_html=True)
     st.markdown(detailed_day(day), unsafe_allow_html=True)
-    st.caption("Chuva prevista por ICON, GFS e ECMWF separadamente, sem média; não é medição local.")
+    st.caption("Chuva prevista por ICON, GFS, ECMWF e WRF, separadamente.")
     if st.button("Fechar detalhes", key="close_hourly_dialog"):
         _clear_hourly_day()
         st.rerun()
@@ -989,7 +997,7 @@ def render_model_ranking(data):
     scores = accuracy_ranking(data)
     if not scores:
         html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26</strong>'
-             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF — aguardando o primeiro dia fechado da L26 com as três previsões anteriores.</div></section>')
+             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF · WRF — aguardando um dia fechado da L26 com as quatro previsões anteriores.</div></section>')
         return []
     cells = "".join(
         f'<div class="wx-rank-card wx-rank-{s["rank"]}"><small>{s["rank"]}º · {s["label"]}</small>'
@@ -999,7 +1007,7 @@ def render_model_ranking(data):
     n = scores[0]["days"]
     note = " · amostra preliminar" if n < 30 else ""
     html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26</strong>'
-         '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px">'
+         '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px">'
          f'{cells}</div><div style="font-size:.75rem;margin-top:8px">Menor erro médio absoluto · '
          f'{n}/30 dias válidos{note} · previsões do dia anterior</div></section>')
     return scores
@@ -1009,7 +1017,7 @@ def render_comparison(data):
     st.subheader("Comparação diária de chuva")
     st.caption("Somente a L26 (SIMAGRORS064) define o ranking. A IB (B843/INMET) permanece para consulta independente.")
     scores = render_model_ranking(data)
-    st.caption("Últimos 30 dias válidos em comum: menor MAE (erro absoluto médio); "
+    st.caption("Últimos 30 dias válidos em comum aos quatro modelos: menor MAE (erro absoluto médio); "
                "desempate pelo menor RMSE. Viés positivo = previsão acima da chuva real. "
                "A avaliação é preliminar até atingir 30 dias válidos.")
     if scores:
@@ -1045,9 +1053,9 @@ def render_comparison(data):
         coverage = f'{rec.get("b843_hours",0)}/{rec.get("b843_expected",24)} h'
         closed = rec.get("line26_complete") is True
         if evaluated:
-            status = "Avaliado · L26"
+            status = "Avaliado · L26" + (" · WRF de arquivo" if rec.get("wrf_archive") else "")
         elif closed:
-            status = "Sem previsão anterior dos 3 atuais"
+            status = "Sem previsão anterior dos quatro modelos"
         elif pd.Timestamp(day).date() < now.tz_convert(TZ).date():
             status = "L26 · fechamento pendente"
         else:
@@ -1090,7 +1098,7 @@ def render_comparison(data):
                "reinícios ou divergências ficam pendentes de confirmação histórica. "
                "IB: consulta independente, nunca entra no cálculo. "
                "Erros com sinal positivo indicam previsão acima da L26. "
-               "Nenhum dia antigo é reconstruído com previsão atual.")
+               "Uma previsão de arquivo só é aceita com prova de disponibilidade antes do horário de corte.")
 
 
 accuracy_data = load_accuracy()

@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 import pandas as pd
 from rain_accuracy import (empty, load, bounds, MODELS, capture_forecast, ingest_b843,
-                           ingest_line26, eligible, ranking, event_score, reconciled_total, LINE26_UUID)
+                           ingest_line26, eligible, ranking, event_score, reconciled_total, LINE26_UUID, add_archived_wrf)
+from wrf_rain import WRF
 
 DAY = "2026-12-15"
 START, END = bounds(DAY)
@@ -15,7 +16,7 @@ NOW = END + pd.Timedelta(minutes=40)
 def forecast(issued=ISSUED, missing=False):
     rows = []
     for i,t in enumerate(pd.date_range(START+pd.Timedelta(hours=1), END, freq="h")):
-        r = {"time":t.isoformat(), **dict(zip(MODELS,(1.0,1.2,2.0)))}
+        r = {"time":t.isoformat(), **dict(zip(MODELS,(1.0,1.2,2.0,1.4)))}
         if missing and i == 2:
             r[MODELS[1]] = None
         rows.append(r)
@@ -40,7 +41,7 @@ def close_l26(d, total=24, day=DAY):
 
 
 class AccuracyTests(unittest.TestCase):
-    def test_freeze_and_all_three(self):
+    def test_freeze_and_all_four(self):
         d = empty()
         self.assertFalse(capture_forecast(d, forecast(missing=True), ISSUED))
         self.assertTrue(capture_forecast(d, forecast(), ISSUED))
@@ -66,7 +67,7 @@ class AccuracyTests(unittest.TestCase):
         close_l26(d,total=28)
         self.assertTrue(eligible(DAY,r,NOW))
         scores=ranking(d,NOW)
-        self.assertEqual([s["label"] for s in scores],["GFS","ICON","ECMWF"])
+        self.assertEqual([s["label"] for s in scores],["GFS","ICON","WRF","ECMWF"])
         self.assertAlmostEqual(scores[0]["mae"],0.8)
         self.assertAlmostEqual(scores[0]["bias"],0.8)
         self.assertAlmostEqual(scores[0]["rmse"],0.8)
@@ -107,7 +108,7 @@ class AccuracyTests(unittest.TestCase):
         self.assertEqual(d["days"][DAY]["b843_missing_hours"],[])
         self.assertEqual(ranking(d,NOW),[])
         close_l26(d)
-        self.assertEqual(len(ranking(d,NOW)),3)
+        self.assertEqual(len(ranking(d,NOW)),4)
 
     def test_missing_forecast(self):
         d=empty()
@@ -121,7 +122,7 @@ class AccuracyTests(unittest.TestCase):
         d["days"][DAY]["forecast"][MODELS[1]]=24
         ingest_b843(d,observations(),NOW)
         close_l26(d)
-        self.assertEqual([r["rank"] for r in ranking(d,NOW)],[1,1,3])
+        self.assertEqual([r["rank"] for r in ranking(d,NOW)],[1,1,3,4])
         self.assertFalse(ingest_line26(d,{"station_uuid":"other","observed_utc":START.isoformat(),"rain_today_mm":0},NOW))
 
 
@@ -159,6 +160,35 @@ class AccuracyTests(unittest.TestCase):
         ingest_line26(d,reading(END+pd.Timedelta(minutes=20),1,125,525),NOW)
         self.assertEqual(ranking(d,NOW),[])
 
+    def test_archived_wrf_requires_availability_before_original_cutoff(self):
+        d = empty()
+        prior = forecast()
+        for row in prior["comparison"]["precipitation"]:
+            del row[WRF]
+        self.assertTrue(capture_forecast(d, prior, ISSUED))
+        close_l26(d)
+        self.assertEqual(ranking(d,NOW), [])
+        proof = {"run_utc": (ISSUED - pd.Timedelta(hours=12)).isoformat(),
+                 "latest_source_modified_utc": NOW.isoformat(),
+                 "forecast_cutoff_utc": ISSUED.isoformat(),
+                 "start_utc": START.isoformat(), "end_utc": END.isoformat(), "total_mm": 25}
+        add_archived_wrf(d, {DAY: proof})
+        self.assertNotIn(WRF, d["days"][DAY]["forecast"])
+        proof["latest_source_modified_utc"] = (ISSUED - pd.Timedelta(hours=1)).isoformat()
+        add_archived_wrf(d, {DAY: proof})
+        self.assertEqual(d["days"][DAY]["forecast"][WRF], 25)
+        self.assertEqual(len(ranking(d, NOW)), 4)
+
+    def test_common_four_forecast_survives_incomplete_refresh(self):
+        d = empty()
+        self.assertTrue(capture_forecast(d, forecast(), ISSUED))
+        refreshed = ISSUED + pd.Timedelta(hours=1)
+        partial = forecast(refreshed)
+        for row in partial["comparison"]["precipitation"]:
+            del row[WRF]
+        self.assertFalse(capture_forecast(d, partial, refreshed))
+        self.assertIn(WRF, d["days"][DAY]["forecast"])
+
     def test_csi_ignores_correct_dry_days(self):
         pairs=[(12,12),(12,0),(0,12),(0,0),(0,0)]
         e=event_score(pairs,10)
@@ -188,7 +218,7 @@ class AccuracyTests(unittest.TestCase):
                 continue
             # An incomplete case has no influence on any of the three models.
             d["days"].setdefault(day,{}).update(issued_utc=(start-pd.Timedelta(hours=4)).isoformat(),
-                forecast=dict(zip(MODELS,(15,25,30))))
+                forecast=dict(zip(MODELS,(15,25,30,22))))
             # Build independent valid closure proofs for each synthetic date.
             before=reading(end-pd.Timedelta(hours=1),20,120,520)
             after=reading(end+pd.Timedelta(minutes=10),0,120,520)
@@ -197,9 +227,9 @@ class AccuracyTests(unittest.TestCase):
                               "end_utc":end.isoformat(),"before":before,"after":after})
         scores=ranking(d,pd.Timestamp("2026-02-01T00:00Z")+pd.Timedelta(days=400))
         self.assertEqual(scores[0]["days"],30)
-        self.assertEqual([r["rank"] for r in scores],[1,1,3])
-        self.assertEqual([s["mae"] for s in scores],[5,5,10])
-        self.assertEqual(sorted(s["bias"] for s in scores),[-5,5,10])
+        self.assertEqual([r["rank"] for r in scores],[1,2,2,4])
+        self.assertEqual([s["mae"] for s in scores],[2,5,5,10])
+        self.assertEqual(sorted(s["bias"] for s in scores),[-5,2,5,10])
 
 
 if __name__=="__main__":

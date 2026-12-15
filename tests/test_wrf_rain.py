@@ -3,6 +3,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
+import pandas as pd
 import requests
 
 import wrf_rain
@@ -56,6 +57,14 @@ endvars
         read.return_value = self.descriptor
         precipitation.side_effect = [2.0, 1.0, requests.HTTPError()]
         self.assertEqual(wrf_rain.remaining_rain(self.start, self.end), (None, None))
+
+    def test_hourly_snapshot_does_not_fill_gaps_or_negative_differences(self):
+        snapshot = {"run_utc": "2026-12-15T00:00:00Z", "collected_utc": "2026-12-15T10:00:00Z",
+                    "accumulations": {"14": 3.0, "15": 3.25, "17": 6.0, "18": 6.0, "19": 5.0}}
+        series = wrf_rain.hourly_rain(snapshot, pd.Timestamp("2026-12-15T10:05Z"))
+        self.assertEqual(list(series.index.hour), [15, 18])
+        self.assertEqual(list(series), [0.25, 0.0])
+        self.assertTrue(wrf_rain.hourly_rain(snapshot, pd.Timestamp("2026-12-16T13:00Z")).empty)
 
     @patch.object(wrf_rain, "_read")
     def test_partial_hour_is_not_accepted(self, read):

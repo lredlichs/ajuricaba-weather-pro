@@ -10,6 +10,8 @@ on:
       - 'ensemble_rain.py'
       - 'sky.py'
       - 'rain_model_display.py'
+      - 'wrf_rain.py'
+      - 'data/wrf_archive.json'
       - 'collect.py'
       - 'rain_accuracy.py'
       - 'line26_public.py'
@@ -48,7 +50,7 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Check Python
         run: |
-          python -m compileall -q engine.py operational.py ensemble_rain.py collect.py app.py tests
+          python -m compileall -q engine.py operational.py ensemble_rain.py wrf_rain.py collect.py app.py tests
           python -m unittest discover -s tests -v
       - name: Preserve previous forecast and collect station comparison
         run: python rain_accuracy.py
