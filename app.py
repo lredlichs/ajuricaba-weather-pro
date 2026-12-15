@@ -720,7 +720,7 @@ def render_live_header():
             except (ValueError, TypeError, OverflowError):
                 pass
     l26_card = station_card(
-        "L26 · SIMAGRORS064 · Principal", station.get("timestamp"),
+        "EST1 - L26", station.get("timestamp"),
         station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
         station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct"), extra=extra
     )
@@ -746,7 +746,7 @@ def render_live_header():
             f'<div style="font-size:.75rem;margin-top:8px">Medição há {ib_age} min</div>'
         )
     station_cards = l26_card + station_card(
-        "IB · B843 · Consulta", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
+        "EST2 - B843", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
         ib.get("state", "Sem leitura"), ib.get("temperature_c"), ib.get("rain_today_mm"),
         ib.get("humidity_pct"), extra=ib_extra, card_class="wx-b843"
     )
@@ -769,7 +769,6 @@ def render_live_header():
          f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
          f'<div style="color:#91D9E9;margin-top:10px">Condições reais · estações locais</div></div></div>'
          f'<div class="wx-live-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
-         f'<div style="font-size:.75rem;opacity:.85;margin-top:8px">Consulta automática a cada 10 min com o painel aberto · painel atualizado {now.tz_convert(TZ):%H:%M:%S}</div>'
          f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
          f'<div style="font-weight:700;margin-bottom:12px">Chuva prevista para o restante do dia</div>'
          f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
