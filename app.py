@@ -1083,7 +1083,6 @@ with tab_home:
     render_live_header()
     html('<div class="wx-compact-heading"><strong>Previsão 7 dias</strong><span>Toque em um dia para ver os horários</span></div>')
     html(daily_table())
-    render_model_ranking(accuracy_data)
     requested_day = st.query_params.get("dia", "")
     selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
     if selected_day is not None:
