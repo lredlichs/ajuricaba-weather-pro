@@ -941,7 +941,7 @@ def show_hourly_dialog(day):
 def render_model_ranking(data):
     scores = accuracy_ranking(data)
     if not scores:
-        html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26 (MAE)</strong>'
+        html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26</strong>'
              '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF — aguardando o primeiro dia fechado da L26 com as três previsões anteriores.</div></section>')
         return []
     cells = "".join(
@@ -951,7 +951,7 @@ def render_model_ranking(data):
         for s in scores)
     n = scores[0]["days"]
     note = " · amostra preliminar" if n < 30 else ""
-    html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26 (MAE)</strong>'
+    html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26</strong>'
          '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px">'
          f'{cells}</div><div style="font-size:.75rem;margin-top:8px">Menor erro médio absoluto · '
          f'{n}/30 dias válidos{note} · previsões do dia anterior</div></section>')
@@ -1051,12 +1051,8 @@ tab_home, tab_comparison = st.tabs(["Previsão", "Comparação e ranking"])
 with tab_home:
     render_live_header()
     render_model_ranking(accuracy_data)
-    html('<div class="wx-compact-heading"><strong>Próximos 7 dias</strong>'
-         '<span>ICON · GFS · ECMWF em mm · toque no dia para ver cada hora</span></div>')
+    html('<div class="wx-compact-heading"><strong>Previsão 7 dias</strong></div>')
     html(daily_table())
-    st.caption("Chuva de ICON, GFS e ECMWF IFS (9 km) separadamente, sem média. "
-               "ENS: chance bruta de superar 10 mm, calculada com 51 membros do IFS global (~25 km), "
-               "não é acerto histórico. Hoje: só horas futuras; toque no dia para ver os outros limiares.")
     requested_day = st.query_params.get("dia", "")
     selected_day = next((d for d in days if d.strftime("%Y-%m-%d") == requested_day), None)
     if selected_day is not None:
