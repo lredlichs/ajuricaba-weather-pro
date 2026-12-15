@@ -702,7 +702,7 @@ def render_live_header():
             station["state"] = "Leitura atrasada · temperatura e umidade ocultas"
         else:
             station["state"] = "Leitura recente"
-        extra = f'<div style="font-size:.75rem;margin-top:8px">Idade da leitura: {minutes} min</div>'
+        extra = f'<div style="font-size:.75rem;margin-top:8px">Medição há {minutes} min</div>'
         if station.get("source") == "WeatherLink direto":
             temp_stamp = direct.get("temperature_observed_utc")
             if temp_stamp and station.get("temperature_c") is not None:
@@ -743,7 +743,7 @@ def render_live_header():
             ib.update(temperature_c=None, humidity_pct=None, rain_hour_mm=None,
                       state="Leitura horária atrasada")
         ib_extra = (
-            f'<div style="font-size:.75rem;margin-top:8px">Idade da leitura: {ib_age} min · medição horária</div>'
+            f'<div style="font-size:.75rem;margin-top:8px">Medição há {ib_age} min</div>'
         )
     station_cards = l26_card + station_card(
         "IB · B843 · Consulta", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
