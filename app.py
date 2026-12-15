@@ -9,6 +9,7 @@ from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, 
 from collect import read_json, frame_payload
 from sky import collect_sky
 from ensemble_rain import fetch_ensemble, get_probability
+from wrf_rain import remaining_rain
 from line26_live import get_recent_observation
 from line26_public import fetch_public
 from b843_wis2 import fetch_b843, MAX_AGE_MIN as B843_MAX_AGE
@@ -418,6 +419,9 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 .wx-model-icon{background:rgba(77,181,224,.13);color:#a6e6ff}
 .wx-model-gfs{background:rgba(253,204,131,.12);color:#ffe0a0}
 .wx-model-ecmwf{background:rgba(147,231,196,.12);color:#9feacf}
+.wx-model-wrf{background:rgba(196,181,253,.12);color:#ddd6fe}
+.wx-future-rain-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media(max-width:650px){.wx-future-rain-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .wx-rain-divergence{font-size:.61rem;color:#ffd18d;text-align:center;font-weight:750;line-height:1.2}
 .wx-rain-day-total-models{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
 .wx-rain-day-total-models .wx-rain-model-line{flex-direction:column;padding:9px}
@@ -536,6 +540,11 @@ def load_sky(now):
     except (KeyError,ValueError,TypeError):
         pass
     return fetch_sky_live()
+
+
+@st.cache_data(ttl=600, max_entries=32, show_spinner=False)
+def fetch_wrf_rest_of_day(start, end):
+    return remaining_rain(start.to_pydatetime(), end.to_pydatetime())
 
 
 def sky_kind(amount,peak,cloud,daylight):
@@ -796,15 +805,22 @@ def render_live_header():
         f'{fmt(future_totals.get(model), " mm", 1)}</div></div>'
         for (model, name), color in zip(RAIN_MODELS, ("#7DD3FC", "#F6C76B", "#6EE7B7"))
     )
+    wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end) if future_hours else (None, None)
+    wrf_source = f"CPTEC/INPE · rodada {localtime(wrf_run)}" if wrf_run else "CPTEC/INPE · sem dados para toda a janela"
+    future_cells += (
+        f'<div class="wx-future-cell wx-model-wrf" title="{escape(wrf_source, quote=True)}">'
+        '<small style="color:#c4b5fd;font-weight:700">WRF</small>'
+        f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">{fmt(wrf_total, " mm", 1)}</div></div>'
+    )
     html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
          f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
          f'<div style="color:#91D9E9;margin-top:10px">Estações Locais</div></div></div>'
          f'<div class="wx-live-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
          f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
          f'<div class="wx-section-label">Chuva prevista para o restante do dia</div>'
-         f'<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">{future_cells}</div>'
+         f'<div class="wx-future-rain-grid">{future_cells}</div>'
          f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
-         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · — indisponível</div></section>')
+         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · WRF: CPTEC/INPE · — indisponível</div></section>')
 
 
 
