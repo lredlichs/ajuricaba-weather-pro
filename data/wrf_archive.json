@@ -9,5 +9,23 @@
     "start_mm": 72.436,
     "end_mm": 111.672,
     "total_mm": 39.236
+  },
+  "2026-12-15": {
+    "run_utc": "2026-12-14T00:00:00+00:00",
+    "start_utc": "2026-12-15T03:00:00+00:00",
+    "end_utc": "2026-12-16T03:00:00+00:00",
+    "forecast_cutoff_utc": "2026-12-15T01:33:12.176844+00:00",
+    "latest_source_modified_utc": "2026-12-14T17:45:00+00:00",
+    "source": "https://dataserver.cptec.inpe.br/dataserver_modelos/wrf/ams_07km/brutos/2026/12/14/00/",
+    "start_mm": 51.8,
+    "end_mm": 54.432,
+    "total_mm": 2.632,
+    "source_directory_modified": {
+      "start": "2026-12-14 05:31",
+      "end": "2026-12-14 05:44",
+      "precision": "minute; timezone not displayed"
+    },
+    "source_modified_utc_policy": "Conservative upper bound, not exact timestamp: latest displayed minute + 1 min + 12 hours (maximum UTC offset west), before the captured forecast cutoff.",
+    "decode_method": "GRIB2 total precipitation APCP step 0-27h and 0-51h, same cycle; GDAL nearest grid cell (529,656), dashboard coordinates -28.2208,-53.6736."
   }
 }
