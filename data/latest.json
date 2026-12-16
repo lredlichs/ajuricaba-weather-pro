@@ -1,16 +1,16 @@
 {
-  "generated_utc": "2026-12-16T13:47:07.973318+00:00",
+  "generated_utc": "2026-12-16T14:54:58.532438+00:00",
   "station": "SIMAGRORS064-FETAG-LINHA 26",
   "models": [
-    "ncep_gfs_global",
+    "ecmwf_ifs",
     "icon_global",
-    "ecmwf_ifs"
+    "ncep_gfs_global"
   ],
   "policy_version": "v5-icon-gfs-ecmwf",
   "specialist_usage": {},
   "wrf": {
     "run_utc": "2026-12-16T00:00:00+00:00",
-    "collected_utc": "2026-12-16T13:46:58.838323+00:00",
+    "collected_utc": "2026-12-16T14:54:54.150987+00:00",
     "accumulations": {
       "14": 0.1,
       "22": 0.1,
@@ -174,18 +174,6 @@
   },
   "forecast": {
     "temperature_2m": [
-      {
-        "time": "2026-12-16T14:00:00+00:00",
-        "consensus": 25.13333333,
-        "minimum": 24.0,
-        "maximum": 25.9,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
       {
         "time": "2026-12-16T15:00:00+00:00",
         "consensus": 26.0,
@@ -2313,18 +2301,6 @@
     ],
     "precipitation": [
       {
-        "time": "2026-12-16T14:00:00+00:00",
-        "consensus": 0.0,
-        "minimum": 0.0,
-        "maximum": 0.0,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
-      {
         "time": "2026-12-16T15:00:00+00:00",
         "consensus": 0.0,
         "minimum": 0.0,
@@ -4450,18 +4426,6 @@
       }
     ],
     "relative_humidity_2m": [
-      {
-        "time": "2026-12-16T14:00:00+00:00",
-        "consensus": 54.66666667,
-        "minimum": 53.0,
-        "maximum": 58.0,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
       {
         "time": "2026-12-16T15:00:00+00:00",
         "consensus": 52.0,
@@ -6589,18 +6553,6 @@
     ],
     "wind_speed_10m": [
       {
-        "time": "2026-12-16T14:00:00+00:00",
-        "consensus": 5.03333333,
-        "minimum": 4.1,
-        "maximum": 6.4,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
-      {
         "time": "2026-12-16T15:00:00+00:00",
         "consensus": 5.13333333,
         "minimum": 4.0,
@@ -8726,18 +8678,6 @@
       }
     ],
     "wind_gusts_10m": [
-      {
-        "time": "2026-12-16T14:00:00+00:00",
-        "consensus": 11.4,
-        "minimum": 6.5,
-        "maximum": 16.2,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
       {
         "time": "2026-12-16T15:00:00+00:00",
         "consensus": 11.53333333,
@@ -10867,12 +10807,6 @@
   "comparison": {
     "temperature_2m": [
       {
-        "time": "2026-12-16T14:00:00+00:00",
-        "icon_global": 25.9,
-        "ncep_gfs_global": 24.0,
-        "ecmwf_ifs": 25.5
-      },
-      {
         "time": "2026-12-16T15:00:00+00:00",
         "icon_global": 26.8,
         "ncep_gfs_global": 24.8,
@@ -11936,13 +11870,6 @@
       }
     ],
     "precipitation": [
-      {
-        "time": "2026-12-16T14:00:00+00:00",
-        "icon_global": 0.0,
-        "ncep_gfs_global": 0.0,
-        "ecmwf_ifs": 0.0,
-        "cptec_wrf": null
-      },
       {
         "time": "2026-12-16T15:00:00+00:00",
         "icon_global": 0.0,
@@ -13185,12 +13112,6 @@
     ],
     "relative_humidity_2m": [
       {
-        "time": "2026-12-16T14:00:00+00:00",
-        "icon_global": 53.0,
-        "ncep_gfs_global": 58,
-        "ecmwf_ifs": 53
-      },
-      {
         "time": "2026-12-16T15:00:00+00:00",
         "icon_global": 51.0,
         "ncep_gfs_global": 55,
@@ -14255,12 +14176,6 @@
     ],
     "wind_speed_10m": [
       {
-        "time": "2026-12-16T14:00:00+00:00",
-        "icon_global": 4.6,
-        "ncep_gfs_global": 6.4,
-        "ecmwf_ifs": 4.1
-      },
-      {
         "time": "2026-12-16T15:00:00+00:00",
         "icon_global": 5.3,
         "ncep_gfs_global": 6.1,
@@ -15324,12 +15239,6 @@
       }
     ],
     "wind_gusts_10m": [
-      {
-        "time": "2026-12-16T14:00:00+00:00",
-        "icon_global": 11.5,
-        "ncep_gfs_global": 6.5,
-        "ecmwf_ifs": 16.2
-      },
       {
         "time": "2026-12-16T15:00:00+00:00",
         "icon_global": 12.6,
@@ -16396,7 +16305,7 @@
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-16T13:47:08.432307+00:00",
+    "generated_utc": "2026-12-16T14:54:59.206450+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 9,
@@ -16404,15 +16313,6 @@
       "negative_tolerance_mm": 0.1
     },
     "windows": {
-      "2026-12-16T14:00:00+00:00": {
-        "members": 51,
-        "above": {
-          "1": 0,
-          "10": 0,
-          "25": 0,
-          "50": 0
-        }
-      },
       "2026-12-16T15:00:00+00:00": {
         "members": 51,
         "above": {

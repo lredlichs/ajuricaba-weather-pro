@@ -1,5 +1,5 @@
 {
-  "attempted_utc": "2026-12-16T13:46:58.747079+00:00",
+  "attempted_utc": "2026-12-16T14:54:54.046018+00:00",
   "location": {
     "station": "SIMAGRORS064-FETAG-LINHA 26",
     "lat": -28.2208,
@@ -9,7 +9,7 @@
   "mode": "forecast",
   "forecast_errors": {},
   "forecast_counts": {
-    "ncep_gfs_global": {
+    "ecmwf_ifs": {
       "temperature_2m": 192,
       "precipitation": 192,
       "relative_humidity_2m": 192,
@@ -23,7 +23,7 @@
       "wind_speed_10m": 181,
       "wind_gusts_10m": 181
     },
-    "ecmwf_ifs": {
+    "ncep_gfs_global": {
       "temperature_2m": 192,
       "precipitation": 192,
       "relative_humidity_2m": 192,
@@ -37,7 +37,7 @@
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-16T13:47:08.432307+00:00",
+    "generated_utc": "2026-12-16T14:54:59.206450+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 9,
@@ -45,7 +45,7 @@
       "negative_tolerance_mm": 0.1
     },
     "state": "Dados coletados",
-    "complete_windows": 157
+    "complete_windows": 156
   },
   "forecast_state": "Dados coletados"
 }
