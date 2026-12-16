@@ -1,5 +1,5 @@
 {
-  "attempted_utc": "2026-12-15T23:53:15.218844+00:00",
+  "attempted_utc": "2026-12-16T04:47:56.623778+00:00",
   "location": {
     "station": "SIMAGRORS064-FETAG-LINHA 26",
     "lat": -28.2208,
@@ -9,12 +9,12 @@
   "mode": "forecast",
   "forecast_errors": {},
   "forecast_counts": {
-    "ecmwf_ifs": {
-      "temperature_2m": 192,
-      "precipitation": 192,
-      "relative_humidity_2m": 192,
-      "wind_speed_10m": 192,
-      "wind_gusts_10m": 192
+    "icon_global": {
+      "temperature_2m": 181,
+      "precipitation": 181,
+      "relative_humidity_2m": 181,
+      "wind_speed_10m": 181,
+      "wind_gusts_10m": 181
     },
     "ncep_gfs_global": {
       "temperature_2m": 192,
@@ -23,7 +23,7 @@
       "wind_speed_10m": 192,
       "wind_gusts_10m": 192
     },
-    "icon_global": {
+    "ecmwf_ifs": {
       "temperature_2m": 192,
       "precipitation": 192,
       "relative_humidity_2m": 192,
@@ -33,19 +33,19 @@
   },
   "wrf": {
     "run_utc": "2026-12-15T00:00:00+00:00",
-    "future_hours": 148
+    "future_hours": 152
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-15T23:53:20.106637+00:00",
+    "generated_utc": "2026-12-16T04:48:03.002438+00:00",
     "members": 51,
     "quality": {
-      "small_negative_corrected": 69,
+      "small_negative_corrected": 57,
       "large_negative_rejected": 0,
       "negative_tolerance_mm": 0.1
     },
     "state": "Dados coletados",
-    "complete_windows": 147
+    "complete_windows": 166
   },
   "forecast_state": "Dados coletados"
 }
