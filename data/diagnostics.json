@@ -1,5 +1,5 @@
 {
-  "attempted_utc": "2026-12-17T17:16:31.830715+00:00",
+  "attempted_utc": "2026-12-17T21:24:56.785122+00:00",
   "location": {
     "station": "SIMAGRORS064-FETAG-LINHA 26",
     "lat": -28.2208,
@@ -9,13 +9,6 @@
   "mode": "forecast",
   "forecast_errors": {},
   "forecast_counts": {
-    "ncep_gfs_global": {
-      "temperature_2m": 192,
-      "precipitation": 192,
-      "relative_humidity_2m": 192,
-      "wind_speed_10m": 192,
-      "wind_gusts_10m": 192
-    },
     "ecmwf_ifs": {
       "temperature_2m": 192,
       "precipitation": 192,
@@ -24,45 +17,52 @@
       "wind_gusts_10m": 192
     },
     "icon_global": {
-      "temperature_2m": 181,
-      "precipitation": 181,
-      "relative_humidity_2m": 181,
-      "wind_speed_10m": 181,
-      "wind_gusts_10m": 181
+      "temperature_2m": 192,
+      "precipitation": 192,
+      "relative_humidity_2m": 192,
+      "wind_speed_10m": 192,
+      "wind_gusts_10m": 192
+    },
+    "ncep_gfs_global": {
+      "temperature_2m": 192,
+      "precipitation": 192,
+      "relative_humidity_2m": 192,
+      "wind_speed_10m": 192,
+      "wind_gusts_10m": 192
     }
   },
   "wrf": {
     "run_utc": "2026-12-17T00:00:00+00:00",
-    "future_hours": 154
+    "future_hours": 150
   },
   "forecast_source": {
-    "ncep_gfs_global": {
-      "state": "reported",
-      "latest_published_run_utc": "2026-12-17T06:00:00+00:00",
-      "latest_published_available_utc": "2026-12-17T12:00:20+00:00",
-      "update_interval_seconds": 21600,
-      "exact_forecast_run_verified": false,
-      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
-      "collected_utc": "2026-12-17T17:16:32.098130+00:00"
-    },
     "ecmwf_ifs": {
       "state": "reported",
-      "latest_published_run_utc": "2026-12-17T06:00:00+00:00",
-      "latest_published_available_utc": "2026-12-17T12:02:52+00:00",
+      "latest_published_run_utc": "2026-12-17T12:00:00+00:00",
+      "latest_published_available_utc": "2026-12-17T18:44:11+00:00",
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
-      "collected_utc": "2026-12-17T17:16:32.098470+00:00"
+      "collected_utc": "2026-12-17T21:24:56.953119+00:00"
     },
     "icon_global": {
       "state": "unavailable",
       "metadata_url": "https://api.open-meteo.com/data/dwd_icon_global/static/meta.json",
-      "collected_utc": "2026-12-17T17:16:32.102457+00:00"
+      "collected_utc": "2026-12-17T21:24:56.957312+00:00"
+    },
+    "ncep_gfs_global": {
+      "state": "reported",
+      "latest_published_run_utc": "2026-12-17T12:00:00+00:00",
+      "latest_published_available_utc": "2026-12-17T18:24:45+00:00",
+      "update_interval_seconds": 21600,
+      "exact_forecast_run_verified": false,
+      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+      "collected_utc": "2026-12-17T21:24:56.960919+00:00"
     }
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-17T17:16:35.641692+00:00",
+    "generated_utc": "2026-12-17T21:24:59.910036+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 18,
@@ -70,31 +70,31 @@
       "negative_tolerance_mm": 0.1
     },
     "state": "Dados coletados",
-    "complete_windows": 153
+    "complete_windows": 149
   },
   "source_checks": {
     "icon_global": {
       "state": "ok",
       "coverage": {
         "temperature_2m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "precipitation": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "relative_humidity_2m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "wind_speed_10m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "wind_gusts_10m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         }
       }
     },
@@ -102,24 +102,24 @@
       "state": "ok",
       "coverage": {
         "temperature_2m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "precipitation": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "relative_humidity_2m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "wind_speed_10m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "wind_gusts_10m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         }
       }
     },
@@ -127,24 +127,24 @@
       "state": "ok",
       "coverage": {
         "temperature_2m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "precipitation": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "relative_humidity_2m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "wind_speed_10m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         },
         "wind_gusts_10m": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         }
       }
     },
@@ -152,8 +152,8 @@
       "state": "ok",
       "coverage": {
         "precipitation": {
-          "valid": 153,
-          "expected": 153
+          "valid": 149,
+          "expected": 149
         }
       }
     },
@@ -168,5 +168,5 @@
     }
   },
   "forecast_state": "Dados coletados",
-  "published_utc": "2026-12-17T17:16:35.162312+00:00"
+  "published_utc": "2026-12-17T21:24:59.412874+00:00"
 }
