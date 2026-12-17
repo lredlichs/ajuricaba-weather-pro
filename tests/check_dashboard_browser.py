@@ -75,14 +75,13 @@ def prepare(folder):
              "rain_today_mm":2,"rain_month_mm":128,"rain_year_mm":528}
     record = {"issued_utc":(start-pd.Timedelta(hours=4)).isoformat(),
               "forecast":{"icon_global":25,"ncep_gfs_global":29,"ecmwf_ifs":42,"cptec_wrf":31},
-              "b843_mm":24,"b843_complete":True,"b843_hours":24,"b843_expected":24,
-              "b843_through":end.isoformat(),"line26_mm":24,
+              "line26_mm":24,
               "line26_through":before["observed_utc"],"line26_complete":True,"line26_closed_mm":26,
               "line26_close":{"method":"weatherlink-month-year-reconciliation-v1",
                               "start_utc":start.isoformat(),"end_utc":end.isoformat(),
                               "before":before,"after":after}}
     (folder/"data"/"rain_accuracy.json").write_text(json.dumps(
-        {"schema":2,"station":"SIMAGRORS064","days":{day:record},"pending":{}}),encoding="utf-8")
+        {"schema":3,"station":"SIMAGRORS064","days":{day:record}}),encoding="utf-8")
     # Deterministic, current station reading: no calls to the live network.
     (folder/"line26_public.py").write_text(
         'import pandas as pd\n'
@@ -92,16 +91,6 @@ def prepare(folder):
         '"observed_utc": stamp.isoformat(), "rain_today_mm": 12.4, '
         '"temperature_c": 21.5, "relative_humidity_pct": 87}\n',
         encoding="utf-8")
-    (folder/"b843_wis2.py").write_text(
-        'import pandas as pd\n'
-        'MAX_AGE_MIN = 120\n'
-        'def fetch_b843():\n'
-        '    stamp = pd.Timestamp.now(tz="UTC").floor("h")\n'
-        '    return {"station": "B843", "source": "INMET via WIS2", '
-        '"observed_utc": stamp.isoformat(), "rain_today_mm": 75.2, '
-        '"temperature_c": 20.4, "humidity_pct": 95, "rain_hour_mm": .6, '
-        '"valid_hours": 17, "expected_hours": 17, "state": "Leitura horária recente"}\n',
-        encoding="utf-8")
 
 
 def check_layout(browser,width,height,label):
@@ -110,16 +99,14 @@ def check_layout(browser,width,height,label):
     page.locator(".wx-shell").wait_for(timeout=60000)
     page.locator(".wx-week").wait_for(timeout=60000)
     page.locator(".wx-live-grid").wait_for(timeout=60000)
-    assert page.locator(".wx-live-station").count() == 2
+    assert page.locator(".wx-live-station").count() == 1
     assert "EST1 - L26" in page.locator(".wx-live-station").nth(0).inner_text()
-    assert "EST2 - B843" in page.locator(".wx-live-station").nth(1).inner_text()
-    assert page.locator(".wx-inmet-pending").count() == 0
     live_text = page.locator(".wx-line26").inner_text()
     assert "EST1 - L26" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
     assert "Medição há" in live_text
     assert page.locator(".wx-future-rain-grid .wx-model-wrf").is_visible()
-    ib = page.locator(".wx-b843").inner_text()
-    assert all(s in ib for s in ("EST2 - B843", "20,4", "75,2", "95%", "Medição há")), ib
+    assert "B843" not in page.locator(".wx-shell").inner_text()
+    assert "Estação Local" in page.locator(".wx-shell").inner_text()
     page.evaluate("document.fonts.ready")
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"
@@ -196,8 +183,9 @@ def check_layout(browser,width,height,label):
         page.get_by_text("Comparação diária de chuva",exact=True).wait_for(timeout=20000)
         comparison=page.locator(".wx-model-ranking:visible").inner_text()
         assert "1º · ICON" in comparison and "3º · WRF" in comparison and "4º · ECMWF" in comparison, comparison
-        assert page.get_by_text("Somente a L26",exact=False).is_visible()
+        assert page.get_by_text("A L26 (SIMAGRORS064) é a única",exact=False).is_visible()
         assert page.get_by_text("Desempenho em eventos de chuva",exact=True).is_visible()
+        assert "B843" not in page.get_by_role("tabpanel").nth(1).inner_text()
         assert page.locator('[data-testid="stDataFrame"]:visible').count()==2
         page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"))
         page.get_by_role("tab",name="Previsão").click()

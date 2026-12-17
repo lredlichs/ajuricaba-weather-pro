@@ -40,8 +40,8 @@ def _row(source, label, code, url=None):
             "humidity_pct": None, "state": "Sem observação recente"}
 
 
-def local_observations(weatherlink, public, inmet=None, now=None):
-    """Return ordered *local* station sources, deduplicating Linha 26."""
+def local_observations(weatherlink, public, now=None):
+    """Return the verified local Linha 26 observation."""
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     now = now.tz_localize("UTC") if now.tzinfo is None else now.tz_convert("UTC")
     a = _row("WeatherLink direto", "Linha 26 · Ajuricaba",

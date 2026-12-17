@@ -3,7 +3,7 @@ import tempfile
 import json
 from pathlib import Path
 import pandas as pd
-from rain_accuracy import (empty, load, bounds, MODELS, capture_forecast, ingest_b843,
+from rain_accuracy import (empty, load, bounds, MODELS, capture_forecast, only_line26,
                            ingest_line26, eligible, ranking, event_score, reconciled_total, LINE26_UUID, add_archived_wrf)
 from wrf_rain import WRF
 
@@ -21,10 +21,6 @@ def forecast(issued=ISSUED, missing=False):
             r[MODELS[1]] = None
         rows.append(r)
     return {"generated_utc": issued.isoformat(), "comparison":{"precipitation":rows}}
-
-
-def observations(n=24):
-    return [{"timestamp":t,"rain_hour_mm":1.0} for t in pd.date_range(START+pd.Timedelta(hours=1),periods=n,freq="h")]
 
 
 def reading(stamp, daily, month, year):
@@ -53,17 +49,11 @@ class AccuracyTests(unittest.TestCase):
     def test_complete_midnight_and_ranking(self):
         d = empty()
         capture_forecast(d, forecast(), ISSUED)
-        ingest_b843(d, observations(23), END-pd.Timedelta(minutes=10))
+        r = d["days"][DAY]
+        ingest_line26(d, reading(END-pd.Timedelta(hours=2),28,128,528), END-pd.Timedelta(hours=1))
         self.assertEqual(ranking(d,END-pd.Timedelta(minutes=10)),[])
-        self.assertEqual(d["days"][DAY]["b843_mm"],23)
-        ingest_b843(d, observations()[-1:], NOW)
-        r=d["days"][DAY]
-        self.assertTrue(r["b843_complete"])
-        self.assertEqual(r["b843_mm"],24)
         self.assertFalse(eligible(DAY,r,NOW))
-        self.assertNotIn(DAY,d["pending"])
         self.assertEqual(ranking(d,NOW),[])
-        # The IB can be completely different; only the closed L26 enters scoring.
         close_l26(d,total=28)
         self.assertTrue(eligible(DAY,r,NOW))
         scores=ranking(d,NOW)
@@ -72,47 +62,17 @@ class AccuracyTests(unittest.TestCase):
         self.assertAlmostEqual(scores[0]["bias"],0.8)
         self.assertAlmostEqual(scores[0]["rmse"],0.8)
         self.assertEqual(scores[0]["wet_days"],1)
-        r["b843_mm"]=900
-        self.assertEqual(ranking(d,NOW),scores)
 
     def test_missing_and_zero(self):
         d=empty()
         capture_forecast(d,forecast(),ISSUED)
-        ingest_b843(d,observations()[:-1],NOW)
-        self.assertFalse(d["days"][DAY]["b843_complete"])
-        self.assertEqual(ranking(d,NOW),[])
-        zero=[dict(r,rain_hour_mm=0) for r in observations()]
-        ingest_b843(d,zero,NOW)
-        self.assertEqual(d["days"][DAY]["b843_mm"],0)
-        self.assertTrue(d["days"][DAY]["b843_complete"])
         self.assertEqual(ranking(d,NOW),[])
         close_l26(d,total=0)
         self.assertTrue(eligible(DAY,d["days"][DAY],NOW))
         self.assertIsNone(ranking(d,NOW)[0]["wet_mae"])
 
-    def test_interior_gap_has_subtotal_but_no_rank(self):
-        d=empty()
-        capture_forecast(d,forecast(),ISSUED)
-        rows=observations()
-        ingest_b843(d,rows[:22]+rows[23:],NOW)
-        rec=d["days"][DAY]
-        self.assertEqual(rec["b843_hours"],23)
-        self.assertIsNone(rec["b843_mm"])
-        self.assertEqual(rec["b843_partial_mm"],23)
-        self.assertEqual(rec["b843_missing_hours"],[rows[22]["timestamp"].isoformat()])
-        self.assertFalse(rec["b843_complete"])
-        self.assertEqual(ranking(d,NOW),[])
-        ingest_b843(d,[rows[22]],NOW)
-        self.assertEqual(d["days"][DAY]["b843_mm"],24)
-        self.assertTrue(d["days"][DAY]["b843_complete"])
-        self.assertEqual(d["days"][DAY]["b843_missing_hours"],[])
-        self.assertEqual(ranking(d,NOW),[])
-        close_l26(d)
-        self.assertEqual(len(ranking(d,NOW)),4)
-
     def test_missing_forecast(self):
         d=empty()
-        ingest_b843(d,observations(),NOW)
         close_l26(d)
         self.assertEqual(ranking(d,NOW),[])
 
@@ -120,7 +80,6 @@ class AccuracyTests(unittest.TestCase):
         d=empty()
         capture_forecast(d,forecast(),ISSUED)
         d["days"][DAY]["forecast"][MODELS[1]]=24
-        ingest_b843(d,observations(),NOW)
         close_l26(d)
         self.assertEqual([r["rank"] for r in ranking(d,NOW)],[1,1,3,4])
         self.assertFalse(ingest_line26(d,{"station_uuid":"other","observed_utc":START.isoformat(),"rain_today_mm":0},NOW))
@@ -196,18 +155,38 @@ class AccuracyTests(unittest.TestCase):
         self.assertAlmostEqual(e["csi"],1/3)
         self.assertIsNone(event_score([(0,0),(0,0)],10)["csi"])
 
-    def test_legacy_ledger_migrates_without_scoring_ib(self):
+    def test_legacy_ledger_migrates_without_scoring_other_station(self):
         d=empty()
         capture_forecast(d,forecast(),ISSUED)
-        ingest_b843(d,observations(),NOW)
-        d.update(schema=1,station="B843")
+        d.update(schema=1,station="B843",pending={DAY: {}},previous_reference="B843")
+        d["days"][DAY].update(b843_mm=99,b843_complete=True)
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/"ledger.json"
             p.write_text(json.dumps(d),encoding="utf-8")
             restored=load(p)
         self.assertEqual(restored["station"],"SIMAGRORS064")
-        self.assertEqual(restored["days"],d["days"])
+        self.assertEqual(restored["schema"],3)
+        self.assertEqual(restored["days"][DAY]["forecast"],d["days"][DAY]["forecast"])
+        self.assertNotIn("B843",json.dumps(restored).upper())
+        self.assertNotIn("pending",restored)
         self.assertEqual(ranking(restored,NOW),[])
+
+    def test_remove_obsolete_observations_preserves_verified_ranking(self):
+        d=empty()
+        capture_forecast(d,forecast(),ISSUED)
+        close_l26(d)
+        expected_scores=ranking(d,NOW)
+        expected_record=dict(d["days"][DAY])
+        d.update(schema=2,pending={DAY:{"hour":99}},previous_reference="B843",
+                 collection_state={"L26":"Leitura de hoje","B843":"Dados coletados"})
+        d["days"][DAY].update(b843_mm=900,b843_complete=True,b843_recovery={"source":"B843"})
+        restored=only_line26(d)
+        self.assertEqual(restored["days"][DAY],expected_record)
+        self.assertEqual(restored["collection_state"],{"L26":"Leitura de hoje"})
+        self.assertNotIn("B843",json.dumps(restored).upper())
+        self.assertNotIn("pending",restored)
+        self.assertEqual(ranking(restored,NOW),expected_scores)
+        self.assertEqual(only_line26(restored),restored)
 
     def test_metrics_and_common_30_day_window(self):
         d=empty()

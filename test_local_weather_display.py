@@ -72,9 +72,7 @@ class PublicPageTests(unittest.TestCase):
 class Linha26OnlyTests(unittest.TestCase):
     def test_only_local_line26_shown(self):
         public = parse_page(CARD, now=NOW)
-        rows = local_observations({}, public, {
-            "station": "B843", "latest": {"temperature_2m": 20.0},
-        }, now=NOW)
+        rows = local_observations({}, public, now=NOW)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["code"], "SIMAGRORS064")
         self.assertEqual(rows[0]["rain_today_mm"], 34.6)

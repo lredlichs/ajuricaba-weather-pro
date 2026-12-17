@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "station": "SIMAGRORS064",
   "start_date": "2026-12-14",
   "days": {
@@ -19,16 +19,6 @@
           "jma_gsm": 4.44
         }
       },
-      "b843_mm": null,
-      "b843_partial_mm": 0.0,
-      "b843_missing_hours": [
-        "2026-12-15T17:00:00+00:00",
-        "2026-12-16T03:00:00+00:00"
-      ],
-      "b843_complete": false,
-      "b843_hours": 22,
-      "b843_expected": 24,
-      "b843_through": "2026-12-16T02:00:00+00:00",
       "line26_mm": 0.0,
       "line26_through": "2026-12-15T23:51:00+00:00",
       "line26_counter_snapshot": {
@@ -86,11 +76,6 @@
       }
     },
     "2026-12-14": {
-      "b843_mm": 77.8,
-      "b843_complete": true,
-      "b843_hours": 24,
-      "b843_expected": 24,
-      "b843_through": "2026-12-15T03:00:00+00:00",
       "line26_mm": 80.2,
       "line26_through": "2026-12-15T01:31:00+00:00",
       "issued_utc": "2026-12-14T01:44:19.341148+00:00",
@@ -103,18 +88,6 @@
       "forecast_source_commit": "3f2da6c8409b897850e2ad6fa24ca2ffbc2c867b",
       "forecast_source_policy": "v3-seven-selective",
       "forecast_source": "Original GitHub snapshot before local midnight; three raw model columns; complete 24-hour period",
-      "b843_partial_mm": 77.8,
-      "b843_missing_hours": [],
-      "b843_recovery": {
-        "source": "INMET TabelaEstacoes CSV export supplied by user in B843 verification conversation",
-        "source_url": "https://tempo.inmet.gov.br/TabelaEstacoes/",
-        "source_filename": "generatedBy_react-csv (1).csv",
-        "sha256": "8d39bad8e9e01adb7e268678f2d4bc9b6ef438988026091435ae28bf1726c9af",
-        "recovered_hour_utc": "2026-12-15T02:00:00+00:00",
-        "rain_hour_mm": 0,
-        "independent_wis2_matching_hours": 23,
-        "station_identification": "Station code not included in CSV; identified by user context and exact match of all 23 independently collected B843 hourly rain values."
-      },
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
         "observed_utc": "2026-12-15T00:19:00+00:00",
@@ -178,22 +151,6 @@
           "ecmwf_ifs": 0.0
         }
       },
-      "b843_mm": null,
-      "b843_partial_mm": 0.0,
-      "b843_missing_hours": [
-        "2026-12-16T04:00:00+00:00",
-        "2026-12-16T05:00:00+00:00",
-        "2026-12-16T06:00:00+00:00",
-        "2026-12-16T07:00:00+00:00",
-        "2026-12-16T08:00:00+00:00",
-        "2026-12-16T09:00:00+00:00",
-        "2026-12-16T10:00:00+00:00",
-        "2026-12-16T11:00:00+00:00"
-      ],
-      "b843_complete": false,
-      "b843_hours": 16,
-      "b843_expected": 24,
-      "b843_through": "2026-12-17T03:00:00+00:00",
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
         "observed_utc": "2026-12-17T00:22:00+00:00",
@@ -240,13 +197,6 @@
         "ecmwf_ifs": 0.0,
         "cptec_wrf": 0.004
       },
-      "b843_mm": 0.0,
-      "b843_partial_mm": 0.0,
-      "b843_missing_hours": [],
-      "b843_complete": false,
-      "b843_hours": 5,
-      "b843_expected": 24,
-      "b843_through": "2026-12-17T08:00:00+00:00",
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
         "observed_utc": "2026-12-17T08:55:00+00:00",
@@ -269,37 +219,8 @@
       }
     }
   },
-  "pending": {
-    "2026-12-16": {
-      "2026-12-16T12:00:00+00:00": 0.0,
-      "2026-12-16T13:00:00+00:00": 0.0,
-      "2026-12-16T14:00:00+00:00": 0.0,
-      "2026-12-16T15:00:00+00:00": 0.0,
-      "2026-12-16T16:00:00+00:00": 0.0,
-      "2026-12-16T17:00:00+00:00": 0.0,
-      "2026-12-16T18:00:00+00:00": 0.0,
-      "2026-12-16T19:00:00+00:00": 0.0,
-      "2026-12-16T20:00:00+00:00": 0.0,
-      "2026-12-16T21:00:00+00:00": 0.0,
-      "2026-12-16T22:00:00+00:00": 0.0,
-      "2026-12-16T23:00:00+00:00": 0.0,
-      "2026-12-17T00:00:00+00:00": 0.0,
-      "2026-12-17T01:00:00+00:00": 0.0,
-      "2026-12-17T02:00:00+00:00": 0.0,
-      "2026-12-17T03:00:00+00:00": 0.0
-    },
-    "2026-12-17": {
-      "2026-12-17T04:00:00+00:00": 0.0,
-      "2026-12-17T05:00:00+00:00": 0.0,
-      "2026-12-17T06:00:00+00:00": 0.0,
-      "2026-12-17T07:00:00+00:00": 0.0,
-      "2026-12-17T08:00:00+00:00": 0.0
-    }
-  },
   "updated_utc": "2026-12-17T08:56:51.722016+00:00",
   "collection_state": {
-    "B843": "Dados coletados",
     "L26": "Leitura de hoje"
-  },
-  "previous_reference": "B843"
+  }
 }

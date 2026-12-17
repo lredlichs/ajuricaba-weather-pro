@@ -12,7 +12,6 @@ from ensemble_rain import fetch_ensemble, get_probability
 from wrf_rain import WRF, hourly_rain, remaining_rain
 from line26_live import get_recent_observation
 from line26_public import fetch_public
-from b843_wis2 import fetch_b843, MAX_AGE_MIN as B843_MAX_AGE
 from local_weather_display import local_observations
 from rain_accuracy import load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
@@ -458,11 +457,18 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 .wx-city{font-size:1.65rem!important;letter-spacing:-.025em}
 .wx-live-station{box-sizing:border-box;position:relative;border-radius:13px!important;box-shadow:0 4px 16px #07121d30}
 .wx-live-station.wx-line26{background:linear-gradient(135deg,#183b43,#172c3e)!important;border-color:#4c998e!important;border-top:3px solid #6ee7b7!important}
-.wx-live-station.wx-b843{background:linear-gradient(135deg,#253550,#172c3e)!important;border-color:#607c9f!important;border-top:3px solid #8cb9fa!important}
 .wx-live-title{color:#f1f8ff;font-size:.95rem;font-weight:800;letter-spacing:.02em}
 .wx-live-station small{color:#d2e3ef;font-size:.76rem}
 .wx-live-station>div:nth-child(3){color:#ffdc91!important;font-variant-numeric:tabular-nums}
 .wx-live-station>div:nth-child(4)>div{background:#0b20346b;padding:9px;border-radius:9px;min-width:0}
+@media(min-width:720px){
+  .wx-live-station.wx-line26{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,2.2fr);column-gap:20px;align-items:center}
+  .wx-line26 .wx-live-title{grid-column:1;grid-row:1}
+  .wx-line26>div:nth-child(2){grid-column:1;grid-row:2}
+  .wx-line26>div:nth-child(3){grid-column:2;grid-row:1/span 3;text-align:center}
+  .wx-line26>div:nth-child(4){grid-column:3;grid-row:1/span 3}
+  .wx-line26>div:nth-child(n+5){grid-column:1}
+}
 .wx-section-label{font-size:1rem;font-weight:800;margin-bottom:10px;color:#f2f8ff}
 .wx-future-cell{padding:10px 12px;border:1px solid currentColor;border-radius:10px;min-width:0}
 .wx-future-cell>div{color:inherit;font-variant-numeric:tabular-nums}
@@ -703,11 +709,6 @@ def _line26_public_cached():
 
 
 
-@st.cache_data(ttl=540, show_spinner=False)
-def _b843_cached(local_date):
-    return fetch_b843()
-
-
 def station_card(name, timestamp, source, state, temp, rain, humidity, extra="", card_class="wx-line26"):
     return (
         f'<div class="wx-live-station {card_class}" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
@@ -727,12 +728,11 @@ def render_live_header():
     public = _line26_public_cached()
     direct = (_line26_cached(line26_api_key, line26_api_secret)
               if line26_api_key and line26_api_secret else {})
-    inmet = _b843_cached(pd.Timestamp.now(tz=TZ).date().isoformat())
     now = pd.Timestamp.now(tz="UTC")
     # Keep each observation from one source; avoid mixing different timestamps.
     candidates = []
     for direct_data, public_data in (({}, public), (direct, {})):
-        candidates.extend(item for item in local_observations(direct_data, public_data, {}, now=now)
+        candidates.extend(item for item in local_observations(direct_data, public_data, now=now)
                           if isinstance(item, dict) and item.get("code") == "SIMAGRORS064"
                           and item.get("timestamp") and any(item.get(k) is not None for k in
                               ("temperature_c", "humidity_pct", "rain_today_mm")))
@@ -769,34 +769,6 @@ def render_live_header():
         station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
         station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct"), extra=extra
     )
-    # B843 publishes hourly, normally about 20 minutes after the hour.
-    # Do not use the 30-minute cutoff of the faster Linha 26 station.
-    ib = dict(inmet) if isinstance(inmet, dict) else {}
-    ib_extra = ""
-    try:
-        ib_stamp = pd.Timestamp(ib.get("observed_utc"))
-        if (pd.isna(ib_stamp) or ib_stamp.tzinfo is None or ib_stamp > now
-                or ib_stamp.tz_convert(TZ).date() != now.tz_convert(TZ).date()):
-            ib_stamp = None
-    except (TypeError, ValueError, OverflowError):
-        ib_stamp = None
-    if ib.get("station") != "B843" or ib_stamp is None:
-        ib = {"source": "INMET via WIS2", "state": ib.get("state", "Sem leitura disponível")}
-    else:
-        ib_age = int((now - ib_stamp).total_seconds() / 60)
-        if ib_age > B843_MAX_AGE:
-            ib.update(temperature_c=None, humidity_pct=None, rain_hour_mm=None,
-                      state="Leitura horária atrasada")
-        ib_extra = (
-            f'<div style="font-size:.75rem;margin-top:8px">Medição há {ib_age} min</div>'
-        )
-    station_cards = l26_card + station_card(
-        "EST2 - B843", ib.get("observed_utc"), ib.get("source", "INMET via WIS2"),
-        ib.get("state", "Sem leitura"), ib.get("temperature_c"), ib.get("rain_today_mm"),
-        ib.get("humidity_pct"), extra=ib_extra, card_class="wx-b843"
-    )
-
-
     today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
     # Precipitation timestamps mark the end of an hour. Exclude the current
     # partially elapsed hour, which would overlap the observed accumulation.
@@ -822,8 +794,8 @@ def render_live_header():
     )
     html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
          f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
-         f'<div style="color:#91D9E9;margin-top:10px">Estações Locais</div></div></div>'
-         f'<div class="wx-live-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:12px">{station_cards}</div>'
+         f'<div style="color:#91D9E9;margin-top:10px">Estação Local</div></div></div>'
+         f'<div class="wx-live-grid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px">{l26_card}</div>'
          f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
          f'<div class="wx-section-label">Chuva prevista para o restante do dia</div>'
          f'<div class="wx-future-rain-grid">{future_cells}</div>'
@@ -1015,7 +987,7 @@ def render_model_ranking(data):
 
 def render_comparison(data):
     st.subheader("Comparação diária de chuva")
-    st.caption("Somente a L26 (SIMAGRORS064) define o ranking. A IB (B843/INMET) permanece para consulta independente.")
+    st.caption("A L26 (SIMAGRORS064) é a única estação de referência para o ranking.")
     scores = render_model_ranking(data)
     st.caption("Últimos 30 dias válidos em comum aos quatro modelos: menor MAE (erro absoluto médio); "
                "desempate pelo menor RMSE. Viés positivo = previsão acima da chuva real. "
@@ -1049,8 +1021,6 @@ def render_comparison(data):
     for day, rec in sorted(data.get("days", {}).items(), reverse=True):
         evaluated = accuracy_eligible(day, rec, now)
         day_label = pd.Timestamp(day).strftime("%d/%m/%Y")
-        ib_complete = rec.get("b843_complete") is True
-        coverage = f'{rec.get("b843_hours",0)}/{rec.get("b843_expected",24)} h'
         closed = rec.get("line26_complete") is True
         if evaluated:
             status = "Avaliado · L26" + (" · WRF de arquivo" if rec.get("wrf_archive") else "")
@@ -1069,16 +1039,9 @@ def render_comparison(data):
                 return f'{fmt(value," mm",1)} · {suffix}'
             except (ValueError,TypeError):
                 return fmt(value," mm",1)
-        ib_display = observed(rec.get("b843_mm"),rec.get("b843_through"),ib_complete)
-        if not ib_complete:
-            subtotal = rec.get("b843_partial_mm",rec.get("b843_mm"))
-            if subtotal is not None and pd.notna(subtotal):
-                ib_display = f'{fmt(subtotal," mm",1)} · {coverage} parcial'
-            else:
-                ib_display = f"— · {coverage}"
         l26_display = (f'{fmt(rec.get("line26_closed_mm")," mm",1)} · 24 h'
                        if closed else observed(rec.get("line26_mm"),rec.get("line26_through")))
-        row = {"Dia": day_label, "L26 · Principal": l26_display, "IB · Consulta": ib_display}
+        row = {"Dia": day_label, "L26": l26_display}
         for model,label in RAIN_MODELS:
             predicted = rec.get("forecast",{}).get(model)
             value = fmt(predicted," mm",1)
@@ -1096,7 +1059,6 @@ def render_comparison(data):
     st.caption("L26: fechamento pelas diferenças dos acumuladores mensal e anual da estação, "
                "descontando a chuva do dia em cada leitura. Ambos precisam coincidir; viradas de mês, "
                "reinícios ou divergências ficam pendentes de confirmação histórica. "
-               "IB: consulta independente, nunca entra no cálculo. "
                "Erros com sinal positivo indicam previsão acima da L26. "
                "Uma previsão de arquivo só é aceita com prova de disponibilidade antes do horário de corte.")
 

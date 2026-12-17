@@ -1,7 +1,7 @@
 """Prospective daily rainfall verification against Linha 26 (SIMAGRORS064).
 
 Forecasts are captured before the target day, then frozen. L26 is the only
-scoring reference. B843 stays in the ledger for independent consultation.
+scoring reference and the sole observation source.
 A cross-midnight total is reconciled from the station's own monthly and
 yearly counters, with exact agreement at published precision. A partial
 daily reading or an unverified rollover never enters the ranking.
@@ -46,21 +46,43 @@ def valid(value, maximum=10000):
 
 
 def empty():
-    return {"schema": 2, "station": REFERENCE, "start_date": START_DATE, "days": {}, "pending": {}}
+    return {"schema": 3, "station": REFERENCE, "start_date": START_DATE, "days": {}}
+
+
+def only_line26(data):
+    """Migrate older ledgers, retaining just model forecasts and verified L26 fields.
+
+    Legacy hourly observations, pending hours and recovery metadata are not
+    retained. No former reference-station measurement can become L26 rainfall.
+    """
+    if not isinstance(data, dict) or not isinstance(data.get("days"), dict):
+        return empty()
+    schema = data.get("schema")
+    legacy = schema == 1 and data.get("station") == "B843"
+    if not legacy and not (schema in (2, 3) and data.get("station") == REFERENCE):
+        return empty()
+    result = empty()
+    result["start_date"] = data.get("start_date", START_DATE)
+    if data.get("updated_utc"):
+        result["updated_utc"] = data["updated_utc"]
+    states = data.get("collection_state", {})
+    if isinstance(states, dict) and "L26" in states:
+        result["collection_state"] = {"L26": states["L26"]}
+    forecast_fields = {"issued_utc", "forecast", "previous_model_forecast", "wrf_archive"}
+    for day, record in data["days"].items():
+        if isinstance(record, dict):
+            clean = {k: v for k, v in record.items()
+                     if k in forecast_fields or k.startswith("forecast_source")
+                     or (not legacy and k.startswith("line26_"))}
+            if clean:
+                result["days"][day] = clean
+    return result
 
 
 def load(path=PATH):
-    data = read_json(path)
-    if not isinstance(data.get("days"), dict) or not isinstance(data.get("pending"), dict):
-        return empty()
-    if data.get("schema") == 1 and data.get("station") == "B843":
-        # Preserve all old forecasts, observations and source audit fields.
-        # Old B843 totals do not become closed L26 totals.
-        data.update(schema=2, station=REFERENCE, previous_reference="B843")
-    if data.get("schema") == 2 and data.get("station") == REFERENCE:
-        add_archived_wrf(data, read_json(Path(path).with_name(WRF_ARCHIVE.name)))
-        return data
-    return empty()
+    data = only_line26(read_json(path))
+    add_archived_wrf(data, read_json(Path(path).with_name(WRF_ARCHIVE.name)))
+    return data
 
 
 def add_archived_wrf(data, archive):
@@ -120,58 +142,6 @@ def capture_forecast(data, payload, now):
         return True
     except (KeyError, ValueError, TypeError, OverflowError):
         return False
-
-
-def ingest_b843(data, rows, now):
-    now = utc(now)
-    today = now.tz_convert(TZ).date()
-    yesterday = today - timedelta(days=1)
-    pending = data["pending"]
-    for row in rows:
-        try:
-            stamp = utc(row["timestamp"])
-            rain = row.get("rain_hour_mm")
-            # An observation at 00:00 closes the PREVIOUS local day's last hour.
-            day = (stamp - H).tz_convert(TZ).date().isoformat()
-            if stamp > now or stamp != stamp.floor("h") or day < START_DATE:
-                continue
-            if not yesterday.isoformat() <= day <= today.isoformat() or not valid(rain, 300):
-                continue
-            if data["days"].get(day, {}).get("b843_complete") is True:
-                continue
-            pending.setdefault(day, {})[stamp.isoformat()] = round(float(rain), 3)
-        except (ValueError, TypeError, KeyError):
-            continue
-    for day in (yesterday.isoformat(), today.isoformat()):
-        if day < START_DATE:
-            continue
-        record = data["days"].setdefault(day, {})
-        if record.get("b843_complete") is True:
-            pending.pop(day, None)
-            continue
-        start, end = bounds(day)
-        all_hours = list(pd.date_range(start + H, end, freq="h"))
-        elapsed = [t for t in all_hours if t <= now]
-        known = pending.get(day, {})
-        available = {t: known[t.isoformat()] for t in elapsed
-                     if valid(known.get(t.isoformat()), 300)}
-        latest = max(available, default=None)
-        complete = now >= end and len(available) == len(all_hours)
-        # Partial display requires all elapsed hours up to the last observation.
-        prefix = [t for t in all_hours if latest is not None and t <= latest]
-        total = round(sum(available[t] for t in prefix), 3) if prefix and all(t in available for t in prefix) else None
-        # Show the subtotal of verified hours separately even if an interior
-        # hour is missing. It must never be scored as a complete daily total.
-        partial = round(sum(available.values()), 3) if available else None
-        missing = [t.isoformat() for t in elapsed if t not in available]
-        record.update(b843_mm=total, b843_partial_mm=partial, b843_missing_hours=missing,
-                      b843_complete=complete, b843_hours=len(available),
-                      b843_expected=len(all_hours), b843_through=latest.isoformat() if latest is not None else None)
-        if complete:
-            pending.pop(day, None)
-    for day in list(pending):
-        if day < yesterday.isoformat():
-            del pending[day]
 
 
 def counter_snapshot(reading):
@@ -356,21 +326,17 @@ def ranking(data, now=None):
 
 
 def main():
-    from b843_wis2 import fetch_rows
     from line26_public import fetch_public
     data = load()
     now = pd.Timestamp.now(tz="UTC")
     capture_forecast(data, read_json(Path("data/latest.json")), now)
     first = max(START_DATE, (now.tz_convert(TZ).date()-timedelta(days=1)).isoformat())
-    start, _ = bounds(first)
-    rows, state = fetch_rows(start + H, now)
-    ingest_b843(data, rows, now)
     line26 = fetch_public()
     ingest_line26(data, line26, pd.Timestamp.now(tz="UTC"))
     data["updated_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
-    data["collection_state"] = {"B843": state, "L26": line26.get("state")}
+    data["collection_state"] = {"L26": line26.get("state")}
     write_json(PATH, data)
-    print("B843", state, "observations", len(rows), "Linha 26", line26.get("state"))
+    print("Linha 26", line26.get("state"))
     print("DAILY_RECORDS", {k:v for k,v in data["days"].items() if k >= first})
     print("RANKING", ranking(data))
 

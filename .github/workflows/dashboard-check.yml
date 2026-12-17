@@ -18,8 +18,6 @@ on:
       - collect.py
       - tests/test_rain_model_display.py
       - line26_public.py
-      - b843_wis2.py
-      - tests/test_b843_wis2.py
       - requirements.txt
       - line26_live.py
       - test_line26_live.py
@@ -48,8 +46,8 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Validate Python and theme
         run: |
-          python -m py_compile app.py collect.py engine.py operational.py sky.py line26_live.py line26_public.py local_weather_display.py rain_model_display.py b843_wis2.py rain_accuracy.py ensemble_rain.py wrf_rain.py
-          python -m unittest -v test_local_weather_display.py test_line26_live.py tests/test_rain_model_display.py tests/test_b843_wis2.py tests/test_rain_accuracy.py tests/test_ensemble_rain.py tests/test_operational.py tests/test_sky.py tests/test_wrf_rain.py
+          python -m py_compile app.py collect.py engine.py operational.py sky.py line26_live.py line26_public.py local_weather_display.py rain_model_display.py rain_accuracy.py ensemble_rain.py wrf_rain.py
+          python -m unittest -v test_local_weather_display.py test_line26_live.py tests/test_rain_model_display.py tests/test_rain_accuracy.py tests/test_ensemble_rain.py tests/test_operational.py tests/test_sky.py tests/test_wrf_rain.py
           python -c "import tomllib; tomllib.load(open('.streamlit/config.toml', 'rb'))"
       - name: Install dashboard and browser dependencies
         run: |
@@ -75,26 +73,20 @@ jobs:
           python-version: '3.12'
       - name: Install observation dependencies
         run: python -m pip install -r requirements.txt
-      - name: Verify both actual station observations
+      - name: Verify Linha 26 observation
         run: |
           python -u - <<'PY'
           import json
           import pandas as pd
           from line26_public import fetch_public
-          from b843_wis2 import fetch_b843
           line26 = fetch_public()
-          ib = fetch_b843()
           print("LINHA26:", json.dumps(line26, ensure_ascii=False), flush=True)
-          print("B843:", json.dumps(ib, ensure_ascii=False), flush=True)
           now = pd.Timestamp.now(tz="UTC")
           for name, record, limit, fields in (
               ("Linha 26", line26, 30, ("temperature_c", "relative_humidity_pct", "rain_today_mm")),
-              ("B843", ib, 120, ("temperature_c", "humidity_pct", "rain_hour_mm")),
           ):
               assert record.get("observed_utc"), f"{name}: no timestamp"
               age = (now - pd.Timestamp(record["observed_utc"])).total_seconds() / 60
               assert -5 <= age <= limit, f"{name}: delayed measurement {age:.1f} min"
               assert all(record.get(k) is not None for k in fields), f"{name}: missing measurements"
-          if ib["expected_hours"]:
-              assert ib["rain_today_mm"] is not None and ib["valid_hours"] == ib["expected_hours"], "B843: incomplete local-day rain"
           PY

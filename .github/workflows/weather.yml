@@ -15,15 +15,14 @@ on:
       - 'collect.py'
       - 'rain_accuracy.py'
       - 'line26_public.py'
-      - 'b843_wis2.py'
       - 'tests/**'
       - 'requirements.txt'
   workflow_dispatch:
   schedule:
     # Unified collector: every two hours, away from the top of the hour.
-    # GitHub schedule delivery can be delayed; each run recovers today's and yesterday's B843 hours.
+    # GitHub schedule delivery can be delayed; each run preserves the latest verified Linha 26 reading.
     - cron: '23 */2 * * *'
-    # 23:50 and 00:45 in Brazil: late L26 snapshot and B843 day closure.
+    # 23:50 and 00:45 in Brazil: late L26 snapshot and next-day counter reconciliation.
     - cron: '50 2 * * *'
     - cron: '45 3 * * *'
 
