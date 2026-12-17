@@ -703,10 +703,16 @@ def temperature_class(value):
     return "wx-temp-hot"
 
 
-global_count = (len(set(payload.get("models", [])).intersection(MODELS))
-                if age <= MAX_FORECAST_AGE_H else 0)
-source_html = (f'<span class="wx-count {"wx-sources-ok" if global_count == 3 and age <= MAX_COLLECTION_AGE_H else "wx-sources-partial"}">'
-               f'{global_count}/3 modelos globais: ICON · GFS · ECMWF</span>')
+def model_availability_html(totals, future_hours, age):
+    """Coverage of the same precipitation period shown by the four cards."""
+    total_count = len(RAIN_MODELS)
+    available = [label for model, label in RAIN_MODELS if pd.notna(totals.get(model))]
+    count = len(available)
+    if not future_hours:
+        return '<span class="wx-count">Sem horas completas restantes</span>'
+    state = "wx-sources-ok" if count == total_count and age <= MAX_COLLECTION_AGE_H else "wx-sources-partial"
+    names = f": {escape(' · '.join(available))}" if available else ""
+    return f'<span class="wx-count {state}">{count}/{total_count} modelos disponíveis{names}</span>'
 
 # Local measurements are queried independently of the modeled forecast.
 # WeatherLink access requires station permissions and secrets; never invent a reading.
@@ -815,7 +821,17 @@ def render_live_header():
     wrf_run = wrf_snapshot.get("run_utc")
     if wrf_total is None and future_hours and age <= MAX_FORECAST_AGE_H:
         wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end)
-    wrf_source = f"CPTEC/INPE · rodada {localtime(wrf_run)}" if wrf_run else "CPTEC/INPE · sem dados para toda a janela"
+    future_totals[WRF] = wrf_total
+    source_html = model_availability_html(future_totals, future_hours, age)
+    if not future_hours:
+        wrf_source = "CPTEC/INPE · sem horas completas restantes"
+    elif pd.isna(wrf_total):
+        wrf_source = "CPTEC/INPE · indisponível para toda a janela"
+    elif wrf_run:
+        wrf_source = f"CPTEC/INPE · rodada {localtime(wrf_run)}"
+    else:
+        wrf_source = "CPTEC/INPE · disponível"
+
     future_cells += (
         f'<div class="wx-future-cell wx-model-wrf" title="{escape(wrf_source, quote=True)}">'
         '<small style="color:#c4b5fd;font-weight:700">WRF</small>'
@@ -832,8 +848,8 @@ def render_live_header():
          f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
          f'<div class="wx-section-label">Chuva prevista para o restante do dia</div>'
          f'<div class="wx-future-rain-grid">{future_cells}</div>'
-         f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
-         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · WRF: CPTEC/INPE · — indisponível</div>{warning}</section>')
+         f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões globais coletadas {localtime(generated)} · {source_html}</div>'
+         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · WRF: {escape(wrf_source)}</div>{warning}</section>')
 
 
 
