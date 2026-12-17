@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-17T10:02:16.289507+00:00",
+  "generated_utc": "2026-12-17T10:03:56.410828+00:00",
   "station": "SIMAGRORS064-FETAG-LINHA 26",
   "models": [
     "icon_global",
@@ -10,7 +10,7 @@
   "specialist_usage": {},
   "wrf": {
     "run_utc": "2026-12-17T00:00:00+00:00",
-    "collected_utc": "2026-12-17T10:02:14.618869+00:00",
+    "collected_utc": "2026-12-17T10:03:54.278117+00:00",
     "accumulations": {
       "9": 0.0,
       "17": 0.0,
@@ -16674,7 +16674,7 @@
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-17T10:02:16.727837+00:00",
+    "generated_utc": "2026-12-17T10:03:56.929014+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 9,
