@@ -13,7 +13,7 @@ on:
       - 'wrf_rain.py'
       - 'data/wrf_archive.json'
       - 'collect.py'
-      - 'rain_accuracy.py'
+      - 'line26_accuracy.py'
       - 'line26_public.py'
       - 'tests/**'
       - 'requirements.txt'
@@ -52,7 +52,7 @@ jobs:
           python -m compileall -q engine.py operational.py ensemble_rain.py wrf_rain.py collect.py app.py tests
           python -m unittest discover -s tests -v
       - name: Preserve previous forecast and collect station comparison
-        run: python rain_accuracy.py
+        run: python line26_accuracy.py
       - name: Collect current forecast
         run: python collect.py
       - name: Capture refreshed next-day forecast
@@ -60,7 +60,7 @@ jobs:
           python - <<'PY'
           import pandas as pd
           from collect import read_json, write_json
-          from rain_accuracy import load, capture_forecast, PATH
+          from line26_accuracy import load, capture_forecast, PATH
           data = load()
           capture_forecast(data, read_json("data/latest.json"), pd.Timestamp.now(tz="UTC"))
           write_json(PATH, data)

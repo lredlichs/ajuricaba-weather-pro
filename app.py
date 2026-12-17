@@ -13,7 +13,7 @@ from wrf_rain import WRF, hourly_rain, remaining_rain
 from line26_live import get_recent_observation
 from line26_public import fetch_public
 from local_weather_display import local_observations
-from rain_accuracy import load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
+from line26_accuracy import load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
 # The optional local-temperature adapter must never take down the forecast UI.
 try:

@@ -13,7 +13,7 @@ on:
       - tests/test_ensemble_rain.py
       - tests/test_sky.py
       - sky.py
-      - rain_accuracy.py
+      - line26_accuracy.py
       - tests/test_rain_accuracy.py
       - collect.py
       - tests/test_rain_model_display.py
@@ -46,7 +46,7 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Validate Python and theme
         run: |
-          python -m py_compile app.py collect.py engine.py operational.py sky.py line26_live.py line26_public.py local_weather_display.py rain_model_display.py rain_accuracy.py ensemble_rain.py wrf_rain.py
+          python -m py_compile app.py collect.py engine.py operational.py sky.py line26_live.py line26_public.py local_weather_display.py rain_model_display.py line26_accuracy.py ensemble_rain.py wrf_rain.py
           python -m unittest -v test_local_weather_display.py test_line26_live.py tests/test_rain_model_display.py tests/test_rain_accuracy.py tests/test_ensemble_rain.py tests/test_operational.py tests/test_sky.py tests/test_wrf_rain.py
           python -c "import tomllib; tomllib.load(open('.streamlit/config.toml', 'rb'))"
       - name: Install dashboard and browser dependencies
