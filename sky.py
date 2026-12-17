@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import requests
 from engine import LAT,LON,ELEV,TZ
+from collect import write_json
+from weather_health import periods
 from operational import MODELS
 
 def fetch_sky_model(model):
@@ -105,11 +107,16 @@ def save_snapshot():
     root = Path("data")
     root.mkdir(exist_ok=True)
     valid = int(out["cloud_cover"].notna().sum())
+    start,end = periods(updated)
+    expected = pd.date_range(start, end-pd.Timedelta(hours=1), freq="h").tz_convert(TZ)
+    future = out.reindex(expected)
+    complete_models = len(models) if len(future) and future["families"].eq(len(models)).all() else 0
     diagnostics = {"generated_utc":updated,"models":models,"errors":errors,"valid_hours":valid,
+                   "complete_models":complete_models,
                    "source_hours":out.loc[out["cloud_cover"].notna(),"source"].value_counts().to_dict()}
-    (root/"sky_diagnostics.json").write_text(json.dumps(diagnostics,ensure_ascii=False,indent=2),encoding="utf-8")
+    write_json(root/"sky_diagnostics.json", diagnostics)
     if valid:
-        (root/"sky.json").write_text(json.dumps(result,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+        write_json(root/"sky.json", result)
     print(json.dumps(diagnostics,ensure_ascii=False,indent=2))
 
 

@@ -58,11 +58,12 @@ def local_observations(weatherlink, public, now=None):
         if _today(temperature_sample, now) and _recent(temperature_sample, now, 30):
             a["temperature_c"] = number(direct.get("temperature_c"), -40, 60)
             a["timestamp"] = a["timestamp"] or temperature_sample.isoformat()
+            a["humidity_pct"] = number(direct.get("relative_humidity_pct"), 0, 100)
         if a["rain_today_mm"] is not None or a["temperature_c"] is not None:
             a["state"] = "Medição recente"
     # Public mirror is useful even when its measurement is no longer "live":
     # display today's rain with an explicit late timestamp, never as current.
-    if a["rain_today_mm"] is None or a["temperature_c"] is None:
+    if a["rain_today_mm"] is None or a["temperature_c"] is None or a["humidity_pct"] is None:
         if (visible.get("station_uuid") ==
                 "2fd50acd-d02b-4b69-9214-0fa4de00f703"):
             stamp = utc(visible.get("observed_utc"))

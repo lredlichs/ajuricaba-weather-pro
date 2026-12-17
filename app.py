@@ -7,6 +7,7 @@ from engine import VARIABLES, TZ
 from operational import MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
 from collect import read_json, frame_payload
+from weather_health import age_hours, forecast_checks, core_complete, collection_issues, MAX_COLLECTION_AGE_H, MAX_FORECAST_AGE_H, LABELS
 from sky import collect_sky
 from ensemble_rain import fetch_ensemble, get_probability
 from wrf_rain import WRF, hourly_rain, remaining_rain
@@ -499,6 +500,8 @@ def fmt(x, unit="", dec=0):
 
 def localtime(value):
     try:
+        if value is None or pd.isna(value):
+            return "Indisponível"
         return pd.Timestamp(value).tz_convert(TZ).strftime("%d/%m/%Y às %H:%M")
     except Exception:
         return "Indisponível"
@@ -613,31 +616,41 @@ def live():
 
 
 def usable(payload):
-    return any(pd.notna(r.get("consensus")) for rows in payload.get("forecast", {}).values() for r in rows)
+    return isinstance(payload, dict) and any(
+        pd.notna(r.get("consensus")) for rows in payload.get("forecast", {}).values() for r in rows)
+
+
+def valid_payload(payload, now):
+    return (usable(payload) and payload.get("policy_version") == POLICY_VERSION
+            and age_hours(payload.get("generated_utc"), now) is not None)
 
 
 diag = read_json(DATA / "diagnostics.json")
 payload = read_json(DATA / "latest.json")
 wrf_snapshot = payload.get("wrf", {})
 now = pd.Timestamp.now(tz="UTC")
-if not usable(payload) or payload.get("policy_version") != POLICY_VERSION or now - pd.Timestamp(payload["generated_utc"]) > 8 * H:
+if not valid_payload(payload,now) or age_hours(payload.get("generated_utc"),now) > MAX_COLLECTION_AGE_H:
     with st.spinner("Consultando os modelos meteorológicos..."):
         try:
             fresh = live()
-            if usable(fresh):
-                payload = fresh
+            if valid_payload(fresh, pd.Timestamp.now(tz="UTC")):
+                # Prefer complete global sources. Only use degraded live values
+                # if the prior snapshot is unusable or past the maximum age.
+                old_age = age_hours(payload.get("generated_utc"),now)
+                if core_complete(forecast_checks(fresh, pd.Timestamp.now(tz="UTC"))) or not valid_payload(payload,now) or old_age > MAX_FORECAST_AGE_H:
+                    payload = fresh
         except Exception:
             st.warning("Consulta ao vivo indisponível. Tentando usar a última coleta.")
-if not usable(payload) or payload.get("policy_version") != POLICY_VERSION:
-    st.title("Ajuricaba Weather PRO")
-    st.error("Ainda não há previsões válidas disponíveis.")
-    with st.expander("Diagnóstico"):
-        st.json(diag)
-    st.stop()
+now = pd.Timestamp.now(tz="UTC")
+if not valid_payload(payload,now):
+    st.error("Previsão indisponível. As medições da L26 e o histórico continuam acessíveis.")
+    payload = {"generated_utc":None, "forecast": {}, "comparison": {}, "models": [], "ensemble": {}}
+    wrf_snapshot = {}
 
 now = pd.Timestamp.now(tz="UTC")
-generated = pd.Timestamp(payload["generated_utc"])
-age = (now - generated).total_seconds() / 3600
+generated = pd.Timestamp(payload.get("generated_utc"))
+age = age_hours(payload.get("generated_utc"),now)
+age = age if age is not None else float("inf")
 start = now.ceil("h").tz_convert(TZ)
 f = {v: frame(payload["forecast"].get(v, [])) for v in VARIABLES}
 matrix = {v: frame(payload.get("comparison", {}).get(v, [])) for v in VARIABLES}
@@ -647,10 +660,16 @@ matrix["precipitation"] = matrix["precipitation"].drop(columns=[WRF], errors="ig
 )
 T, W, G = (f[v] for v in ("temperature_2m", "wind_speed_10m", "wind_gusts_10m"))
 
-if age > 12:
-    st.error(f"Coleta desatualizada ({age:.1f} horas). Não utilize como previsão atual.")
-elif age > 8:
-    st.warning("Última coleta há mais de 8 horas.")
+if age > MAX_FORECAST_AGE_H:
+    if np.isfinite(age):
+        st.error(f"Previsão desatualizada ({age:.1f} horas). Valores previstos temporariamente ocultos.")
+    # Keep observations and the independent historical comparison available.
+    for data_frame in (*f.values(), *matrix.values()):
+        data_frame.loc[:,:] = np.nan
+    payload = {**payload, "ensemble": {}, "comparison": {}}
+    wrf_snapshot = {}
+elif age > MAX_COLLECTION_AGE_H:
+    st.warning(f"Última previsão há {age:.1f} horas. Aguardando nova atualização.")
 
 # Visual supplement is deliberately separate from the calibrated meteorological engine.
 sky,sky_models,sky_updated,sky_errors = load_sky(now) if age <= 12 else (pd.DataFrame(index=pd.DatetimeIndex([],tz=TZ)),[],None,{"status":"Previsão principal desatualizada"})
@@ -684,8 +703,9 @@ def temperature_class(value):
     return "wx-temp-hot"
 
 
-global_count = len(set(payload.get("models", [])).intersection(MODELS))
-source_html = (f'<span class="wx-count {"wx-sources-ok" if global_count == 3 and age <= 8 else "wx-sources-partial"}">'
+global_count = (len(set(payload.get("models", [])).intersection(MODELS))
+                if age <= MAX_FORECAST_AGE_H else 0)
+source_html = (f'<span class="wx-count {"wx-sources-ok" if global_count == 3 and age <= MAX_COLLECTION_AGE_H else "wx-sources-partial"}">'
                f'{global_count}/3 modelos globais: ICON · GFS · ECMWF</span>')
 
 # Local measurements are queried independently of the modeled forecast.
@@ -694,12 +714,15 @@ try:
     weatherlink_secrets = st.secrets.get("weatherlink", {})
     line26_api_key = weatherlink_secrets.get("api_key")
     line26_api_secret = weatherlink_secrets.get("api_secret")
+    line26_sensor_lsid = weatherlink_secrets.get("rain_sensor_lsid")
 except Exception:
-    line26_api_key = line26_api_secret = None
+    line26_api_key = line26_api_secret = line26_sensor_lsid = None
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def _line26_cached(api_key, api_secret):
+def _line26_cached(api_key, api_secret, sensor_lsid=None):
+    if sensor_lsid is not None:
+        return get_recent_observation(api_key, api_secret, sensor_lsid=sensor_lsid)
     return get_recent_observation(api_key, api_secret)
 
 
@@ -718,15 +741,14 @@ def station_card(name, timestamp, source, state, temp, rain, humidity, extra="",
         f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">'
         f'<div><small>Chuva acumulada hoje</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
         f'<div><small>Umidade do ar</small><div style="color:#6EE7B7;font-size:1.2rem;font-weight:700">{fmt(humidity,"%",0)}</div></div></div>'
-        f'{extra}</div>'
+        f'<div style="font-size:.72rem;opacity:.8;margin-top:6px">{escape(source)} · {escape(state)}</div>{extra}</div>'
     )
 
 
 # Refresh the live header independently; no historical query or write.
-@st.fragment(run_every="10m")
 def render_live_header():
     public = _line26_public_cached()
-    direct = (_line26_cached(line26_api_key, line26_api_secret)
+    direct = (_line26_cached(line26_api_key, line26_api_secret, line26_sensor_lsid)
               if line26_api_key and line26_api_secret else {})
     now = pd.Timestamp.now(tz="UTC")
     # Keep each observation from one source; avoid mixing different timestamps.
@@ -739,7 +761,14 @@ def render_live_header():
     station = {}
     extra = ""
     if candidates:
-        station = dict(max(candidates, key=lambda row: pd.Timestamp(row["timestamp"])))
+        # Prefer the authorized official source when its complete reading is recent.
+        # Do not merge a stale or missing metric with a different source timestamp.
+        def preference(row):
+            measures = sum(row.get(k) is not None for k in ("temperature_c","humidity_pct","rain_today_mm"))
+            recent = (now-pd.Timestamp(row["timestamp"])).total_seconds() <= 1800
+            return (recent, measures == 3, recent and row.get("source") == "WeatherLink direto",
+                    measures, pd.Timestamp(row["timestamp"]))
+        station = dict(max(candidates, key=preference))
         stamp = pd.Timestamp(station["timestamp"])
         minutes = max(0, int((now - stamp).total_seconds() / 60))
         if minutes > 30:
@@ -784,7 +813,7 @@ def render_live_header():
     )
     wrf_total = future_totals.get(WRF)
     wrf_run = wrf_snapshot.get("run_utc")
-    if wrf_total is None and future_hours:
+    if wrf_total is None and future_hours and age <= MAX_FORECAST_AGE_H:
         wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end)
     wrf_source = f"CPTEC/INPE · rodada {localtime(wrf_run)}" if wrf_run else "CPTEC/INPE · sem dados para toda a janela"
     future_cells += (
@@ -792,6 +821,10 @@ def render_live_header():
         '<small style="color:#c4b5fd;font-weight:700">WRF</small>'
         f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">{fmt(wrf_total, " mm", 1)}</div></div>'
     )
+    failed_sources = [LABELS.get(m,m) for m,c in diag.get("source_checks",{}).items()
+                      if m in LABELS and c.get("state") != "ok"]
+    warning = (f'<div style="color:#ffda92;font-size:.8rem;margin-top:6px">Última consulta parcial: {escape(", ".join(failed_sources))}</div>'
+               if failed_sources else "")
     html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
          f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
          f'<div style="color:#91D9E9;margin-top:10px">Estação Local</div></div></div>'
@@ -800,13 +833,13 @@ def render_live_header():
          f'<div class="wx-section-label">Chuva prevista para o restante do dia</div>'
          f'<div class="wx-future-rain-grid">{future_cells}</div>'
          f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões coletadas {localtime(generated)} · {source_html}</div>'
-         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · WRF: CPTEC/INPE · — indisponível</div></section>')
+         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · WRF: CPTEC/INPE · — indisponível</div>{warning}</section>')
 
 
 
 PERIODS = ["Madrugada","Manhã","Tarde","Noite"]
 SHORT_DAYS = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"]
-days = [start.normalize()+pd.Timedelta(days=i) for i in range(7)]
+days = [now.tz_convert(TZ).normalize()+pd.Timedelta(days=i) for i in range(7)]
 
 
 def day_name(day):
@@ -900,7 +933,7 @@ def rain_day_detail(day):
             f'{individual_rain_cells(parts)}</div>')
     note = ("Hoje: somente horas futuras" if day == now.tz_convert(TZ).normalize()
             else "Dia completo (00h–24h)")
-    probabilities = " · ".join(f'&gt;{mm} mm: <b>{fmt(ensemble_probability(first, mm),"%",0)}</b>'
+    probabilities = " · ".join(f'&gt;{mm} mm: <b>{fmt(ensemble_probability(first, mm) if hours else None,"%",0)}</b>'
                                for mm in (1,10,25,50))
     return (
         '<div class="wx-rain-day-overview"><div class="wx-rain-day-head">'
@@ -917,7 +950,7 @@ def rain_day_detail(day):
 def detailed_day(day):
     """Hourly precipitation is displayed separately for all four models."""
     first = max(day, start)
-    hours = int((day+pd.Timedelta(days=1)-first)/H)
+    hours = max(0, int((day+pd.Timedelta(days=1)-first)/H))
     t = interval(T,first,hours)
     rain = hourly_model_rain(matrix["precipitation"], first, hours)
     wind = interval(W,first,hours)
@@ -1024,6 +1057,8 @@ def render_comparison(data):
         closed = rec.get("line26_complete") is True
         if evaluated:
             status = "Avaliado · L26" + (" · WRF de arquivo" if rec.get("wrf_archive") else "")
+            if rec.get("line26_close",{}).get("method") == "weatherlink-historic-intervals-v1":
+                status += " · Histórico oficial"
         elif closed:
             status = "Sem previsão anterior dos quatro modelos"
         elif pd.Timestamp(day).date() < now.tz_convert(TZ).date():
@@ -1056,12 +1091,54 @@ def render_comparison(data):
         st.dataframe(pd.DataFrame(items), hide_index=True, width="stretch")
     else:
         st.info("Coleta diária iniciada. Os registros reais aparecerão após a primeira execução automática.")
-    st.caption("L26: fechamento pelas diferenças dos acumuladores mensal e anual da estação, "
-               "descontando a chuva do dia em cada leitura. Ambos precisam coincidir; viradas de mês, "
+    st.caption("L26: fechamento pelo histórico oficial autorizado ou pelas diferenças dos acumuladores mensal e anual da estação, "
+               "descontando a chuva do dia em cada leitura. Os dois acumuladores precisam coincidir; viradas de mês, "
                "reinícios ou divergências ficam pendentes de confirmação histórica. "
                "Erros com sinal positivo indicam previsão acima da L26. "
                "Uma previsão de arquivo só é aceita com prova de disponibilidade antes do horário de corte.")
 
+
+def render_system_health(data):
+    with st.expander("Monitoramento das fontes"):
+        sky_diag = read_json(DATA/"sky_diagnostics.json")
+        issues = collection_issues(diag,data,sky_diag,pd.Timestamp.now(tz="UTC"))
+        if issues:
+            st.warning("Atenção: " + " · ".join(issues))
+        else:
+            st.success("Últimas coletas verificadas, sem falhas identificadas.")
+        actual = forecast_checks(payload,pd.Timestamp.now(tz="UTC"))
+        labels = {**LABELS,"cptec_wrf":"WRF","ensemble":"ECMWF ENS"}
+        rows = []
+        for model,label in labels.items():
+            check = actual.get(model,{})
+            metric = check.get("coverage",{}).get("days" if model=="ensemble" else "precipitation",{})
+            source = payload.get("forecast_source",{}).get(model,{})
+            run = (wrf_snapshot.get("run_utc") if model=="cptec_wrf" else source.get("latest_published_run_utc"))
+            stamp = (payload.get("ensemble",{}).get("generated_utc") if model=="ensemble" else
+                     wrf_snapshot.get("collected_utc") if model=="cptec_wrf" else source.get("collected_utc") or payload.get("generated_utc"))
+            rows.append({"Fonte":label, "Cobertura":f'{metric.get("valid",0)}/{metric.get("expected",0)}',
+                         "Dados":"Completo" if check.get("state")=="ok" else "Parcial / indisponível",
+                         "Coleta":localtime(stamp),"Rodada publicada*":localtime(run) if run else "Não informada"})
+        st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+        st.caption("Cobertura em horas de chuva, ou dias para ENS. *Para os modelos globais, a rodada publicada pelo provedor é apenas uma referência: não prova a origem exata de todos os horários. WRF usa a rodada verificada no GRIB2.")
+        if not data.get("station_health",{}).get("archive_authorized"):
+            st.caption("Histórico WeatherLink: acesso oficial não configurado ou não autorizado. Fechamentos sem comprovação permanecem pendentes.")
+        pending = sum(rec.get("line26_complete") is not True for day,rec in data.get("days",{}).items()
+                      if day < pd.Timestamp.now(tz="UTC").tz_convert(TZ).date().isoformat())
+        st.caption(f"Dias históricos pendentes de fechamento: {pending}.")
+
+
+# A fragment timer requests a full app refresh, not merely a station redraw.
+# Skip while an hourly dialog is open, to avoid closing it on the user.
+st.session_state["_wx_rendered_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
+@st.fragment(run_every="10m")
+def refresh_dashboard():
+    if "dia" not in st.query_params:
+        previous = pd.Timestamp(st.session_state["_wx_rendered_utc"])
+        if pd.Timestamp.now(tz="UTC") - previous >= pd.Timedelta(minutes=9):
+            st.rerun(scope="app")
+
+refresh_dashboard()
 
 accuracy_data = load_accuracy()
 tab_home, tab_comparison = st.tabs(["Previsão", "Comparação e ranking"])
@@ -1076,3 +1153,4 @@ with tab_home:
 
 with tab_comparison:
     render_comparison(accuracy_data)
+    render_system_health(accuracy_data)

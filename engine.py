@@ -26,12 +26,22 @@ def fetch_json(url, params=None):
 
 
 def hourly_frame(body, model, fields):
+    if body.get("utc_offset_seconds", 0) != 0:
+        raise ValueError("Horários de previsão fora de UTC")
     h = body['hourly']
+    units = body.get("hourly_units", {})
+    expected = {"temperature_2m":"°C", "precipitation":"mm", "relative_humidity_2m":"%",
+                "wind_speed_10m":"km/h", "wind_gusts_10m":"km/h"}
+    if any(units.get(field, units.get(f"{field}_{model}", expected[field])) != expected[field]
+           for field in fields):
+        raise ValueError("Unidade meteorológica inesperada")
     out = pd.DataFrame(index=pd.DatetimeIndex(pd.to_datetime(h['time'], utc=True), name='time'))
     for field in fields:
         values = h.get(field, h.get(f'{field}_{model}', [None] * len(out)))
         out[field] = pd.to_numeric(pd.Series(values, index=out.index), errors='coerce')
-    return out.sort_index().loc[lambda x: ~x.index.duplicated(keep='last')]
+    if out.index.has_duplicates or out.index.hasnans or not out.index.equals(out.index.floor("h")):
+        raise ValueError("Horários de previsão inválidos ou duplicados")
+    return out.sort_index()
 
 
 def fetch_model(model):

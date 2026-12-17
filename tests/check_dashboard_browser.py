@@ -185,9 +185,10 @@ def check_layout(browser,width,height,label):
         assert "1º · ICON" in comparison and "3º · WRF" in comparison and "4º · ECMWF" in comparison, comparison
         assert page.get_by_text("A L26 (SIMAGRORS064) é a única",exact=False).is_visible()
         assert page.get_by_text("Desempenho em eventos de chuva",exact=True).is_visible()
-        assert "B843" not in page.get_by_role("tabpanel").nth(1).inner_text()
+        assert "B843" not in page.locator('[role="tabpanel"]:visible').inner_text()
         assert page.locator('[data-testid="stDataFrame"]:visible').count()==2
         page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"))
+        assert page.get_by_text("Monitoramento das fontes",exact=True).is_visible()
         page.get_by_role("tab",name="Previsão").click()
         page.locator(".wx-shell").first.wait_for(timeout=20000)
     page.close()

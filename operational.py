@@ -39,6 +39,7 @@ def collect_operational_models():
                 if frame.empty or not frame.notna().any().any():
                     errors[name] = "Sem dados válidos"
                 else:
+                    frame.attrs["collected_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
                     data[name] = frame
                 if warnings:
                     errors[name] = "; ".join(warnings)

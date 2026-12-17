@@ -1,0 +1,24 @@
+name: Weather collection watchdog
+on:
+  workflow_dispatch:
+  schedule:
+    # Independent of the writer workflow; detect missed executions and source failures.
+    - cron: '47 * * * *'
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install minimal monitor dependencies
+        run: python -m pip install pandas==2.3.3 numpy==2.5.5 requests==2.34.2
+      - name: Check source completeness and collection age
+        run: python check_collection.py

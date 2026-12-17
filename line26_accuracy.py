@@ -13,6 +13,8 @@ import pandas as pd
 from collect import read_json, write_json
 from rain_model_display import RAIN_MODELS, complete_totals
 from wrf_rain import WRF
+from line26_archive import METHOD as ARCHIVE_METHOD, validate_proof, fetch_archive, credentials
+from weather_health import station_check
 
 TZ = "America/Sao_Paulo"
 PATH = Path("data/rain_accuracy.json")
@@ -65,6 +67,8 @@ def only_line26(data):
     result["start_date"] = data.get("start_date", START_DATE)
     if data.get("updated_utc"):
         result["updated_utc"] = data["updated_utc"]
+    if isinstance(data.get("station_health"), dict):
+        result["station_health"] = data["station_health"]
     states = data.get("collection_state", {})
     if isinstance(states, dict) and "L26" in states:
         result["collection_state"] = {"L26": states["L26"]}
@@ -79,8 +83,14 @@ def only_line26(data):
     return result
 
 
-def load(path=PATH):
-    data = only_line26(read_json(path))
+def load(path=PATH, strict=False):
+    raw = read_json(path)
+    if strict and Path(path).exists():
+        if (not isinstance(raw,dict) or not isinstance(raw.get("days"),dict)
+                or not ((raw.get("schema") in (2,3) and raw.get("station")==REFERENCE)
+                        or (raw.get("schema")==1 and raw.get("station")=="B843"))):
+            raise ValueError("Histórico inválido: arquivo preservado")
+    data = only_line26(raw)
     add_archived_wrf(data, read_json(Path(path).with_name(WRF_ARCHIVE.name)))
     return data
 
@@ -139,6 +149,15 @@ def capture_forecast(data, payload, now):
                                                            "forecast": record["forecast"]})
         record.pop("wrf_archive", None)
         record.update(issued_utc=issued.isoformat(), forecast=new_forecast)
+        provenance = payload.get("forecast_source")
+        if isinstance(provenance, dict):
+            record["forecast_source"] = provenance
+        else:
+            record.pop("forecast_source", None)
+        if valid(new_forecast.get(WRF)) and isinstance(payload.get("wrf"), dict):
+            record["forecast_source_wrf"] = {k:payload["wrf"].get(k) for k in ("run_utc","collected_utc")}
+        else:
+            record.pop("forecast_source_wrf", None)
         return True
     except (KeyError, ValueError, TypeError, OverflowError):
         return False
@@ -159,9 +178,15 @@ def counter_snapshot(reading):
                 "rain_today_mm": round(daily, 2), "rain_month_mm": round(month, 2),
                 "rain_year_mm": round(year, 2),
                 "source": reading.get("source") or "Estações RS / WeatherLink",
-                "source_url": reading.get("source_url") or reading.get("url") or "https://www.estacoesrs.com/estacoes"}
+                "source_url": reading.get("source_url") or reading.get("url") or
+                 ("https://api.weatherlink.com/v2/current/" + LINE26_UUID if "WeatherLink v2" in str(reading.get("source"))
+                  else "https://www.estacoesrs.com/estacoes")}
     except (KeyError, ValueError, TypeError, OverflowError):
         return None
+
+
+def counter_source(snapshot):
+    return "direct" if "WeatherLink v2" in str(snapshot.get("source")) else "public"
 
 
 def counter_baselines(snapshot):
@@ -181,7 +206,7 @@ def reconciled_total(day, before, after):
     from a numerical weather model.
     """
     a, b = counter_snapshot(before or {}), counter_snapshot(after or {})
-    if a is None or b is None:
+    if a is None or b is None or counter_source(a) != counter_source(b):
         return None
     t0, t1 = utc(a["observed_utc"]).tz_convert(TZ), utc(b["observed_utc"]).tz_convert(TZ)
     if t0.date().isoformat() != day or t1.date() != t0.date() + timedelta(days=1):
@@ -208,6 +233,8 @@ def close_line26(data, day, after, now):
         if old.get("method") != COUNTER_METHOD:
             return False
     before = rec.get("line26_counter_snapshot")
+    if before is not None and counter_source(before) != counter_source(after):
+        return False
     next_day = utc(after["observed_utc"]).tz_convert(TZ).date().isoformat()
     if rec.get("line26_counter_conflict") or data["days"].get(next_day, {}).get("line26_counter_conflict"):
         total = None
@@ -247,6 +274,10 @@ def ingest_line26(data, reading, now):
         previous = record.get("line26_counter_snapshot")
         if snapshot is not None:
             if previous is not None and counter_snapshot(previous) is not None:
+                if counter_source(previous) != counter_source(snapshot):
+                    # Preserve the same-source counter chain; the official archive
+                    # can independently resolve a missing day.
+                    return False
                 # A reset/correction inside one local day makes its baseline suspect.
                 if (counter_baselines(previous) != counter_baselines(snapshot)
                         or snapshot["rain_today_mm"] < previous["rain_today_mm"]):
@@ -272,6 +303,12 @@ def eligible(day, record, now):
         if issued >= start or issued.tz_convert(TZ).date() != (start.tz_convert(TZ).date() - timedelta(days=1)):
             return False
         close = record["line26_close"]
+        if close.get("method") == ARCHIVE_METHOD:
+            total = validate_proof(close,start,end)
+            return (total is not None and total == record.get("line26_closed_mm")
+                    and (not valid(record.get("line26_mm"),1000) or total + 0.11 >= record["line26_mm"])
+                    and set(record.get("forecast", {})) == set(MODELS)
+                    and all(valid(record["forecast"].get(m)) for m in MODELS))
         if (close.get("method") != COUNTER_METHOD or utc(close["start_utc"]) != start
                 or utc(close["end_utc"]) != end or utc(close["after"]["observed_utc"]) > now):
             return False
@@ -325,19 +362,59 @@ def ranking(data, now=None):
     return result
 
 
+def recover_pending(data, now, api_key=None, api_secret=None, sensor_lsid=None):
+    if not api_key or not api_secret:
+        return 0
+    local_today = utc(now).tz_convert(TZ).date().isoformat()
+    pending = [(day, rec) for day, rec in sorted(data["days"].items(), reverse=True)
+               if day < local_today and rec.get("line26_complete") is not True]
+    count = 0
+    # Bound requests; newest pending days first and retry in future runs.
+    for day, rec in pending[:7]:
+        start,end = bounds(day)
+        proof = fetch_archive(start,end,api_key,api_secret,sensor_lsid)
+        total = validate_proof(proof,start,end)
+        if total is None or (valid(rec.get("line26_mm"),1000) and total + 0.11 < rec["line26_mm"]):
+            continue
+        rec.update(line26_complete=True, line26_closed_mm=total, line26_close=proof,
+                   line26_close_state="Fechado pelo histórico oficial WeatherLink")
+        count += 1
+    return count
+
+
 def main():
     from line26_public import fetch_public
-    data = load()
+    from line26_live import get_recent_observation
+    data = load(strict=True)
     now = pd.Timestamp.now(tz="UTC")
     capture_forecast(data, read_json(Path("data/latest.json")), now)
     first = max(START_DATE, (now.tz_convert(TZ).date()-timedelta(days=1)).isoformat())
-    line26 = fetch_public()
-    ingest_line26(data, line26, pd.Timestamp.now(tz="UTC"))
+    key, secret, lsid = credentials()
+    public = fetch_public()
+    direct = get_recent_observation(key, secret, sensor_lsid=lsid) if key and secret else {}
+    now = pd.Timestamp.now(tz="UTC")
+    # Prefer fresh authorized data. Keep counter chains from one source;
+    # public snapshots are the fallback for prior public-counter days.
+    direct_ok = station_check(direct, now)["state"] == "ok"
+    line26 = direct if direct_ok else public
+    current = data["days"].get(now.tz_convert(TZ).date().isoformat(), {}).get("line26_counter_snapshot")
+    if current and counter_source(current) != counter_source(line26):
+        matching = direct if counter_source(current) == "direct" else public
+        if station_check(matching, now)["state"] in ("ok","partial"):
+            line26 = matching
+    accepted = ingest_line26(data, line26, now)
+    recovered = recover_pending(data,now,key,secret,lsid)
     data["updated_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
     data["collection_state"] = {"L26": line26.get("state")}
+    health = station_check(line26, now)
+    health.update({"accepted":accepted, "archive_authorized":bool(key and secret), "recovered_days":recovered})
+    if not accepted:
+        health["state"] = "partial" if health["state"] == "ok" else health["state"]
+    data["station_health"] = health
     write_json(PATH, data)
-    print("Linha 26", line26.get("state"))
-    print("DAILY_RECORDS", {k:v for k,v in data["days"].items() if k >= first})
+    print("Linha 26", line26.get("state"), health)
+    print("DAILY_RECORDS", {k:{k2:v2 for k2,v2 in v.items() if k2 != "line26_close"}
+                            for k,v in data["days"].items() if k >= first})
     print("RANKING", ranking(data))
 
 

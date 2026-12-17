@@ -15,13 +15,17 @@ on:
       - 'collect.py'
       - 'line26_accuracy.py'
       - 'line26_public.py'
+      - 'line26_live.py'
+      - 'line26_archive.py'
+      - 'weather_health.py'
+      - 'source_provenance.py'
+      - 'check_collection.py'
       - 'tests/**'
       - 'requirements.txt'
   workflow_dispatch:
   schedule:
-    # Unified collector: every two hours, away from the top of the hour.
-    # GitHub schedule delivery can be delayed; each run preserves the latest verified Linha 26 reading.
-    - cron: '23 */2 * * *'
+    # Run hourly away from the top of the hour; GitHub can still delay schedules.
+    - cron: '23 * * * *'
     # 23:50 and 00:45 in Brazil: late L26 snapshot and next-day counter reconciliation.
     - cron: '50 2 * * *'
     - cron: '45 3 * * *'
@@ -48,26 +52,37 @@ jobs:
       - name: Install
         run: python -m pip install -r requirements.txt
       - name: Check Python
+        id: precheck
         run: |
           python -m compileall -q engine.py operational.py ensemble_rain.py wrf_rain.py collect.py app.py tests
           python -m unittest discover -s tests -v
+          python -m unittest -v test_line26_live.py test_local_weather_display.py
       - name: Preserve previous forecast and collect station comparison
+        id: station
+        env:
+          WEATHERLINK_API_KEY: ${{ secrets.WEATHERLINK_API_KEY }}
+          WEATHERLINK_API_SECRET: ${{ secrets.WEATHERLINK_API_SECRET }}
+          WEATHERLINK_RAIN_SENSOR_LSID: ${{ vars.WEATHERLINK_RAIN_SENSOR_LSID }}
         run: python line26_accuracy.py
       - name: Collect current forecast
+        if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
         run: python collect.py
       - name: Capture refreshed next-day forecast
+        if: ${{ !cancelled() && steps.precheck.outcome == 'success' && steps.station.outcome == 'success' }}
         run: |
           python - <<'PY'
           import pandas as pd
           from collect import read_json, write_json
           from line26_accuracy import load, capture_forecast, PATH
-          data = load()
+          data = load(strict=True)
           capture_forecast(data, read_json("data/latest.json"), pd.Timestamp.now(tz="UTC"))
           write_json(PATH, data)
           PY
       - name: Collect complementary cloud cover
+        if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
         run: python sky.py
       - name: Save current forecast and daily comparison
+        if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -77,6 +92,9 @@ jobs:
             git pull --rebase origin main
             git push origin main
           fi
+      - name: Verify collected sources and flag failures
+        if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
+        run: python check_collection.py
       - name: Upload diagnostic artifacts
         if: always()
         uses: actions/upload-artifact@v4

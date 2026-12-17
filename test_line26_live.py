@@ -7,7 +7,7 @@ NOW = pd.Timestamp("2026-12-12T23:00:00Z")
 
 
 def payload(ts, **values):
-    return {"sensors": [{"lsid": 123, "data": [{"ts": int(pd.Timestamp(ts).timestamp()), **values}]}]}
+    return {"sensors": [{"lsid": 123, "data_structure_type": 10, "data": [{"ts": int(pd.Timestamp(ts).timestamp()), **values}]}]}
 
 
 class Linha26Tests(unittest.TestCase):
