@@ -1,9 +1,9 @@
 {
-  "generated_utc": "2026-12-18T08:34:26.690348+00:00",
+  "generated_utc": "2026-12-18T10:05:22.418270+00:00",
   "models": [
-    "ncep_gfs_global",
+    "icon_global",
     "ecmwf_ifs",
-    "icon_global"
+    "ncep_gfs_global"
   ],
   "errors": {},
   "rows": [

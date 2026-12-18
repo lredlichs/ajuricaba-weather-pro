@@ -1,12 +1,14 @@
 {
-  "generated_utc": "2026-12-18T08:54:07.934761+00:00",
-  "models": [],
-  "errors": {
-    "icon_global": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)",
-    "ncep_gfs_global": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)",
-    "ecmwf_ifs": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)"
-  },
-  "valid_hours": 0,
-  "complete_models": 0,
-  "source_hours": {}
+  "generated_utc": "2026-12-18T10:05:22.418270+00:00",
+  "models": [
+    "icon_global",
+    "ecmwf_ifs",
+    "ncep_gfs_global"
+  ],
+  "errors": {},
+  "valid_hours": 192,
+  "complete_models": 3,
+  "source_hours": {
+    "Consenso multimodelos": 192
+  }
 }
