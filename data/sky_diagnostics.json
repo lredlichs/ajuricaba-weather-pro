@@ -1,14 +1,16 @@
 {
-  "generated_utc": "2026-12-18T20:40:22.219028+00:00",
+  "generated_utc": "2026-12-19T00:45:59.634350+00:00",
   "models": [
-    "ncep_gfs_global",
-    "ecmwf_ifs",
-    "icon_global"
+    "icon_global",
+    "ecmwf_ifs"
   ],
-  "errors": {},
+  "errors": {
+    "ncep_gfs_global": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)"
+  },
   "valid_hours": 192,
-  "complete_models": 3,
+  "complete_models": 2,
   "source_hours": {
-    "Consenso multimodelos": 192
+    "Consenso multimodelos": 169,
+    "ECMWF IFS 9 km (fonte única)": 23
   }
 }
