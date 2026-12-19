@@ -1,13 +1,13 @@
 {
-  "generated_utc": "2026-12-19T06:36:28.070803+00:00",
+  "generated_utc": "2026-12-19T08:43:00.487742+00:00",
   "models": [
     "ncep_gfs_global",
-    "ecmwf_ifs",
-    "icon_global"
+    "icon_global",
+    "ecmwf_ifs"
   ],
   "errors": {},
   "valid_hours": 192,
-  "complete_models": 0,
+  "complete_models": 3,
   "source_hours": {
     "Consenso multimodelos": 192
   }
