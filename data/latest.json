@@ -1,16 +1,16 @@
 {
-  "generated_utc": "2026-12-19T08:42:58.875013+00:00",
+  "generated_utc": "2026-12-19T09:40:20.363242+00:00",
   "station": "SIMAGRORS064-FETAG-LINHA 26",
   "models": [
-    "ncep_gfs_global",
+    "ecmwf_ifs",
     "icon_global",
-    "ecmwf_ifs"
+    "ncep_gfs_global"
   ],
   "policy_version": "v5-icon-gfs-ecmwf",
   "specialist_usage": {},
   "wrf": {
     "run_utc": "2026-12-19T00:00:00+00:00",
-    "collected_utc": "2026-12-19T08:42:50.791744+00:00",
+    "collected_utc": "2026-12-19T09:40:18.103756+00:00",
     "accumulations": {
       "9": 13.628,
       "17": 14.780000000000001,
@@ -179,18 +179,6 @@
   },
   "forecast": {
     "temperature_2m": [
-      {
-        "time": "2026-12-19T09:00:00+00:00",
-        "consensus": 20.7,
-        "minimum": 19.3,
-        "maximum": 22.5,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
       {
         "time": "2026-12-19T10:00:00+00:00",
         "consensus": 21.36666667,
@@ -2378,18 +2366,6 @@
     ],
     "precipitation": [
       {
-        "time": "2026-12-19T09:00:00+00:00",
-        "consensus": 0.4,
-        "minimum": 0.0,
-        "maximum": 0.8,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
-      {
         "time": "2026-12-19T10:00:00+00:00",
         "consensus": 0.56666667,
         "minimum": 0.0,
@@ -4575,18 +4551,6 @@
       }
     ],
     "relative_humidity_2m": [
-      {
-        "time": "2026-12-19T09:00:00+00:00",
-        "consensus": 92.33333333,
-        "minimum": 91.0,
-        "maximum": 94.0,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
       {
         "time": "2026-12-19T10:00:00+00:00",
         "consensus": 92.66666667,
@@ -6774,18 +6738,6 @@
     ],
     "wind_speed_10m": [
       {
-        "time": "2026-12-19T09:00:00+00:00",
-        "consensus": 3.66666667,
-        "minimum": 3.1,
-        "maximum": 4.4,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
-      {
         "time": "2026-12-19T10:00:00+00:00",
         "consensus": 4.53333333,
         "minimum": 2.4,
@@ -8971,18 +8923,6 @@
       }
     ],
     "wind_gusts_10m": [
-      {
-        "time": "2026-12-19T09:00:00+00:00",
-        "consensus": 10.33333333,
-        "minimum": 4.7,
-        "maximum": 13.7,
-        "models": 3,
-        "families": 3,
-        "status": "Média de ICON, GFS e ECMWF",
-        "rain_probability": null,
-        "calibration_lead": null,
-        "specialist": ""
-      },
       {
         "time": "2026-12-19T10:00:00+00:00",
         "consensus": 9.36666667,
@@ -11172,12 +11112,6 @@
   "comparison": {
     "temperature_2m": [
       {
-        "time": "2026-12-19T09:00:00+00:00",
-        "icon_global": 22.5,
-        "ncep_gfs_global": 19.3,
-        "ecmwf_ifs": 20.3
-      },
-      {
         "time": "2026-12-19T10:00:00+00:00",
         "icon_global": 22.9,
         "ncep_gfs_global": 20.5,
@@ -12271,13 +12205,6 @@
       }
     ],
     "precipitation": [
-      {
-        "time": "2026-12-19T09:00:00+00:00",
-        "icon_global": 0.4,
-        "ncep_gfs_global": 0.0,
-        "ecmwf_ifs": 0.8,
-        "cptec_wrf": null
-      },
       {
         "time": "2026-12-19T10:00:00+00:00",
         "icon_global": 0.1,
@@ -13555,12 +13482,6 @@
     ],
     "relative_humidity_2m": [
       {
-        "time": "2026-12-19T09:00:00+00:00",
-        "icon_global": 91.0,
-        "ncep_gfs_global": 94,
-        "ecmwf_ifs": 92
-      },
-      {
         "time": "2026-12-19T10:00:00+00:00",
         "icon_global": 93.0,
         "ncep_gfs_global": 90,
@@ -14654,12 +14575,6 @@
       }
     ],
     "wind_speed_10m": [
-      {
-        "time": "2026-12-19T09:00:00+00:00",
-        "icon_global": 3.5,
-        "ncep_gfs_global": 4.4,
-        "ecmwf_ifs": 3.1
-      },
       {
         "time": "2026-12-19T10:00:00+00:00",
         "icon_global": 2.4,
@@ -15755,12 +15670,6 @@
     ],
     "wind_gusts_10m": [
       {
-        "time": "2026-12-19T09:00:00+00:00",
-        "icon_global": 12.6,
-        "ncep_gfs_global": 4.7,
-        "ecmwf_ifs": 13.7
-      },
-      {
         "time": "2026-12-19T10:00:00+00:00",
         "icon_global": 12.2,
         "ncep_gfs_global": 4.7,
@@ -16855,20 +16764,6 @@
     ]
   },
   "forecast_source": {
-    "ncep_gfs_global": {
-      "state": "reported",
-      "latest_published_run_utc": "2026-12-19T00:00:00+00:00",
-      "latest_published_available_utc": "2026-12-19T05:43:11+00:00",
-      "update_interval_seconds": 21600,
-      "exact_forecast_run_verified": false,
-      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
-      "collected_utc": "2026-12-19T08:42:50.787190+00:00"
-    },
-    "icon_global": {
-      "state": "unavailable",
-      "metadata_url": "https://api.open-meteo.com/data/dwd_icon_global/static/meta.json",
-      "collected_utc": "2026-12-19T08:42:50.787430+00:00"
-    },
     "ecmwf_ifs": {
       "state": "reported",
       "latest_published_run_utc": "2026-12-19T00:00:00+00:00",
@@ -16876,12 +16771,26 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
-      "collected_utc": "2026-12-19T08:42:50.787617+00:00"
+      "collected_utc": "2026-12-19T09:40:18.094823+00:00"
+    },
+    "icon_global": {
+      "state": "unavailable",
+      "metadata_url": "https://api.open-meteo.com/data/dwd_icon_global/static/meta.json",
+      "collected_utc": "2026-12-19T09:40:18.095197+00:00"
+    },
+    "ncep_gfs_global": {
+      "state": "reported",
+      "latest_published_run_utc": "2026-12-19T00:00:00+00:00",
+      "latest_published_available_utc": "2026-12-19T05:43:11+00:00",
+      "update_interval_seconds": 21600,
+      "exact_forecast_run_verified": false,
+      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+      "collected_utc": "2026-12-19T09:40:18.097483+00:00"
     }
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-19T08:42:59.314854+00:00",
+    "generated_utc": "2026-12-19T09:40:20.945148+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 22,
@@ -16889,15 +16798,6 @@
       "negative_tolerance_mm": 0.1
     },
     "windows": {
-      "2026-12-19T09:00:00+00:00": {
-        "members": 51,
-        "above": {
-          "1": 51,
-          "10": 24,
-          "25": 11,
-          "50": 1
-        }
-      },
       "2026-12-19T10:00:00+00:00": {
         "members": 51,
         "above": {
