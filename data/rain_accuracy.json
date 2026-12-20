@@ -376,7 +376,7 @@
         },
         "after": {
           "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-          "observed_utc": "2026-12-20T09:44:00+00:00",
+          "observed_utc": "2026-12-20T15:20:00+00:00",
           "rain_today_mm": 0.0,
           "rain_month_mm": 211.4,
           "rain_year_mm": 2379.6,
@@ -424,7 +424,7 @@
       },
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-        "observed_utc": "2026-12-20T09:44:00+00:00",
+        "observed_utc": "2026-12-20T15:20:00+00:00",
         "rain_today_mm": 0.0,
         "rain_month_mm": 211.4,
         "rain_year_mm": 2379.6,
@@ -432,53 +432,53 @@
         "source_url": "https://www.estacoesrs.com/estacoes"
       },
       "line26_mm": 0.0,
-      "line26_through": "2026-12-20T09:44:00+00:00"
+      "line26_through": "2026-12-20T15:20:00+00:00"
     },
     "2026-12-21": {
-      "issued_utc": "2026-12-20T09:46:27.606722+00:00",
+      "issued_utc": "2026-12-20T15:22:33.694427+00:00",
       "forecast": {
-        "icon_global": 0.0,
-        "ncep_gfs_global": 3.8,
-        "ecmwf_ifs": 0.5,
+        "icon_global": 0.2,
+        "ncep_gfs_global": 1.8,
+        "ecmwf_ifs": 1.0,
         "cptec_wrf": 0.524
       },
       "forecast_source": {
-        "ncep_gfs_global": {
-          "state": "reported",
-          "latest_published_run_utc": "2026-12-20T00:00:00+00:00",
-          "latest_published_available_utc": "2026-12-20T05:31:46+00:00",
-          "update_interval_seconds": 21600,
-          "exact_forecast_run_verified": false,
-          "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
-          "collected_utc": "2026-12-20T09:46:25.363387+00:00"
-        },
         "icon_global": {
           "state": "unavailable",
           "metadata_url": "https://api.open-meteo.com/data/dwd_icon_global/static/meta.json",
-          "collected_utc": "2026-12-20T09:46:25.370296+00:00"
+          "collected_utc": "2026-12-20T15:22:32.223559+00:00"
+        },
+        "ncep_gfs_global": {
+          "state": "reported",
+          "latest_published_run_utc": "2026-12-20T06:00:00+00:00",
+          "latest_published_available_utc": "2026-12-20T11:43:52+00:00",
+          "update_interval_seconds": 21600,
+          "exact_forecast_run_verified": false,
+          "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+          "collected_utc": "2026-12-20T15:22:32.229714+00:00"
         },
         "ecmwf_ifs": {
           "state": "reported",
-          "latest_published_run_utc": "2026-12-20T00:00:00+00:00",
-          "latest_published_available_utc": "2026-12-20T07:13:56+00:00",
+          "latest_published_run_utc": "2026-12-20T06:00:00+00:00",
+          "latest_published_available_utc": "2026-12-20T12:08:18+00:00",
           "update_interval_seconds": 21600,
           "exact_forecast_run_verified": false,
           "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
-          "collected_utc": "2026-12-20T09:46:25.370627+00:00"
+          "collected_utc": "2026-12-20T15:22:32.229909+00:00"
         }
       },
       "forecast_source_wrf": {
         "run_utc": "2026-12-20T00:00:00+00:00",
-        "collected_utc": "2026-12-20T09:46:25.376869+00:00"
+        "collected_utc": "2026-12-20T15:22:32.233940+00:00"
       }
     }
   },
-  "updated_utc": "2026-12-20T09:46:24.665665+00:00",
+  "updated_utc": "2026-12-20T15:22:31.719151+00:00",
   "station_health": {
     "state": "ok",
-    "observed_utc": "2026-12-20T09:44:00+00:00",
+    "observed_utc": "2026-12-20T15:20:00+00:00",
     "source": "Estações RS (republicação WeatherLink)",
-    "age_minutes": 2.4,
+    "age_minutes": 2.5,
     "counters_valid": true,
     "accepted": true,
     "archive_authorized": false,
