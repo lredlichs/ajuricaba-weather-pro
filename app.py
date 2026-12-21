@@ -483,6 +483,41 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#d7e5f2!important}
 .wx-rain-model-line{padding:5px 6px}
 .wx-ens-prob{background:#392c5a;border-radius:7px;line-height:1.35;white-space:normal;text-align:center}
 .wx-model-ranking{margin-top:12px;background:#15283c!important}
+/* Comparison tab only: model identity, clear sample and responsive tables. */
+.wx-compare-summary,.wx-rank-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.wx-compare-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin:6px 0 10px}
+.wx-compare-stat,.wx-rank-tile{box-sizing:border-box;min-width:0;background:#172d41;border:1px solid #395772;border-radius:12px;padding:12px 14px;color:#f0f7fe}
+.wx-compare-stat>small,.wx-rank-tile small{display:block;color:#c8d8e8;font-size:.77rem;line-height:1.35}
+.wx-compare-stat>strong{display:block;font-size:1.38rem;line-height:1.35;color:#b9e9ff;font-variant-numeric:tabular-nums}
+.wx-rank-grid{margin:8px 0 5px;background:transparent!important}
+.wx-rank-tile{border-top:3px solid var(--model);background:linear-gradient(145deg,#1c364c,#16283a)}
+.wx-rank-tile.wx-leading{background:linear-gradient(145deg,#1e3d45,#163343);border-color:#76d5b7}
+.wx-rank-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.wx-rank-name{font-weight:750;font-size:1rem;color:var(--model)}
+.wx-rank-place{color:#c9d9e9;font-weight:700;font-size:.76rem}
+.wx-rank-big{display:block;font-size:clamp(1.35rem,2.6vw,1.9rem);font-weight:800;color:#f1f8ff;line-height:1.25;font-variant-numeric:tabular-nums;margin-top:10px}
+.wx-rank-total{border-top:1px solid #ffffff26;margin-top:11px;padding-top:8px;font-size:.76rem;color:#d4e2ed}
+.wx-rank-total strong{display:block;font-size:1.03rem;color:#f1f8ff;margin-top:2px}
+.wx-compare-note{color:#c3d5e6;font-size:.77rem;line-height:1.4;margin:5px 0}
+.wx-compare-scroll{overflow-x:auto;max-width:100%;border:1px solid #38536b;border-radius:10px;background:#142539}
+.wx-compare-table{width:100%;min-width:700px;border-collapse:collapse;color:#e9f3fd;font-size:.83rem;line-height:1.4;font-variant-numeric:tabular-nums;margin:0!important}
+.wx-compare-table th{background:#233a50;color:#dceafa;text-align:left;font-weight:650;white-space:nowrap}
+.wx-compare-table th,.wx-compare-table td{padding:9px 12px;border-bottom:1px solid #ffffff15;border-right:0}
+.wx-compare-table tr:last-child td{border-bottom:0}
+.wx-compare-table tbody tr:nth-child(even){background:#ffffff04}
+.wx-compare-table tbody tr:hover{background:#214059}
+.wx-compare-table .wx-actual{color:#e5f8ff;font-weight:750}
+.wx-compare-table .wx-best{background:#40bd8520;color:#a1e9c6}
+.wx-compare-table .wx-miss{color:#ffb4a4}.wx-compare-table .wx-alarm{color:#ffda92}.wx-compare-table .wx-hit{color:#99e8c3}
+.wx-compare-table .wx-model-id{font-weight:750;color:var(--model)}
+.wx-compare-table .wx-cell-sub{display:block;font-size:.73rem;font-weight:400;color:#b8c9d9;white-space:nowrap}
+.wx-compare-table .wx-cell-sub.wx-hit{color:#a1e9c6}
+.wx-compare-table .wx-date-today{background:#64c7e914;box-shadow:inset 3px 0 #7dddf6}
+.wx-status-pill{display:inline-block;padding:3px 7px;border-radius:6px;font-size:.73rem;line-height:1.35;white-space:normal;background:#526c8526;color:#d0e1ef}
+.wx-status-done{color:#a1e9c6;background:#3aaf7620}.wx-status-today{color:#a4e6ff;background:#4b9ed128}.wx-status-pending{color:#ffda92;background:#af813025}
+@media(max-width:850px){.wx-rank-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.wx-compare-stat,.wx-rank-tile{padding:10px}}
+@media(max-width:420px){.wx-compare-summary{grid-template-columns:1fr;gap:5px}.wx-compare-stat{display:flex;align-items:center;justify-content:space-between;gap:8px}.wx-compare-stat>strong{font-size:1.1rem}.wx-rank-tile{padding:8px}.wx-rank-name{font-size:.88rem}.wx-compare-table th,.wx-compare-table td{padding:7px 9px}}
+
 .wx-rank-card{min-width:0;padding:9px;border-radius:9px;background:#20364a;border-top:2px solid #7894b0}
 .wx-rank-1{border-top-color:#ffd475;background:#3b342b}
 .wx-rank-2{border-top-color:#b4c7df}
@@ -1014,106 +1049,218 @@ def show_hourly_dialog(day):
 
 
 
-def render_model_ranking(data):
-    scores = accuracy_ranking(data)
+# Model colors match the forecast page. The L26 is the observed reference.
+RANK_COLORS = {"ICON":"#91dcff", "GFS":"#ffda92", "ECMWF":"#99e8c3", "WRF":"#ddc5ff"}
+RANK_CHART_COLORS = ["#f1f7ff"] + [RANK_COLORS[label] for _, label in RAIN_MODELS]
+
+
+def comparison_sample(data, now, scores):
+    # Use exactly the days and cutoff used by the official ranking function.
     if not scores:
-        html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26</strong>'
-             '<div style="font-size:.85rem;margin-top:6px">ICON · GFS · ECMWF · WRF — aguardando um dia fechado da L26 com as quatro previsões anteriores.</div></section>')
         return []
-    cells = "".join(
-        f'<div class="wx-rank-card wx-rank-{s["rank"]}"><small>{s["rank"]}º · {s["label"]}</small>'
-        f'<div class="wx-rank-value">{fmt(s["mae"]," mm",1)}</div><small>Erro médio</small>'
-        f'<div class="wx-rank-detail">RMSE {fmt(s["rmse"]," mm",1)} · viés {fmt(s["bias"]," mm",1)}</div></div>'
-        for s in scores)
+    return sorted((day, rec) for day, rec in data.get("days", {}).items()
+                  if accuracy_eligible(day, rec, now))[-scores[0]["days"]:]
+
+
+def signed_mm(value, dec=2):
+    if value is None or pd.isna(value):
+        return "—"
+    value = round(float(value),dec)
+    return ("+" if value > 0 else "") + fmt(value, " mm", dec)
+
+
+def render_model_ranking(data, now):
+    scores = accuracy_ranking(data, now)
+    sample = comparison_sample(data, now, scores)
+    if not scores:
+        st.info("Aguardando dias fechados da L26 com as quatro previsões emitidas no dia anterior.")
+        return scores, sample
     n = scores[0]["days"]
-    note = " · amostra preliminar" if n < 30 else ""
-    html('<section class="wx-model-ranking" style="box-sizing:border-box;min-width:0;background:#142c40;color:#e8eef5;border:1px solid #36566b;border-radius:14px;padding:10px 16px"><strong>Ranking de chuva · L26</strong>'
-         '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px">'
-         f'{cells}</div><div style="font-size:.75rem;margin-top:8px">Menor erro médio absoluto · '
-         f'{n}/30 dias válidos{note} · previsões do dia anterior</div></section>')
-    return scores
+    real = sum(rec["line26_closed_mm"] for _, rec in sample)
+    wet = scores[0]["wet_days"]
+    first, last = [pd.Timestamp(x).strftime("%d/%m/%Y") for x in (sample[0][0],sample[-1][0])]
+    html('<div class="wx-compare-summary">'
+         f'<div class="wx-compare-stat"><small>Dias avaliados</small><strong>{n} / 30</strong></div>'
+         f'<div class="wx-compare-stat"><small>Chuva real · L26</small><strong>{fmt(real," mm",1)}</strong></div>'
+         f'<div class="wx-compare-stat"><small>Dias com chuva ≥ 1 mm</small><strong>{wet} de {n}</strong></div></div>'
+         f'<div class="wx-compare-note">Período: {first} a {last} · apenas dias válidos em comum aos quatro modelos.</div>')
+    if n < 30:
+        st.warning(f"Ranking preliminar: {n} dias avaliados, incluindo {wet} com chuva de pelo menos 1 mm. Não há base suficiente para escolher um modelo definitivo.")
+    st.markdown("#### Ranking por precisão do volume")
+    st.caption("Erro médio absoluto por dia — quanto menor, melhor.")
+    cards = []
+    for s in scores:
+        label = s["label"]
+        total = sum(rec["forecast"][s["model"]] for _, rec in sample)
+        place = f'{s["rank"]}º lugar'
+        leader = " wx-leading" if s["rank"] == 1 else ""
+        cards.append(
+            f'<article class="wx-rank-tile{leader}" style="--model:{RANK_COLORS[label]}">'
+            f'<div class="wx-rank-topline"><span class="wx-rank-name">{label}</span><span class="wx-rank-place">{place}</span></div>'
+            f'<span class="wx-rank-big">{fmt(s["mae"]," mm",2)}</span><small>Erro médio por dia</small>'
+            f'<div class="wx-rank-total">Chuva prevista no período<strong>{fmt(total," mm",2)}</strong></div></article>')
+    html('<section class="wx-model-ranking wx-rank-grid" aria-label="Ranking de chuva por erro absoluto médio">'
+         + "".join(cards) + '</section>')
+    return scores, sample
 
 
-def render_comparison(data):
-    st.subheader("Comparação diária de chuva")
-    st.caption("A L26 (SIMAGRORS064) é a única estação de referência para o ranking.")
-    scores = render_model_ranking(data)
-    st.caption("Últimos 30 dias válidos em comum aos quatro modelos: menor MAE (erro absoluto médio); "
-               "desempate pelo menor RMSE. Viés positivo = previsão acima da chuva real. "
-               "A avaliação é preliminar até atingir 30 dias válidos.")
-    if scores:
-        st.markdown("**Desempenho em eventos de chuva**")
-        metrics = []
-        for s in scores:
-            row = {"Modelo": s["label"], "MAE (dias chuvosos)": fmt(s["wet_mae"]," mm",1),
-                   "Dias ≥1 mm": s["wet_days"]}
-            for threshold in (1,10,25,50):
-                event = s["events"][str(threshold)]
-                csi = event["csi"]
-                row[f"CSI ≥{threshold} mm"] = "—" if csi is None else fmt(csi*100,"%",0)
-            metrics.append(row)
-        st.dataframe(pd.DataFrame(metrics),hide_index=True,width="stretch")
-        st.caption("CSI = acertos / (acertos + alarmes falsos + eventos perdidos); "
-                   "100% é ideal. Dias secos corretamente previstos não inflacionam esse índice. "
-                   "— indica que não houve eventos observados nem previstos no limiar. "
-                   "MAE chuvoso considera dias observados ≥1 mm.")
-    now = pd.Timestamp.now(tz="UTC")
-    if data.get("updated_utc"):
-        try:
-            stamp = pd.Timestamp(data["updated_utc"])
-            st.caption(f"Última coleta da aba 2: {stamp.tz_convert(TZ):%d/%m %H:%M} (horário local).")
-            if now-stamp > 4*H:
-                st.warning("Coleta comparativa atrasada; medições parciais não são totais fechados.")
-        except (ValueError, TypeError):
-            pass
-    items = []
+def render_occurrence(scores):
+    st.markdown("#### Acerto de ocorrência de chuva")
+    threshold = st.radio("Considerar chuva a partir de", [1,10,25,50], horizontal=True,
+                         format_func=lambda amount: f"{amount} mm", key="rank_event_threshold")
+    events = [(s, s["events"][str(threshold)]) for s in scores]
+    observed_count = events[0][1]["observed_events"]
+    st.caption(f"{observed_count} de {scores[0]['days']} dias observados atingiram {threshold} mm. O índice não premia dias secos corretamente previstos.")
+    valid_scores = [e["csi"] for _,e in events if e["csi"] is not None]
+    top = max(valid_scores, default=None)
+    rows = []
+    for s,e in events:
+        right_dry = s["days"] - e["hits"] - e["false_alarms"] - e["misses"]
+        csi = "—" if e["csi"] is None else fmt(e["csi"]*100,"%",1)
+        best = "wx-best" if observed_count and top is not None and top > 0 and e["csi"] == top else ""
+        rows.append(f'<tr><td class="wx-model-id" style="--model:{RANK_COLORS[s["label"]]}">{s["label"]}</td>'
+                    f'<td class="{best}"><strong>{csi}</strong></td>'
+                    f'<td class="wx-hit">{e["hits"]}</td><td class="wx-alarm">{e["false_alarms"]}</td>'
+                    f'<td class="wx-miss">{e["misses"]}</td><td>{right_dry}</td></tr>')
+    html('<div class="wx-compare-scroll"><table class="wx-compare-table" aria-label="Acerto de ocorrência de chuva">'
+         '<thead><tr><th>Modelo</th><th>Índice CSI ↑</th><th>Chuva acertada</th><th>Alarmes falsos</th>'
+         '<th>Chuvas não previstas</th><th>Dias secos certos</th></tr></thead><tbody>'+"".join(rows)+'</tbody></table></div>')
+    if not observed_count:
+        st.caption("Nenhuma ocorrência observada nesse limiar. Ainda não é possível avaliar a capacidade de detectar esse tipo de chuva.")
+
+
+def render_comparison_chart(sample):
+    st.markdown("#### Chuva prevista × chuva real")
+    shown = sample[-14:]
+    if len(shown) < len(sample):
+        st.caption("Últimos 14 dias válidos da amostra. O ranking mantém todos os dias válidos da janela.")
+    chart = pd.DataFrame([{"Dia":pd.Timestamp(day).strftime("%d/%m"), "L26":rec["line26_closed_mm"],
+                           **{label:rec["forecast"][model] for model,label in RAIN_MODELS}} for day,rec in shown])
+    st.bar_chart(chart, x="Dia", y=["L26"]+[label for _,label in RAIN_MODELS],
+                 color=RANK_CHART_COLORS, stack=False, sort=False, y_label="Chuva (mm)",
+                 x_label="Dia", height=290, width="stretch")
+
+
+def render_volume_details(scores):
+    st.markdown("#### Intensidade e tendência dos modelos")
+    wet_scores = [s["wet_mae"] for s in scores if s["wet_mae"] is not None]
+    best_wet = min(wet_scores,default=None)
+    rows = []
+    for s in scores:
+        wet_best = "wx-best" if best_wet is not None and s["wet_mae"] == best_wet else ""
+        bias = s["bias"]
+        bias_text = "Acima da chuva real" if round(bias,2)>0 else "Abaixo da chuva real" if round(bias,2)<0 else "Sem tendência média"
+        rows.append(f'<tr><td class="wx-model-id" style="--model:{RANK_COLORS[s["label"]]}">{s["label"]}</td>'
+                    f'<td class="{wet_best}">{fmt(s["wet_mae"]," mm",2)}</td>'
+                    f'<td>{fmt(s["rmse"]," mm",2)}</td>'
+                    f'<td>{signed_mm(bias)}<span class="wx-cell-sub">{bias_text}</span></td></tr>')
+    html('<div class="wx-compare-scroll"><table class="wx-compare-table" aria-label="Intensidade e tendência">'
+         '<thead><tr><th>Modelo</th><th>Erro em dias chuvosos ↓</th><th>RMSE ↓</th><th>Viés diário</th></tr></thead><tbody>'
+         +"".join(rows)+'</tbody></table></div>')
+    st.caption("Dias chuvosos: L26 ≥ 1 mm. RMSE penaliza erros grandes. O viés mede a tendência média de prever chuva acima ou abaixo da observada.")
+
+
+def render_daily_history(data, now, sample):
+    st.markdown("#### Comparativo diário")
+    st.caption("Previsões em mm; nas datas avaliadas, o valor inferior é a diferença em relação à L26. Verde indica o menor erro absoluto do dia (na precisão de 0,01 mm).")
+    sample_dates = {day for day,_ in sample}
+    local_today = now.tz_convert(TZ).date()
+    rows = []
     for day, rec in sorted(data.get("days", {}).items(), reverse=True):
         evaluated = accuracy_eligible(day, rec, now)
-        day_label = pd.Timestamp(day).strftime("%d/%m/%Y")
+        date = pd.Timestamp(day)
+        is_today = date.date() == local_today
         closed = rec.get("line26_complete") is True
+        badge = ""
         if evaluated:
-            status = "Avaliado · L26" + (" · WRF de arquivo" if rec.get("wrf_archive") else "")
+            status = "Avaliado · L26" + (" · fora da janela" if day not in sample_dates else "")
+            badge = " wx-status-done"
+            if rec.get("wrf_archive"):
+                status += " · WRF de arquivo"
             if rec.get("line26_close",{}).get("method") == "weatherlink-historic-intervals-v1":
                 status += " · Histórico oficial"
         elif closed:
-            status = "Sem previsão anterior dos quatro modelos"
-        elif pd.Timestamp(day).date() < now.tz_convert(TZ).date():
+            status = "Fechado · sem comparação válida"
+            badge = " wx-status-pending"
+        elif date.date() < local_today:
             status = "L26 · fechamento pendente"
-        elif pd.Timestamp(day).date() == now.tz_convert(TZ).date():
+            badge = " wx-status-pending"
+        elif is_today:
             status = "Hoje — Em monitoramento"
+            badge = " wx-status-today"
         else:
             status = "Aguardando medição"
-        def observed(value, stamp, complete=False):
-            if value is None or pd.isna(value):
-                return "—"
+        actual = rec.get("line26_closed_mm") if closed else rec.get("line26_mm")
+        obs_hint = "24 h" if closed else ""
+        if not closed and actual is not None and pd.notna(actual):
             try:
-                local = pd.Timestamp(stamp).tz_convert(TZ)
-                suffix = "24 h" if complete else "até " + local.strftime("%H:%M")
-                return f'{fmt(value," mm",1)} · {suffix}'
-            except (ValueError,TypeError):
-                return fmt(value," mm",1)
-        l26_display = (f'{fmt(rec.get("line26_closed_mm")," mm",1)} · 24 h'
-                       if closed else observed(rec.get("line26_mm"),rec.get("line26_through")))
-        row = {"Dia": day_label, "L26": l26_display}
+                obs_hint = "até " + pd.Timestamp(rec["line26_through"]).tz_convert(TZ).strftime("%H:%M")
+            except (KeyError,ValueError,TypeError):
+                pass
+        if evaluated:
+            errors = {m:rec["forecast"][m]-actual for m,_ in RAIN_MODELS}
+            best = min(round(abs(e),2) for e in errors.values())
+        else:
+            errors = {}
+            best = None
+        day_label = date.strftime("%d/%m/%Y")
+        day_class = ' class="wx-date-today"' if is_today else ""
+        row = f'<tr{day_class}><td><strong>{day_label}</strong></td><td class="wx-actual">{fmt(actual," mm",1)}'
+        if obs_hint:
+            row += f'<span class="wx-cell-sub">{obs_hint}</span>'
+        row += "</td>"
         for model,label in RAIN_MODELS:
             predicted = rec.get("forecast",{}).get(model)
-            value = fmt(predicted," mm",1)
-            if evaluated:
-                delta = predicted - rec["line26_closed_mm"]
-                sign = "+" if delta > 0 else ""
-                value += f' · {sign}{fmt(delta," mm",1)}'
-            row[label] = value
-        row["Situação"] = status
-        items.append(row)
-    if items:
-        st.dataframe(pd.DataFrame(items), hide_index=True, width="stretch")
+            winner = model in errors and round(abs(errors[model]),2) == best
+            cell_class = ' class="wx-best"' if winner else ""
+            suffix_class = " wx-hit" if winner else ""
+            row += f'<td{cell_class}>{fmt(predicted," mm",2)}'
+            if model in errors:
+                row += f'<span class="wx-cell-sub{suffix_class}">Erro: {signed_mm(errors[model])}</span>'
+            row += "</td>"
+        row += f'<td><span class="wx-status-pill{badge}">{status}</span></td></tr>'
+        rows.append(row)
+    if rows:
+        headers = "".join(f'<th style="color:{RANK_COLORS[label]}">{label}</th>' for _,label in RAIN_MODELS)
+        html('<div class="wx-compare-scroll"><table class="wx-compare-table" aria-label="Comparação diária de chuva">'
+             '<thead><tr><th>Dia</th><th>L26 · Real</th>'+headers+'<th>Situação</th></tr></thead><tbody>'
+             +"".join(rows)+'</tbody></table></div>')
     else:
-        st.info("Coleta diária iniciada. Os registros reais aparecerão após a primeira execução automática.")
-    st.caption("L26: fechamento pelo histórico oficial autorizado ou pelas diferenças dos acumuladores mensal e anual da estação, "
-               "descontando a chuva do dia em cada leitura. Os dois acumuladores precisam coincidir; viradas de mês, "
-               "reinícios ou divergências ficam pendentes de confirmação histórica. "
-               "Erros com sinal positivo indicam previsão acima da L26. "
-               "Uma previsão de arquivo só é aceita com prova de disponibilidade antes do horário de corte.")
+        st.info("Os registros aparecerão após a primeira coleta automática.")
+
+
+def render_comparison(data):
+    now = pd.Timestamp.now(tz="UTC")
+    st.subheader("Desempenho dos modelos · Ajuricaba")
+    st.caption("Referência: estação Linha 26 (SIMAGRORS064) · previsões diárias capturadas antes da meia-noite local.")
+    if data.get("updated_utc"):
+        try:
+            stamp = pd.Timestamp(data["updated_utc"])
+            st.caption(f"Última coleta: {stamp.tz_convert(TZ):%d/%m %H:%M} (horário local).")
+            if now-stamp > 4*H:
+                st.warning("Coleta comparativa atrasada; medições parciais não entram no ranking.")
+        except (ValueError, TypeError):
+            pass
+    scores, sample = render_model_ranking(data, now)
+    if scores:
+        render_occurrence(scores)
+        render_comparison_chart(sample)
+        render_volume_details(scores)
+    render_daily_history(data, now, sample)
+    with st.expander("Como funciona a avaliação"):
+        st.markdown(
+            "**Volume:** ranking por MAE (média das diferenças absolutas entre previsão e chuva real), "
+            "com desempate pelo menor RMSE. Empates reais são mantidos. Viés positivo indica excesso.\n\n"
+            "**Ocorrência:** CSI = acertos / (acertos + alarmes falsos + chuvas não previstas). "
+            "É um índice de eventos, não a porcentagem geral de acertos. Sem eventos previstos ou observados, o índice é indefinido.\n\n"
+            "**Amostra:** últimos 30 dias válidos em comum aos quatro modelos, com previsão capturada no dia anterior e "
+            "observação de 24 horas fechada. Hoje, amanhã, dados incompletos e previsões retrospectivas sem comprovação ficam fora. "
+            "A janela de 30 dias é uma referência operacional, não uma garantia de significância estatística. "
+            "Os dias secos também entram no erro médio; por isso a ocorrência e o erro em dias chuvosos são apresentados separadamente.\n\n"
+            "**L26:** fechamento pelo histórico oficial autorizado ou pela concordância dos acumuladores mensal e anual; "
+            "reinícios, divergências e viradas de mês sem comprovação permanecem pendentes. A comparação é local e depende "
+            "da qualidade da estação e das coordenadas utilizadas pelos modelos.\n\n"
+            "[Referência: avaliação de previsões do ECMWF](https://www.ecmwf.int/en/research/modelling-and-prediction/forecast-evaluation).")
 
 
 def render_system_health(data):

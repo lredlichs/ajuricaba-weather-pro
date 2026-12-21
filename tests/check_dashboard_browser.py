@@ -80,8 +80,15 @@ def prepare(folder):
               "line26_close":{"method":"weatherlink-month-year-reconciliation-v1",
                               "start_utc":start.isoformat(),"end_utc":end.isoformat(),
                               "before":before,"after":after}}
+    today = now.tz_convert("America/Sao_Paulo").date()
+    tomorrow = today + timedelta(days=1)
+    pending_forecast = {"icon_global":1,"ncep_gfs_global":2,"ecmwf_ifs":3,"cptec_wrf":4}
     (folder/"data"/"rain_accuracy.json").write_text(json.dumps(
-        {"schema":3,"station":"SIMAGRORS064","days":{day:record}}),encoding="utf-8")
+        {"schema":3,"station":"SIMAGRORS064","days":{
+            day:record,
+            today.isoformat():{"forecast":pending_forecast,"line26_mm":0,"line26_through":now.isoformat()},
+            tomorrow.isoformat():{"forecast":pending_forecast},
+        }}),encoding="utf-8")
     # Deterministic, current station reading: no calls to the live network.
     (folder/"line26_public.py").write_text(
         'import pandas as pd\n'
@@ -180,14 +187,40 @@ def check_layout(browser,width,height,label):
         assert "dia=" not in page.url
     if label in ("desktop", "mobile"):
         page.get_by_role("tab",name="Comparação e ranking").click()
-        page.get_by_text("Comparação diária de chuva",exact=True).wait_for(timeout=20000)
-        comparison=page.locator(".wx-model-ranking:visible").inner_text()
-        assert "1º · ICON" in comparison and "3º · WRF" in comparison and "4º · ECMWF" in comparison, comparison
-        assert page.get_by_text("A L26 (SIMAGRORS064) é a única",exact=False).is_visible()
-        assert page.get_by_text("Desempenho em eventos de chuva",exact=True).is_visible()
+        page.get_by_text("Desempenho dos modelos · Ajuricaba",exact=True).wait_for(timeout=20000)
+        cards=page.locator(".wx-model-ranking:visible .wx-rank-tile")
+        assert cards.count()==4
+        for i,model in enumerate(("ICON","GFS","WRF","ECMWF")):
+            assert model in cards.nth(i).inner_text() and f"{i+1}º lugar" in cards.nth(i).inner_text()
+        assert "1 / 30" in page.locator(".wx-compare-summary").inner_text()
+        assert page.get_by_text("Acerto de ocorrência de chuva",exact=True).is_visible()
+        assert page.get_by_text("Chuva prevista × chuva real",exact=True).is_visible()
+        assert page.get_by_text("Intensidade e tendência dos modelos",exact=True).is_visible()
+        assert page.locator(".wx-compare-table:visible").count()==3
+        history=page.locator('table[aria-label="Comparação diária de chuva"]')
+        assert "Hoje — Em monitoramento" in history.inner_text()
+        assert "Aguardando medição" in history.inner_text()
+        assert "Avaliado · L26" in history.inner_text()
+        assert history.locator("td.wx-best").count()==1
         assert "B843" not in page.locator('[role="tabpanel"]:visible').inner_text()
-        assert page.locator('[data-testid="stDataFrame"]:visible').count()==2
-        page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"))
+        # Cards and scroll containers must stay within the viewport; wide tables
+        # may scroll internally on mobile, never expand the surrounding page.
+        compare_overflow=page.evaluate("""() => {
+            const width=document.documentElement.clientWidth;
+            return Array.from(document.querySelectorAll(
+                '.wx-rank-tile,.wx-compare-summary,.wx-compare-scroll'
+            )).filter(el => {const r=el.getBoundingClientRect();
+                return r.left < -1 || r.right > width+1 ||
+                    (el.classList.contains('wx-rank-tile') && el.scrollWidth > el.clientWidth+3);
+            }).map(el=>el.className);
+        }""")
+        assert not compare_overflow, compare_overflow
+        page.get_by_text("50 mm",exact=True).click()
+        page.get_by_text("Nenhuma ocorrência observada nesse limiar.",exact=False).wait_for(timeout=20000)
+        assert page.locator('[data-testid="stException"]').count()==0
+        page.get_by_text("1 mm",exact=True).click()
+        page.get_by_text("1 de 1 dias observados atingiram 1 mm.",exact=False).wait_for(timeout=20000)
+        page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"),full_page=True)
         assert page.get_by_text("Monitoramento das fontes",exact=True).is_visible()
         page.get_by_role("tab",name="Previsão").click()
         page.locator(".wx-shell").first.wait_for(timeout=20000)
