@@ -13,8 +13,6 @@ on:
       - 'wrf_rain.py'
       - 'data/wrf_archive.json'
       - 'collect.py'
-      - 'shadow_rain.py'
-      - 'test_shadow_rain.py'
       - 'line26_accuracy.py'
       - 'line26_public.py'
       - 'line26_live.py'
@@ -97,19 +95,6 @@ jobs:
       - name: Verify collected sources and flag failures
         if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
         run: python check_collection.py
-      - name: Compare experimental AIFS and AICON with L26 (isolated)
-        if: ${{ !cancelled() && steps.station.outcome == 'success' }}
-        continue-on-error: true
-        timeout-minutes: 3
-        run: |
-          python -m unittest -v test_shadow_rain
-          python shadow_rain.py
-          git add data/shadow_rain.json
-          if ! git diff --cached --quiet -- data/shadow_rain.json; then
-            git commit -m "Update experimental L26 rainfall comparison" -- data/shadow_rain.json
-            git pull --rebase origin main
-            git push origin main
-          fi
       - name: Upload diagnostic artifacts
         if: always()
         uses: actions/upload-artifact@v4
@@ -120,6 +105,5 @@ jobs:
             data/diagnostics.json
             data/rain_accuracy.json
             data/sky_diagnostics.json
-            data/shadow_rain.json
           if-no-files-found: ignore
           retention-days: 14
