@@ -451,7 +451,7 @@
         },
         "after": {
           "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-          "observed_utc": "2026-12-21T18:34:00+00:00",
+          "observed_utc": "2026-12-21T20:04:00+00:00",
           "rain_today_mm": 0.0,
           "rain_month_mm": 211.4,
           "rain_year_mm": 2379.6,
@@ -499,7 +499,7 @@
       },
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-        "observed_utc": "2026-12-21T18:34:00+00:00",
+        "observed_utc": "2026-12-21T20:04:00+00:00",
         "rain_today_mm": 0.0,
         "rain_month_mm": 211.4,
         "rain_year_mm": 2379.6,
@@ -507,7 +507,7 @@
         "source_url": "https://www.estacoesrs.com/estacoes"
       },
       "line26_mm": 0.0,
-      "line26_through": "2026-12-21T18:34:00+00:00"
+      "line26_through": "2026-12-21T20:04:00+00:00"
     },
     "2026-12-22": {
       "issued_utc": "2026-12-21T18:36:34.834057+00:00",
@@ -548,12 +548,12 @@
       }
     }
   },
-  "updated_utc": "2026-12-21T18:36:31.628747+00:00",
+  "updated_utc": "2026-12-21T20:06:48.164057+00:00",
   "station_health": {
     "state": "ok",
-    "observed_utc": "2026-12-21T18:34:00+00:00",
+    "observed_utc": "2026-12-21T20:04:00+00:00",
     "source": "Estações RS (republicação WeatherLink)",
-    "age_minutes": 2.5,
+    "age_minutes": 2.8,
     "counters_valid": true,
     "accepted": true,
     "archive_authorized": false,
