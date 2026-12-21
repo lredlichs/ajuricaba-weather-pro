@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/weather.yml'
+      - 'weather_gate.py'
       - 'engine.py'
       - 'operational.py'
       - 'ensemble_rain.py'
@@ -26,6 +27,8 @@ on:
   schedule:
     # Run hourly away from the top of the hour; GitHub can still delay schedules.
     - cron: '23 * * * *'
+    # Intermediate recovery checks, using a 75-minute threshold.
+    - cron: '8,38,53 * * * *'
     # 23:50 and 00:45 in Brazil: late L26 snapshot and next-day counter reconciliation.
     - cron: '50 2 * * *'
     - cron: '45 3 * * *'
@@ -45,19 +48,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
+      - name: Recheck freshness after checkout
+        id: gate
+        run: python3 weather_gate.py
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.run == 'true'
         with:
           python-version: '3.12'
           cache: pip
       - name: Install
+        if: steps.gate.outputs.run == 'true'
         run: python -m pip install -r requirements.txt
       - name: Check Python
+        if: steps.gate.outputs.run == 'true'
         id: precheck
         run: |
           python -m compileall -q engine.py operational.py ensemble_rain.py wrf_rain.py collect.py app.py tests
           python -m unittest discover -s tests -v
           python -m unittest -v test_line26_live.py test_local_weather_display.py
       - name: Preserve previous forecast and collect station comparison
+        if: steps.gate.outputs.run == 'true'
         id: station
         env:
           WEATHERLINK_API_KEY: ${{ secrets.WEATHERLINK_API_KEY }}
@@ -96,7 +106,7 @@ jobs:
         if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
         run: python check_collection.py
       - name: Upload diagnostic artifacts
-        if: always()
+        if: always() && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: weather-diagnostics
