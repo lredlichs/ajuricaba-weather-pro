@@ -1,12 +1,14 @@
 {
-  "generated_utc": "2026-12-21T20:06:49.567760+00:00",
-  "models": [],
-  "errors": {
-    "icon_global": "HTTP 429: {\"error\":true,\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\"}",
-    "ecmwf_ifs": "HTTP 429: {\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\",\"error\":true}",
-    "ncep_gfs_global": "HTTP 429: {\"error\":true,\"reason\":\"Daily API request limit exceeded. Please try again tomorrow.\"}"
-  },
-  "valid_hours": 0,
-  "complete_models": 0,
-  "source_hours": {}
+  "generated_utc": "2026-12-21T20:08:07.133513+00:00",
+  "models": [
+    "ncep_gfs_global",
+    "icon_global",
+    "ecmwf_ifs"
+  ],
+  "errors": {},
+  "valid_hours": 192,
+  "complete_models": 3,
+  "source_hours": {
+    "Consenso multimodelos": 192
+  }
 }
