@@ -1051,7 +1051,6 @@ def show_hourly_dialog(day):
 
 # Model colors match the forecast page. The L26 is the observed reference.
 RANK_COLORS = {"ICON":"#91dcff", "GFS":"#ffda92", "ECMWF":"#99e8c3", "WRF":"#ddc5ff"}
-RANK_CHART_COLORS = ["#f1f7ff"] + [RANK_COLORS[label] for _, label in RAIN_MODELS]
 
 
 def comparison_sample(data, now, scores):
@@ -1077,17 +1076,11 @@ def render_model_ranking(data, now):
         return scores, sample
     n = scores[0]["days"]
     real = sum(rec["line26_closed_mm"] for _, rec in sample)
-    wet = scores[0]["wet_days"]
     first, last = [pd.Timestamp(x).strftime("%d/%m/%Y") for x in (sample[0][0],sample[-1][0])]
-    html('<div class="wx-compare-summary">'
-         f'<div class="wx-compare-stat"><small>Dias avaliados</small><strong>{n} / 30</strong></div>'
-         f'<div class="wx-compare-stat"><small>Chuva real · L26</small><strong>{fmt(real," mm",1)}</strong></div>'
-         f'<div class="wx-compare-stat"><small>Dias com chuva ≥ 1 mm</small><strong>{wet} de {n}</strong></div></div>'
-         f'<div class="wx-compare-note">Período: {first} a {last} · apenas dias válidos em comum aos quatro modelos.</div>')
-    if n < 30:
-        st.warning(f"Ranking preliminar: {n} dias avaliados, incluindo {wet} com chuva de pelo menos 1 mm. Não há base suficiente para escolher um modelo definitivo.")
-    st.markdown("#### Ranking por precisão do volume")
-    st.caption("Erro médio absoluto por dia — quanto menor, melhor.")
+    preliminary = " · Ranking preliminar" if n < 30 else ""
+    html(f'<div class="wx-compare-note"><strong>{first} a {last}</strong> · '
+         f'{n}/30 dias avaliados · Chuva real L26: <strong>{fmt(real," mm",1)}</strong>'
+         f'{preliminary}</div>')
     cards = []
     for s in scores:
         label = s["label"]
@@ -1104,65 +1097,9 @@ def render_model_ranking(data, now):
     return scores, sample
 
 
-def render_occurrence(scores):
-    st.markdown("#### Acerto de ocorrência de chuva")
-    threshold = st.radio("Considerar chuva a partir de", [1,10,25,50], horizontal=True,
-                         format_func=lambda amount: f"{amount} mm", key="rank_event_threshold")
-    events = [(s, s["events"][str(threshold)]) for s in scores]
-    observed_count = events[0][1]["observed_events"]
-    st.caption(f"{observed_count} de {scores[0]['days']} dias observados atingiram {threshold} mm. O índice não premia dias secos corretamente previstos.")
-    valid_scores = [e["csi"] for _,e in events if e["csi"] is not None]
-    top = max(valid_scores, default=None)
-    rows = []
-    for s,e in events:
-        right_dry = s["days"] - e["hits"] - e["false_alarms"] - e["misses"]
-        csi = "—" if e["csi"] is None else fmt(e["csi"]*100,"%",1)
-        best = "wx-best" if observed_count and top is not None and top > 0 and e["csi"] == top else ""
-        rows.append(f'<tr><td class="wx-model-id" style="--model:{RANK_COLORS[s["label"]]}">{s["label"]}</td>'
-                    f'<td class="{best}"><strong>{csi}</strong></td>'
-                    f'<td class="wx-hit">{e["hits"]}</td><td class="wx-alarm">{e["false_alarms"]}</td>'
-                    f'<td class="wx-miss">{e["misses"]}</td><td>{right_dry}</td></tr>')
-    html('<div class="wx-compare-scroll"><table class="wx-compare-table" aria-label="Acerto de ocorrência de chuva">'
-         '<thead><tr><th>Modelo</th><th>Índice CSI ↑</th><th>Chuva acertada</th><th>Alarmes falsos</th>'
-         '<th>Chuvas não previstas</th><th>Dias secos certos</th></tr></thead><tbody>'+"".join(rows)+'</tbody></table></div>')
-    if not observed_count:
-        st.caption("Nenhuma ocorrência observada nesse limiar. Ainda não é possível avaliar a capacidade de detectar esse tipo de chuva.")
-
-
-def render_comparison_chart(sample):
-    st.markdown("#### Chuva prevista × chuva real")
-    shown = sample[-14:]
-    if len(shown) < len(sample):
-        st.caption("Últimos 14 dias válidos da amostra. O ranking mantém todos os dias válidos da janela.")
-    chart = pd.DataFrame([{"Dia":pd.Timestamp(day).strftime("%d/%m"), "L26":rec["line26_closed_mm"],
-                           **{label:rec["forecast"][model] for model,label in RAIN_MODELS}} for day,rec in shown])
-    st.bar_chart(chart, x="Dia", y=["L26"]+[label for _,label in RAIN_MODELS],
-                 color=RANK_CHART_COLORS, stack=False, sort=False, y_label="Chuva (mm)",
-                 x_label="Dia", height=290, width="stretch")
-
-
-def render_volume_details(scores):
-    st.markdown("#### Intensidade e tendência dos modelos")
-    wet_scores = [s["wet_mae"] for s in scores if s["wet_mae"] is not None]
-    best_wet = min(wet_scores,default=None)
-    rows = []
-    for s in scores:
-        wet_best = "wx-best" if best_wet is not None and s["wet_mae"] == best_wet else ""
-        bias = s["bias"]
-        bias_text = "Acima da chuva real" if round(bias,2)>0 else "Abaixo da chuva real" if round(bias,2)<0 else "Sem tendência média"
-        rows.append(f'<tr><td class="wx-model-id" style="--model:{RANK_COLORS[s["label"]]}">{s["label"]}</td>'
-                    f'<td class="{wet_best}">{fmt(s["wet_mae"]," mm",2)}</td>'
-                    f'<td>{fmt(s["rmse"]," mm",2)}</td>'
-                    f'<td>{signed_mm(bias)}<span class="wx-cell-sub">{bias_text}</span></td></tr>')
-    html('<div class="wx-compare-scroll"><table class="wx-compare-table" aria-label="Intensidade e tendência">'
-         '<thead><tr><th>Modelo</th><th>Erro em dias chuvosos ↓</th><th>RMSE ↓</th><th>Viés diário</th></tr></thead><tbody>'
-         +"".join(rows)+'</tbody></table></div>')
-    st.caption("Dias chuvosos: L26 ≥ 1 mm. RMSE penaliza erros grandes. O viés mede a tendência média de prever chuva acima ou abaixo da observada.")
-
-
 def render_daily_history(data, now, sample):
     st.markdown("#### Comparativo diário")
-    st.caption("Previsões em mm; nas datas avaliadas, o valor inferior é a diferença em relação à L26. Verde indica o menor erro absoluto do dia (na precisão de 0,01 mm).")
+    st.caption("Verde: menor erro do dia (0,01 mm). Abaixo de cada previsão: diferença em relação à L26.")
     sample_dates = {day for day,_ in sample}
     local_today = now.tz_convert(TZ).date()
     rows = []
@@ -1231,36 +1168,16 @@ def render_daily_history(data, now, sample):
 
 def render_comparison(data):
     now = pd.Timestamp.now(tz="UTC")
-    st.subheader("Desempenho dos modelos · Ajuricaba")
-    st.caption("Referência: estação Linha 26 (SIMAGRORS064) · previsões diárias capturadas antes da meia-noite local.")
+    st.subheader("Ranking de chuva · L26")
     if data.get("updated_utc"):
         try:
             stamp = pd.Timestamp(data["updated_utc"])
-            st.caption(f"Última coleta: {stamp.tz_convert(TZ):%d/%m %H:%M} (horário local).")
             if now-stamp > 4*H:
                 st.warning("Coleta comparativa atrasada; medições parciais não entram no ranking.")
         except (ValueError, TypeError):
             pass
-    scores, sample = render_model_ranking(data, now)
-    if scores:
-        render_occurrence(scores)
-        render_comparison_chart(sample)
-        render_volume_details(scores)
+    _, sample = render_model_ranking(data, now)
     render_daily_history(data, now, sample)
-    with st.expander("Como funciona a avaliação"):
-        st.markdown(
-            "**Volume:** ranking por MAE (média das diferenças absolutas entre previsão e chuva real), "
-            "com desempate pelo menor RMSE. Empates reais são mantidos. Viés positivo indica excesso.\n\n"
-            "**Ocorrência:** CSI = acertos / (acertos + alarmes falsos + chuvas não previstas). "
-            "É um índice de eventos, não a porcentagem geral de acertos. Sem eventos previstos ou observados, o índice é indefinido.\n\n"
-            "**Amostra:** últimos 30 dias válidos em comum aos quatro modelos, com previsão capturada no dia anterior e "
-            "observação de 24 horas fechada. Hoje, amanhã, dados incompletos e previsões retrospectivas sem comprovação ficam fora. "
-            "A janela de 30 dias é uma referência operacional, não uma garantia de significância estatística. "
-            "Os dias secos também entram no erro médio; por isso a ocorrência e o erro em dias chuvosos são apresentados separadamente.\n\n"
-            "**L26:** fechamento pelo histórico oficial autorizado ou pela concordância dos acumuladores mensal e anual; "
-            "reinícios, divergências e viradas de mês sem comprovação permanecem pendentes. A comparação é local e depende "
-            "da qualidade da estação e das coordenadas utilizadas pelos modelos.\n\n"
-            "[Referência: avaliação de previsões do ECMWF](https://www.ecmwf.int/en/research/modelling-and-prediction/forecast-evaluation).")
 
 
 def render_system_health(data):
@@ -1318,4 +1235,3 @@ with tab_home:
 
 with tab_comparison:
     render_comparison(accuracy_data)
-    render_system_health(accuracy_data)
