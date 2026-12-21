@@ -11,10 +11,10 @@
     416
   ],
   "days": {},
-  "last_attempt_utc": "2026-12-21T18:32:19.466322+00:00",
+  "last_attempt_utc": "2026-12-21T18:33:56.108119+00:00",
   "errors": {
-    "AIFS": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=8)",
-    "AICON": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=8)"
+    "AIFS": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=15)",
+    "AICON": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=15)"
   },
   "individual": {
     "AIFS": {
