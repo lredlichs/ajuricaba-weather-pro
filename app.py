@@ -1079,8 +1079,10 @@ def render_comparison(data):
             status = "Sem previsão anterior dos quatro modelos"
         elif pd.Timestamp(day).date() < now.tz_convert(TZ).date():
             status = "L26 · fechamento pendente"
+        elif pd.Timestamp(day).date() == now.tz_convert(TZ).date():
+            status = "Hoje — Em monitoramento"
         else:
-            status = "Em andamento"
+            status = "Aguardando medição"
         def observed(value, stamp, complete=False):
             if value is None or pd.isna(value):
                 return "—"
