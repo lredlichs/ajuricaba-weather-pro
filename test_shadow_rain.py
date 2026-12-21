@@ -40,11 +40,18 @@ class TestShadow(unittest.TestCase):
             self.assertEqual(scores[0]["model"], "AICON")
             self.assertEqual(row["result"]["error_mm"]["AIFS"], -3)
 
+    def test_retry(self):
+        with patch.object(s.requests, "get", side_effect=[s.requests.Timeout(), s.requests.Timeout(),
+                                                         s.requests.Timeout()]) as get, patch.object(s.time, "sleep"):
+            with self.assertRaises(s.requests.Timeout):
+                s.fetch("test", self.day)
+            self.assertEqual(get.call_count, 3)
+
     def test_isolate_failed_source(self):
         def fake(model, day):
             if model == s.EXPERIMENTS["AICON"]:
                 raise ValueError("test outage")
-            return {"mm": 0, "collected_utc": (s.bounds(day)[0]-pd.Timedelta(hours=2)).isoformat()}
+            return {"mm": 0, "collected_utc": (s.bounds(day)[0]-pd.Timedelta('2h')).isoformat()}
         with tempfile.TemporaryDirectory() as folder, patch("builtins.print"), patch.object(s, "fetch", fake), \
                 patch.object(s, "OUTPUT", Path(folder)/"out.json"), \
                 patch.object(s, "load", return_value={"days": {}}):

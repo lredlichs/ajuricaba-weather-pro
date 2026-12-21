@@ -13,6 +13,8 @@ on:
       - 'wrf_rain.py'
       - 'data/wrf_archive.json'
       - 'collect.py'
+      - 'shadow_rain.py'
+      - 'test_shadow_rain.py'
       - 'line26_accuracy.py'
       - 'line26_public.py'
       - 'line26_live.py'

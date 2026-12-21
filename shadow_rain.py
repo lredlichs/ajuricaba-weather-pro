@@ -3,12 +3,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import json
 import math
+import time
+import requests
 from pathlib import Path
 
 import pandas as pd
 
 from collect import write_json
-from engine import LAT, LON, ELEV, TZ, fetch_json, hourly_frame
+from engine import LAT, LON, ELEV, TZ, hourly_frame
 from line26_accuracy import REFERENCE, MODELS, bounds, eligible, load, utc, valid
 
 OUTPUT = Path("data/shadow_rain.json")
@@ -30,11 +32,20 @@ def total(body, model, day):
 
 
 def fetch(model, day):
-    start, end = bounds(day)
-    body = fetch_json("https://api.open-meteo.com/v1/forecast", {
-        "latitude": LAT, "longitude": LON, "elevation": ELEV, "models": model,
-        "hourly": "precipitation", "timezone": "UTC", "precipitation_unit": "mm",
-        "start_date": str(start.date()), "end_date": str(end.date())})
+    params = {"latitude": LAT, "longitude": LON, "elevation": ELEV, "models": model,
+              "hourly": "precipitation", "timezone": "GMT", "precipitation_unit": "mm",
+              "forecast_days": 4}
+    for attempt in range(3):
+        try:
+            response = requests.get("https://api.open-meteo.com/v1/forecast", params=params,
+                                    timeout=(15, 24), headers={"User-Agent": "AjuricabaWeatherPRO/0.1 (non-commercial research)"})
+            response.raise_for_status()
+            body = response.json()
+            break
+        except requests.RequestException as exc:
+            if attempt == 2 or (exc.response is not None and exc.response.status_code < 500):
+                raise
+            time.sleep(2 ** (attempt + 1))
     mm = total(body, model, day)
     return {"mm": mm, "collected_utc": pd.Timestamp.now(tz="UTC").isoformat(),
             "grid": [body["latitude"], body["longitude"]]}
