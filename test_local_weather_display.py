@@ -4,7 +4,7 @@ import unittest
 import pandas as pd
 
 from line26_public import STATION_UUID, parse_page
-from local_weather_display import local_observations
+from local_weather_display import local_observations, measurement_status
 
 NOW = pd.Timestamp("2026-12-13T23:00:00Z")
 CARD = """<article>
@@ -86,6 +86,17 @@ class Linha26OnlyTests(unittest.TestCase):
         rows = local_observations(direct, parse_page(CARD, now=NOW), now=NOW)
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["rain_today_mm"], 40.1)
+
+    def test_measurement_age_boundaries(self):
+        for seconds, label in [(0, "Atualizada"), (900, "Atualizada"),
+                               (901, "Atrasada"), (1800, "Atrasada"),
+                               (1801, "Desatualizada")]:
+            stamp = NOW - pd.Timedelta(seconds=seconds)
+            self.assertEqual(measurement_status(stamp, NOW)[1], label)
+        self.assertEqual(measurement_status(NOW, NOW)[2], "20:00")
+        self.assertEqual(measurement_status(NOW - pd.Timedelta(days=1), NOW)[2], "12/12 20:00")
+        for stamp in (None, "invalid", NOW + pd.Timedelta(seconds=1)):
+            self.assertEqual(measurement_status(stamp, NOW)[1:], ("Sem medição", "—"))
 
     def test_wrong_station_ignored(self):
         rows = local_observations({"station_uuid": "wrong",

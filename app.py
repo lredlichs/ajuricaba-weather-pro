@@ -14,8 +14,8 @@ from ensemble_rain import fetch_ensemble, get_probability
 from wrf_rain import WRF, hourly_rain, remaining_rain
 from line26_live import get_recent_observation
 from line26_public import fetch_public
-from local_weather_display import local_observations
-from line26_accuracy import load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
+from local_weather_display import local_observations, measurement_status, utc
+from line26_accuracy import LINE26_UUID, load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
 # The optional local-temperature adapter must never take down the forecast UI.
 try:
@@ -465,6 +465,7 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#344f68!important}
 .wx-live-station.wx-line26{background:linear-gradient(135deg,#cce9e4,#d3e7f3)!important;border-color:#85c2ba!important;border-top:3px solid #19a78b!important}
 .wx-live-title{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
 .wx-l26-status{display:inline-block;max-width:100%;box-sizing:border-box;font-size:.76rem;font-weight:700;letter-spacing:0;word-spacing:1px;line-height:1.3;padding:3px 7px;border:1px solid currentColor;border-radius:6px;font-variant-numeric:tabular-nums}
+.wx-l26-status::before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:5px}
 .wx-l26-status.pending{color:#804400;background:#fff1c9}
 .wx-l26-status.ok{color:#066747;background:#d2f5e5}
 .wx-l26-status.failed{color:#a32329;background:#ffe2df}
@@ -476,9 +477,10 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#344f68!important}
   .wx-live-station.wx-line26{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(0,1fr) minmax(0,2fr);column-gap:12px;align-items:center}
   .wx-line26 .wx-live-title{grid-column:1;grid-row:1}
   .wx-line26>div:nth-child(2){grid-column:1;grid-row:2}
-  .wx-line26>div:nth-child(3){grid-column:2;grid-row:1/span 6;text-align:center}
-  .wx-line26>div:nth-child(4){grid-column:3;grid-row:1/span 6}
-  .wx-line26>div:nth-child(n+5){grid-column:1}
+  .wx-line26>div:nth-child(3){grid-column:2;grid-row:1/span 2;text-align:center}
+  .wx-line26>div:nth-child(4){grid-column:3;grid-row:1/span 2}
+  .wx-line26 .wx-live-title{align-self:end;margin-bottom:6px}
+  .wx-line26 .wx-time{align-self:start}
 }
 .wx-section-label{font-size:1rem;font-weight:800;margin-bottom:10px;color:#142e48}
 .wx-future-cell{padding:10px 12px;border:1px solid #16395619;border-left:4px solid currentColor;border-radius:10px;min-width:0}
@@ -834,19 +836,24 @@ def glyph(name):
             f'<path d="{GLYPHS[name]}"/></svg>')
 
 
-def station_card(name, timestamp, source, state, temp, rain, humidity, extra="", card_class="wx-line26", status_html=""):
+def station_card(station, now):
+    state, label, stamp = measurement_status(station.get("timestamp"), now)
+    temp, rain, humidity = (station.get(k) for k in ("temperature_c", "rain_today_mm", "humidity_pct"))
+    if state == "failed":
+        temp = humidity = None
+        if stamp == "—":
+            rain = None
     return (
-        f'<div class="wx-live-station {card_class}" style="min-width:0;padding:14px;border:1px solid #a7ded5">'
-        f'<div class="wx-live-title">{escape(name)}{status_html}</div>'
-        f'<div style="font-size:.78rem;opacity:.85">{escape("Medição ao vivo: " + localtime(timestamp) if timestamp else "Sem horário de medição válido")}</div>'
+        '<div class="wx-live-station wx-line26" style="min-width:0;padding:14px;border:1px solid #a7ded5">'
+        f'<div class="wx-live-title">EST1 - L26 <span role="status" class="wx-l26-status {state}">{label}</span></div>'
+        f'<div class="wx-time" style="font-size:.85rem">{glyph("clock")}Última medição <b>{stamp}</b></div>'
         f'<div class="wx-temp"><small>{glyph("temp")}Temperatura</small><div class="wx-val">{fmt(temp,"°C",1)}</div></div>'
         f'<div class="wx-readings"><div><small>{glyph("rain")}Chuva<span class="wx-accumulated"> acumulada</span> hoje</small><div class="wx-val">{fmt(rain," mm",1)}</div></div>'
         f'<div><small>{glyph("drop")}Umidade do ar</small><div class="wx-val">{fmt(humidity,"%",0)}</div></div></div>'
-        f'<div style="font-size:.72rem;opacity:.8;margin-top:6px">{escape(source)} · {escape(state)}</div>{extra}</div>'
+        '</div>'
     )
 
 
-# Refresh the live header independently; no historical query or write.
 def collection_line(stamp, now, minutes, retry=False):
     last, upcoming = clock_labels(stamp, now, minutes)
     next_label = "Nova tentativa" if retry else "Próxima"
@@ -855,7 +862,7 @@ def collection_line(stamp, now, minutes, retry=False):
             f'<span>{" programada" if not retry else ""}</span> <b>{upcoming}</b></div>')
 
 
-def station_badge(ledger, now):
+def collection_badge(ledger, now):
     due = window(now, 30)
     attempted = pd.to_datetime(ledger.get("updated_utc"), utc=True, errors="coerce")
     saved = pd.to_datetime(station_success(ledger), utc=True, errors="coerce")
@@ -876,20 +883,24 @@ def station_collection_line(ledger, now):
             f' · Próxima<span> programada</span> <b>{upcoming}</b></div>')
 
 
-def render_live_header(ledger):
+def render_live_header():
     public = _line26_public_cached()
     direct = (_line26_cached(line26_api_key, line26_api_secret, line26_sensor_lsid)
               if line26_api_key and line26_api_secret else {})
+    render_station(public, direct, forecast_summary(pd.Timestamp.now(tz="UTC")))
+
+
+@st.fragment(run_every="60s")
+def render_station(public, direct, forecast_html):
+    # Re-evaluate age without refetching weather data on each timer tick.
     now = pd.Timestamp.now(tz="UTC")
-    # Keep each observation from one source; avoid mixing different timestamps.
     candidates = []
     for direct_data, public_data in (({}, public), (direct, {})):
         candidates.extend(item for item in local_observations(direct_data, public_data, now=now)
                           if isinstance(item, dict) and item.get("code") == "SIMAGRORS064"
-                          and item.get("timestamp") and any(item.get(k) is not None for k in
+                          and item.get("timestamp") and pd.Timestamp(item["timestamp"]) <= now and any(item.get(k) is not None for k in
                               ("temperature_c", "humidity_pct", "rain_today_mm")))
     station = {}
-    extra = ""
     if candidates:
         # Prefer the authorized official source when its complete reading is recent.
         # Do not merge a stale or missing metric with a different source timestamp.
@@ -899,36 +910,25 @@ def render_live_header(ledger):
             return (recent, measures == 3, recent and row.get("source") == "WeatherLink direto",
                     measures, pd.Timestamp(row["timestamp"]))
         station = dict(max(candidates, key=preference))
-        stamp = pd.Timestamp(station["timestamp"])
-        minutes = max(0, int((now - stamp).total_seconds() / 60))
-        if minutes > 30:
-            station["temperature_c"] = station["humidity_pct"] = None
-            station["state"] = "Leitura atrasada · temperatura e umidade ocultas"
-        else:
-            station["state"] = "Leitura recente"
-        extra = f'<div style="font-size:.75rem;margin-top:8px">Medição há {minutes} min</div>'
-        if station.get("source") == "WeatherLink direto":
-            temp_stamp = direct.get("temperature_observed_utc")
-            if temp_stamp and station.get("temperature_c") is not None:
-                extra += f'<div style="font-size:.72rem">Temperatura medida: {escape(localtime(temp_stamp))}</div>'
     else:
-        public_state = str(public.get("state") or "Sem leitura local disponível") if isinstance(public, dict) else "Sem leitura local disponível"
-        station = {"source": "Estações RS / WeatherLink", "state": public_state}
-        if isinstance(public, dict):
-            try:
-                last = pd.Timestamp(public.get("observed_utc"))
-                if pd.notna(last) and last.tzinfo is not None and last <= now:
-                    station["timestamp"] = last.isoformat()
-                    minutes = int((now - last).total_seconds() / 60)
-                    extra = f'<div style="font-size:.75rem;margin-top:8px">Última leitura disponível: há {minutes} min</div>'
-            except (ValueError, TypeError, OverflowError):
-                pass
-    l26_card = station_card(
-        "EST1 - L26", station.get("timestamp"),
-        station.get("source", "Estação indisponível"), station.get("state", "Sem leitura"),
-        station.get("temperature_c"), station.get("rain_today_mm"), station.get("humidity_pct"), extra=extra,
-        status_html=station_badge(ledger, now.to_pydatetime())
-    )
+        # Stale values may be absent, but a verified station can still have a last timestamp.
+        stamps = []
+        for reading in (public, direct):
+            if isinstance(reading, dict) and reading.get("station_uuid") == LINE26_UUID:
+                for key in ("observed_utc", "temperature_observed_utc"):
+                    stamp = utc(reading.get(key))
+                    if stamp is not None and stamp <= now:
+                        stamps.append(stamp)
+        station["timestamp"] = max(stamps, default=None)
+    l26_card = station_card(station, now)
+    html(f'<section class="wx-shell" style="color:#193c57">'
+         f'<div class="wx-head"><div><div class="wx-city">{glyph("pin")}Ajuricaba / RS</div>'
+         f'<div class="wx-station-label" style="margin-top:10px">{glyph("station")}Estação Local</div></div></div>'
+         f'<div class="wx-live-grid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px">{l26_card}</div>'
+         f'{forecast_html}</section>')
+
+
+def forecast_summary(now):
     today_end = now.tz_convert(TZ).normalize() + pd.Timedelta(days=1)
     # Precipitation timestamps mark the end of an hour. Exclude the current
     # partially elapsed hour, which would overlap the observed accumulation.
@@ -947,10 +947,6 @@ def render_live_header(ledger):
     if wrf_total is None and future_hours and age <= MAX_FORECAST_AGE_H:
         wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end)
     future_totals[WRF] = wrf_total
-    clock = now.to_pydatetime()
-    station_line = station_collection_line(ledger, clock)
-    retry = should_collect("schedule", SCHEDULE, clock, saved_forecast, diag)
-    forecast_line = collection_line(last_success(diag), clock, 30 if retry else 180, retry)
     source_html = model_availability_html(future_totals, future_hours, age)
     if not future_hours:
         wrf_source = "CPTEC/INPE · sem horas completas restantes"
@@ -966,19 +962,11 @@ def render_live_header(ledger):
         '<small style="color:#633ca2;font-weight:700">WRF</small>'
         f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">{fmt(wrf_total, " mm", 1)}</div></div>'
     )
-    failed_sources = [LABELS.get(m,"WRF") for m,c in diag.get("source_checks",{}).items()
-                      if (m in LABELS or m == "cptec_wrf") and c.get("state") != "ok"]
-    warning = (f'<div style="color:#905000;font-size:.8rem;margin-top:6px">Última consulta parcial: {escape(", ".join(failed_sources))}</div>'
-               if failed_sources else "")
-    html(f'<section class="wx-shell" style="color:#193c57">'
-         f'<div class="wx-head"><div><div class="wx-city">{glyph("pin")}Ajuricaba / RS</div>'
-         f'<div class="wx-station-label" style="margin-top:10px">{glyph("station")}Estação Local</div></div></div>'
-         f'<div class="wx-live-grid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px">{l26_card}</div>{station_line}'
+    return (
          f'<div style="border-top:1px solid #d6e6ef;margin:16px 0 12px"></div>'
          f'<div class="wx-section-label">{glyph("rain")}Chuva prevista para o restante do dia</div>'
          f'<div class="wx-future-rain-grid">{future_cells}</div>'
-         f'{forecast_line}'
-         f'<div style="font-size:.75rem;color:#405c74">{source_html} · Horas completas futuras: {future_start:%Hh}–24h · WRF: {escape(wrf_source)}</div>{warning}</section>')
+         f'<div style="font-size:.75rem;color:#405c74">{source_html} · Horas completas futuras: {future_start:%Hh}–24h · WRF: {escape(wrf_source)}</div>')
 
 
 
@@ -1276,6 +1264,15 @@ def render_comparison(data):
 
 def render_system_health(data):
     with st.expander("Monitoramento das fontes"):
+        clock = pd.Timestamp.now(tz="UTC").to_pydatetime()
+        retry = should_collect("schedule", SCHEDULE, clock, saved_forecast, diag)
+        health = data.get("station_health", {})
+        st.markdown("**Coletas do GitHub · horário de Brasília**")
+        html(f'<div class="wx-github"><strong>EST1 - L26</strong> {collection_badge(data, clock)}'
+             f'{station_collection_line(data, clock)}</div>')
+        st.caption(f'Fonte da última consulta da L26: {health.get("source") or "Não informada"}')
+        html('<div class="wx-github"><strong>Previsões · ICON, GFS, ECMWF e WRF</strong>'
+             f'{collection_line(last_success(diag), clock, 30 if retry else 180, retry)}</div>')
         sky_diag = read_json(DATA/"sky_diagnostics.json")
         issues = collection_issues(diag,data,sky_diag,pd.Timestamp.now(tz="UTC"))
         if issues:
@@ -1320,7 +1317,7 @@ refresh_dashboard()
 accuracy_data = load_accuracy()
 tab_home, tab_comparison = st.tabs(["Previsão", "Comparação e ranking"])
 with tab_home:
-    render_live_header(accuracy_data)
+    render_live_header()
     html(f'<div class="wx-compact-heading"><strong>{glyph("calendar")}Previsão 7 dias</strong><span>Toque em um dia para ver os horários</span></div>')
     html(daily_table())
     requested_day = st.query_params.get("dia", "")
@@ -1330,3 +1327,4 @@ with tab_home:
 
 with tab_comparison:
     render_comparison(accuracy_data)
+    render_system_health(accuracy_data)

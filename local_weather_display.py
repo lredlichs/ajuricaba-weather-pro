@@ -84,3 +84,18 @@ def local_observations(weatherlink, public, now=None):
                         a["state"] = ("Leitura de hoje" if _recent(stamp, now, 180)
                                       else "Leitura de hoje atrasada")
     return [a]
+
+
+def measurement_status(timestamp, now):
+    """Classify the station measurement independently of GitHub persistence."""
+    stamp, current = utc(timestamp), utc(now)
+    if stamp is None or current is None or stamp > current:
+        return "failed", "Sem medição", "—"
+    age = current - stamp
+    local = stamp.tz_convert(TZ)
+    label = local.strftime("%H:%M" if _today(stamp, current) else "%d/%m %H:%M")
+    if age <= pd.Timedelta(minutes=15):
+        return "ok", "Atualizada", label
+    if age <= pd.Timedelta(minutes=30):
+        return "pending", "Atrasada", label
+    return "failed", "Desatualizada", label

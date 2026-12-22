@@ -110,19 +110,15 @@ def check_layout(browser,width,height,label):
     assert "EST1 - L26" in page.locator(".wx-live-station").nth(0).inner_text()
     live_text = page.locator(".wx-line26").inner_text()
     assert "EST1 - L26" in live_text and "21,5" in live_text and "12,4" in live_text and "87%" in live_text
-    assert "Medição há" in live_text
     assert page.locator(".wx-future-rain-grid .wx-model-wrf").is_visible()
     assert "B843" not in page.locator(".wx-shell").inner_text()
     assert "Estação Local" in page.locator(".wx-shell").inner_text()
     page.evaluate("document.fonts.ready")
-    clocks = page.locator(".wx-clock:visible")
-    assert clocks.count() == 2
-    assert page.locator(".wx-live-grid + .wx-clock").count() == 1
-    assert page.locator(".wx-future-rain-grid + .wx-clock").count() == 1
-    for clock in clocks.all():
-        assert "Última coleta" in clock.inner_text()
-        assert clock.locator("b").count() == 2
-        assert ":" in clock.locator("b").last.inner_text()
+    assert page.locator(".wx-shell .wx-clock").count() == 0
+    assert page.locator(".wx-line26 [role=status]").inner_text() == "Atualizada"
+    assert "Última medição" in live_text
+    for text in ("GitHub", "WeatherLink", "Medição há", "Leitura recente", "coleta salva"):
+        assert text not in page.locator(".wx-shell").inner_text()
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"
     data=page.evaluate("""() => {
@@ -203,7 +199,7 @@ def check_layout(browser,width,height,label):
         summary=page.locator(".wx-compare-note").inner_text()
         assert "1/30 dias avaliados" in summary and "Chuva real L26" in summary and "Ranking preliminar" in summary
         for removed in ("Acerto de ocorrência de chuva","Chuva prevista × chuva real",
-                        "Intensidade e tendência dos modelos","Como funciona a avaliação","Monitoramento das fontes"):
+                        "Intensidade e tendência dos modelos","Como funciona a avaliação"):
             assert page.get_by_text(removed,exact=True).count()==0, removed
         assert page.locator(".wx-compare-table:visible").count()==1
         history=page.locator('table[aria-label="Comparação diária de chuva"]')
@@ -226,6 +222,15 @@ def check_layout(browser,width,height,label):
         assert not compare_overflow, compare_overflow
         assert page.locator('[data-testid="stException"]').count()==0
         page.screenshot(path=str(OUTPUT/f"{label}-comparison.png"),full_page=True)
+        page.get_by_text("Monitoramento das fontes", exact=True).first.click()
+        page.locator(".wx-github").first.wait_for(timeout=15000)
+        clocks = page.locator(".wx-github .wx-clock:visible")
+        assert clocks.count() == 2
+        for clock in clocks.all():
+            assert "Última coleta" in clock.inner_text()
+            assert clock.locator("b").count() == 2
+            assert ":" in clock.locator("b").last.inner_text()
+        assert page.locator('[data-testid="stException"]').count() == 0
         page.get_by_role("tab",name="Previsão").click()
         page.locator(".wx-shell").first.wait_for(timeout=20000)
     page.close()
