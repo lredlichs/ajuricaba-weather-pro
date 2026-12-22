@@ -4,9 +4,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from weather_health import GLOBAL_MODELS, forecast_checks
-
-MODELS = (*GLOBAL_MODELS, "cptec_wrf")
+from forecast_coverage import MODELS, model_checks
 
 EXTRA = "8,38,53 * * * *"
 
@@ -27,7 +25,7 @@ def should_collect(event, schedule, now, latest, diagnostics):
     # Check the live seven-day window, including the new day after midnight.
     # Ensemble and cloud cover are monitored separately.
     try:
-        current = forecast_checks({"comparison": latest["comparison"]}, now)
+        current = model_checks({"comparison": latest["comparison"]}, now)
         attempted = diagnostics["source_checks"]
         failed = [m for m in MODELS if current[m]["state"] != "ok"
                   or attempted[m]["state"] != "ok" or m in diagnostics.get("forecast_errors", {})]

@@ -8,14 +8,11 @@ from __future__ import annotations
 
 import math
 import pandas as pd
+from forecast_coverage import GLOBAL_MODELS, MODELS, FIELDS, model_checks, valid_number
 
 TZ = "America/Sao_Paulo"
 HOUR = pd.Timedelta(hours=1)
-GLOBAL_MODELS = ("icon_global", "ncep_gfs_global", "ecmwf_ifs")
 LABELS = dict(zip(GLOBAL_MODELS, ("ICON", "GFS", "ECMWF")))
-FIELDS = {"temperature_2m": (-15, 55), "precipitation": (0, 200),
-          "relative_humidity_2m": (0, 100), "wind_speed_10m": (0, 180),
-          "wind_gusts_10m": (0, 250)}
 MAX_COLLECTION_AGE_H = 3
 MAX_FORECAST_AGE_H = 12
 
@@ -32,10 +29,6 @@ def age_hours(stamp, now):
         return None
 
 
-def valid_number(value, low, high):
-    return type(value) in (float, int) and math.isfinite(value) and low <= value <= high
-
-
 def periods(now):
     """Exact UI horizon, including end-of-hour timestamps for rainfall."""
     now = pd.Timestamp(now).tz_convert("UTC")
@@ -44,38 +37,9 @@ def periods(now):
     return first, end
 
 
-def _coverage(rows, field, model, expected):
-    try:
-        points = {}
-        low, high = FIELDS.get(field, (0, 200))
-        for row in rows:
-            t = pd.Timestamp(row["time"])
-            if t.tzinfo is None or pd.isna(t):
-                return 0
-            if t in points:
-                return 0
-            points[t] = row.get(model)
-        return sum(valid_number(points.get(t), low, high) for t in expected)
-    except (ValueError, KeyError, TypeError, OverflowError):
-        return 0
-
-
 def forecast_checks(payload, now):
     start, end = periods(now)
-    comparison = payload.get("comparison", {})
-    statuses = {}
-    for model in (*GLOBAL_MODELS, "cptec_wrf"):
-        metrics = {}
-        for field in (("precipitation",) if model == "cptec_wrf" else FIELDS):
-            times = pd.date_range(start + (HOUR if field == "precipitation" else pd.Timedelta(0)),
-                                  end - (pd.Timedelta(0) if field == "precipitation" else HOUR), freq="h")
-            total = len(times)
-            valid = _coverage(comparison.get(field, []), field, model, times)
-            metrics[field] = {"valid": valid, "expected": total}
-        complete = all(m["expected"] > 0 and m["valid"] == m["expected"] for m in metrics.values())
-        any_data = any(m["valid"] for m in metrics.values())
-        statuses[model] = {"state": "ok" if complete else "partial" if any_data else "missing",
-                           "coverage": metrics}
+    statuses = model_checks(payload, pd.Timestamp(now).to_pydatetime())
     ens = payload.get("ensemble", {})
     today = pd.Timestamp(now).tz_convert(TZ).normalize()
     window_starts = list(dict.fromkeys(max(start, (today + pd.DateOffset(days=i)).tz_convert("UTC"))
@@ -100,9 +64,14 @@ def core_complete(checks):
     return all(checks.get(m, {}).get("state") == "ok" for m in GLOBAL_MODELS)
 
 
+def publication_complete(checks):
+    # The Streamlit live fallback uses core_complete for its global-only data.
+    return all(checks.get(m, {}).get("state") == "ok" for m in MODELS)
+
+
 def can_preserve(payload, now):
     age = age_hours(payload.get("generated_utc"), now)
-    return age is not None and age <= MAX_FORECAST_AGE_H and core_complete(forecast_checks(payload, now))
+    return age is not None and age <= MAX_FORECAST_AGE_H and publication_complete(forecast_checks(payload, now))
 
 
 def station_check(reading, now):

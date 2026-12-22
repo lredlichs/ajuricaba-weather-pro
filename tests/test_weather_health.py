@@ -114,3 +114,55 @@ class HealthTests(unittest.TestCase):
             collect.main()
             self.assertEqual(p.read_bytes(),original)
             self.assertIn("preservado",collect.read_json(Path(root)/"diagnostics.json")["forecast_state"])
+
+    def test_wrf_gap_alone_prevents_complete_publication(self):
+        from weather_health import publication_complete
+        p = fixture()
+        p["comparison"]["precipitation"][-1]["cptec_wrf"] = None
+        checks = forecast_checks(p, NOW)
+        self.assertTrue(core_complete(checks))
+        self.assertFalse(publication_complete(checks))
+        self.assertFalse(can_preserve(p, NOW))
+
+    def test_wrf_only_failure_preserves_valid_file(self):
+        now = pd.Timestamp.now(tz="UTC")
+        times = pd.date_range(now.ceil("h"), periods=192, freq="h", name="time")
+        data = {m: pd.DataFrame(dict.fromkeys(FIELDS, 1.0), index=times) for m in GLOBAL_MODELS}
+        with (TemporaryDirectory() as root, patch.object(collect, "DATA", Path(root)),
+              patch.object(collect, "collect_operational_models", return_value=(data, {})),
+              patch.object(collect, "collect_hourly", return_value={}),
+              patch.object(collect, "fetch_ensemble", return_value={}),
+              patch.object(collect, "collect_metadata", return_value={})):
+            p = Path(root)/"latest.json"
+            collect.write_json(p, fixture(now))
+            original = p.read_bytes()
+            collect.main()
+            diag = collect.read_json(Path(root)/"diagnostics.json")
+            self.assertTrue(core_complete(diag["source_checks"]))
+            self.assertEqual(diag["source_checks"]["cptec_wrf"]["state"], "missing")
+            self.assertIn("preservado", diag["forecast_state"])
+            self.assertEqual(p.read_bytes(), original)
+
+    def test_metadata_retry_and_domains(self):
+        from source_provenance import fetch_metadata
+        import requests
+        with patch("source_provenance.requests.get") as get, patch("source_provenance.time.sleep"):
+            response = get.return_value
+            response.json.return_value = {"last_run_initialisation_time": "2025-12-17T00:00:00Z",
+                                          "last_run_availability_time": "1765944000"}
+            get.side_effect = [requests.Timeout(), response, response]
+            for model, domain in (("icon_global", "dwd_icon"), ("ecmwf_ifs", "ecmwf_ifs")):
+                info = fetch_metadata(model)
+                self.assertEqual(info["state"], "reported")
+                self.assertIn("/" + domain + "/", info["metadata_url"])
+            self.assertEqual(get.call_count, 3)
+
+    def test_pending_does_not_claim_current_run(self):
+        from source_provenance import remember_last_report
+        m = parse_metadata({"last_run_initialisation_time": NOW.isoformat(),
+                            "last_run_availability_time": (NOW + pd.Timedelta(hours=1)).isoformat()}, NOW)
+        self.assertEqual(m["state"], "pending")
+        previous = {"latest_published_run_utc": (NOW - pd.Timedelta(hours=6)).isoformat()}
+        remember_last_report(m, previous, NOW)
+        self.assertNotIn("latest_published_run_utc", m)
+        self.assertEqual(m["last_known_run_utc"], previous["latest_published_run_utc"])

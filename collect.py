@@ -6,8 +6,8 @@ from engine import VARIABLES, LAT, LON, ELEV
 from operational import collect_operational_models, forecast, POLICY_VERSION, specialist_usage
 from ensemble_rain import fetch_ensemble
 from wrf_rain import collect_hourly, hourly_rain
-from weather_health import forecast_checks, core_complete, can_preserve, age_hours, MAX_FORECAST_AGE_H
-from source_provenance import collect_metadata
+from weather_health import forecast_checks, publication_complete, can_preserve, age_hours, MAX_FORECAST_AGE_H
+from source_provenance import collect_metadata, remember_last_report
 
 DATA = Path("data")
 
@@ -59,6 +59,7 @@ def main():
             ens = fetch_ensemble()
             provenance = collect_metadata(forecasts)
             for model, record in provenance.items():
+                remember_last_report(record, previous.get("forecast_source", {}).get(model), issued)
                 record["collected_utc"] = forecasts[model].attrs.get("collected_utc")
             payload["forecast_source"] = provenance
             diagnostics["forecast_source"] = provenance
@@ -67,11 +68,11 @@ def main():
             diagnostics["ensemble"]["complete_windows"] = len(ens.get("windows", {}))
             checks = forecast_checks(payload, issued)
             diagnostics["source_checks"] = checks
-            if core_complete(checks) and not errors:
+            if publication_complete(checks) and not errors:
                 diagnostics["forecast_state"] = "Dados coletados"
             else:
-                diagnostics["forecast_state"] = "Coleta global parcial"
-            # Never replace a complete current set of global forecasts with
+                diagnostics["forecast_state"] = "Coleta parcial dos modelos"
+            # Never replace a complete current set of four forecasts with
             # a degraded attempt; preserve its original collection timestamp.
             if diagnostics["forecast_state"] != "Dados coletados" and can_preserve(previous, issued):
                 diagnostics["forecast_state"] = "Coleta parcial; último arquivo completo preservado"
