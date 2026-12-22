@@ -114,6 +114,12 @@ def check_layout(browser,width,height,label):
     assert "B843" not in page.locator(".wx-shell").inner_text()
     assert "Estação Local" in page.locator(".wx-shell").inner_text()
     page.evaluate("document.fonts.ready")
+    update = page.locator(".wx-future-rain-grid + .wx-forecast-update")
+    assert update.is_visible()
+    assert update.locator(".wx-l26-status").is_visible()
+    assert "Última atualização" in update.inner_text()
+    assert ":" in update.locator("b").inner_text()
+    assert page.locator(".wx-shell .wx-forecast-details").count() == 0
     assert page.locator(".wx-shell .wx-clock").count() == 0
     assert page.locator(".wx-line26 [role=status]").inner_text() == "Atualizada"
     assert "Última medição" in live_text
@@ -226,6 +232,7 @@ def check_layout(browser,width,height,label):
         page.locator(".wx-github").first.wait_for(timeout=15000)
         clocks = page.locator(".wx-github .wx-clock:visible")
         assert clocks.count() == 2
+        assert "CPTEC/INPE" in page.locator(".wx-forecast-details:visible").inner_text()
         for clock in clocks.all():
             assert "Última coleta" in clock.inner_text()
             assert clock.locator("b").count() == 2

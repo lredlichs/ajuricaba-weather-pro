@@ -464,6 +464,8 @@ div[role="dialog"] [data-testid="stCaptionContainer"]{color:#344f68!important}
 .wx-live-station{box-sizing:border-box;position:relative;border-radius:13px!important;box-shadow:0 4px 16px #1a67880d}
 .wx-live-station.wx-line26{background:linear-gradient(135deg,#cce9e4,#d3e7f3)!important;border-color:#85c2ba!important;border-top:3px solid #19a78b!important}
 .wx-live-title{display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap}
+.wx-forecast-update{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;margin-top:10px;font-size:.85rem;color:#193c57}
+.wx-forecast-update .wx-time{white-space:nowrap}
 .wx-l26-status{display:inline-block;max-width:100%;box-sizing:border-box;font-size:.76rem;font-weight:700;letter-spacing:0;word-spacing:1px;line-height:1.3;padding:3px 7px;border:1px solid currentColor;border-radius:6px;font-variant-numeric:tabular-nums}
 .wx-l26-status::before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:5px}
 .wx-l26-status.pending{color:#804400;background:#fff1c9}
@@ -782,6 +784,33 @@ def temperature_class(value):
     return "wx-temp-hot"
 
 
+def forecast_update_html(count, hours, generated_utc, now):
+    """Status of the displayed rain window. The forecast updates every three hours."""
+    stamp = utc(generated_utc)
+    age_h = age_hours(generated_utc, now)
+    updated = "—"
+    if stamp is not None and age_h is not None:
+        local = stamp.tz_convert(TZ)
+        updated = local.strftime("%H:%M" if local.date() == now.tz_convert(TZ).date() else "%d/%m %H:%M")
+    if not hours:
+        state, label = "pending", "Sem horas completas restantes"
+    elif age_h is None:
+        state, label = "failed", "Indisponível"
+    elif age_h > MAX_FORECAST_AGE_H:
+        state, label = "failed", "Desatualizada"
+    elif not count:
+        state, label = "failed", "Indisponível"
+    elif count < len(RAIN_MODELS):
+        state, label = "pending", "Parcial"
+    elif age_h > MAX_COLLECTION_AGE_H:
+        state, label = "pending", "Atrasada"
+    else:
+        state, label = "ok", "Atualizada"
+    return ('<div class="wx-forecast-update">'
+            f'<span role="status" class="wx-l26-status {state}">{label}</span>'
+            f'<div class="wx-time">{glyph("clock")}Última atualização <b>{updated}</b></div></div>')
+
+
 def model_availability_html(totals, future_hours, age):
     """Coverage of the same precipitation period shown by the four cards."""
     total_count = len(RAIN_MODELS)
@@ -883,15 +912,15 @@ def station_collection_line(ledger, now):
             f' · Próxima<span> programada</span> <b>{upcoming}</b></div>')
 
 
-def render_live_header():
+def render_live_header(summary):
     public = _line26_public_cached()
     direct = (_line26_cached(line26_api_key, line26_api_secret, line26_sensor_lsid)
               if line26_api_key and line26_api_secret else {})
-    render_station(public, direct, forecast_summary(pd.Timestamp.now(tz="UTC")))
+    render_station(public, direct, summary)
 
 
 @st.fragment(run_every="60s")
-def render_station(public, direct, forecast_html):
+def render_station(public, direct, summary):
     # Re-evaluate age without refetching weather data on each timer tick.
     now = pd.Timestamp.now(tz="UTC")
     candidates = []
@@ -921,11 +950,13 @@ def render_station(public, direct, forecast_html):
                         stamps.append(stamp)
         station["timestamp"] = max(stamps, default=None)
     l26_card = station_card(station, now)
+    forecast_html, count, hours, _ = summary
+    update = forecast_update_html(count, hours, payload.get("generated_utc"), now)
     html(f'<section class="wx-shell" style="color:#193c57">'
          f'<div class="wx-head"><div><div class="wx-city">{glyph("pin")}Ajuricaba / RS</div>'
          f'<div class="wx-station-label" style="margin-top:10px">{glyph("station")}Estação Local</div></div></div>'
          f'<div class="wx-live-grid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px">{l26_card}</div>'
-         f'{forecast_html}</section>')
+         f'{forecast_html}{update}</section>')
 
 
 def forecast_summary(now):
@@ -958,15 +989,19 @@ def forecast_summary(now):
         wrf_source = "CPTEC/INPE · disponível"
 
     future_cells += (
-        f'<div class="wx-future-cell wx-model-wrf" title="{escape(wrf_source, quote=True)}">'
+        '<div class="wx-future-cell wx-model-wrf">'
         '<small style="color:#633ca2;font-weight:700">WRF</small>'
         f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">{fmt(wrf_total, " mm", 1)}</div></div>'
     )
-    return (
+    cards = (
          f'<div style="border-top:1px solid #d6e6ef;margin:16px 0 12px"></div>'
          f'<div class="wx-section-label">{glyph("rain")}Chuva prevista para o restante do dia</div>'
-         f'<div class="wx-future-rain-grid">{future_cells}</div>'
-         f'<div style="font-size:.75rem;color:#405c74">{source_html} · Horas completas futuras: {future_start:%Hh}–24h · WRF: {escape(wrf_source)}</div>')
+         f'<div class="wx-future-rain-grid">{future_cells}</div>')
+    count = sum(pd.notna(future_totals.get(model)) for model, _ in RAIN_MODELS)
+    period = f" · Horas completas futuras: {future_start:%Hh}–24h" if future_hours else ""
+    details = (f'<div class="wx-forecast-details" style="font-size:.82rem;margin:6px 0 12px">'
+               f'{source_html}{period} · WRF: {escape(wrf_source)}</div>')
+    return cards, count, future_hours, details
 
 
 
@@ -1262,7 +1297,7 @@ def render_comparison(data):
     render_daily_history(data, now, sample)
 
 
-def render_system_health(data):
+def render_system_health(data, forecast_details):
     with st.expander("Monitoramento das fontes"):
         clock = pd.Timestamp.now(tz="UTC").to_pydatetime()
         retry = should_collect("schedule", SCHEDULE, clock, saved_forecast, diag)
@@ -1273,6 +1308,7 @@ def render_system_health(data):
         st.caption(f'Fonte da última consulta da L26: {health.get("source") or "Não informada"}')
         html('<div class="wx-github"><strong>Previsões · ICON, GFS, ECMWF e WRF</strong>'
              f'{collection_line(last_success(diag), clock, 30 if retry else 180, retry)}</div>')
+        html(forecast_details)
         sky_diag = read_json(DATA/"sky_diagnostics.json")
         issues = collection_issues(diag,data,sky_diag,pd.Timestamp.now(tz="UTC"))
         if issues:
@@ -1317,7 +1353,8 @@ refresh_dashboard()
 accuracy_data = load_accuracy()
 tab_home, tab_comparison = st.tabs(["Previsão", "Comparação e ranking"])
 with tab_home:
-    render_live_header()
+    summary = forecast_summary(pd.Timestamp.now(tz="UTC"))
+    render_live_header(summary)
     html(f'<div class="wx-compact-heading"><strong>{glyph("calendar")}Previsão 7 dias</strong><span>Toque em um dia para ver os horários</span></div>')
     html(daily_table())
     requested_day = st.query_params.get("dia", "")
@@ -1327,4 +1364,4 @@ with tab_home:
 
 with tab_comparison:
     render_comparison(accuracy_data)
-    render_system_health(accuracy_data)
+    render_system_health(accuracy_data, summary[3])
