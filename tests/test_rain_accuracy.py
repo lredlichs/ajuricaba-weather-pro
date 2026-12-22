@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import pandas as pd
 from line26_accuracy import (empty, load, bounds, MODELS, capture_forecast, only_line26,
-                           ingest_line26, eligible, ranking, event_score, reconciled_total, LINE26_UUID, add_archived_wrf)
+                           ingest_line26, eligible, ranking, event_score, reconciled_total, LINE26_UUID, ranking_cutoff, older_snapshot)
 from wrf_rain import WRF
 
 DAY = "2026-12-15"
@@ -45,6 +45,31 @@ class AccuracyTests(unittest.TestCase):
         self.assertFalse(capture_forecast(d, forecast(ISSUED+pd.Timedelta(hours=2)), START))
         self.assertEqual(d["days"][DAY]["forecast"][MODELS[0]],24)
         self.assertFalse(capture_forecast(empty(), forecast(START), START))
+
+    def test_cutoff_is_21_brasilia_and_is_inclusive(self):
+        cutoff = ranking_cutoff(DAY)
+        self.assertEqual(cutoff, pd.Timestamp("2026-12-15T00:00:00Z"))
+        self.assertEqual(ranking_cutoff("2027-01-01"), pd.Timestamp("2027-01-01T00:00Z"))
+        d = empty()
+        self.assertTrue(capture_forecast(d, forecast(), ISSUED))
+        self.assertTrue(capture_forecast(d, forecast(cutoff), cutoff))
+        late = cutoff + pd.Timedelta(seconds=1)
+        self.assertFalse(capture_forecast(d, forecast(late), late))
+        self.assertFalse(capture_forecast(empty(), forecast(cutoff), late))
+        self.assertEqual(d["days"][DAY]["issued_utc"], cutoff.isoformat())
+        close_l26(d)
+        self.assertTrue(eligible(DAY, d["days"][DAY], NOW))
+        d["days"][DAY]["issued_utc"] = late.isoformat()
+        self.assertEqual(ranking(d, NOW), [])
+
+    def test_age_at_cutoff_and_older_snapshot_warning(self):
+        cutoff = ranking_cutoff(DAY)
+        for hours, accepted, flagged in [(3, True, False), (6, True, True),
+                                         (12, True, True), (13, False, False)]:
+            issued = cutoff - pd.Timedelta(hours=hours)
+            d = empty()
+            self.assertEqual(capture_forecast(d, forecast(issued), issued), accepted)
+            self.assertEqual(older_snapshot(DAY, d["days"].get(DAY, {})), flagged)
 
     def test_complete_midnight_and_ranking(self):
         d = empty()
@@ -124,17 +149,17 @@ class AccuracyTests(unittest.TestCase):
         prior = forecast()
         for row in prior["comparison"]["precipitation"]:
             del row[WRF]
-        self.assertTrue(capture_forecast(d, prior, ISSUED))
+        self.assertFalse(capture_forecast(d, prior, ISSUED))
         close_l26(d)
         self.assertEqual(ranking(d,NOW), [])
         proof = {"run_utc": (ISSUED - pd.Timedelta(hours=12)).isoformat(),
                  "latest_source_modified_utc": NOW.isoformat(),
                  "forecast_cutoff_utc": ISSUED.isoformat(),
                  "start_utc": START.isoformat(), "end_utc": END.isoformat(), "total_mm": 25}
-        add_archived_wrf(d, {DAY: proof})
-        self.assertNotIn(WRF, d["days"][DAY]["forecast"])
+        self.assertFalse(capture_forecast(d, prior, ISSUED, archive={DAY: proof}))
+        self.assertNotIn("forecast", d["days"][DAY])
         proof["latest_source_modified_utc"] = (ISSUED - pd.Timedelta(hours=1)).isoformat()
-        add_archived_wrf(d, {DAY: proof})
+        self.assertTrue(capture_forecast(d, prior, ISSUED, archive={DAY: proof}))
         self.assertEqual(d["days"][DAY]["forecast"][WRF], 25)
         self.assertEqual(len(ranking(d, NOW)), 4)
 

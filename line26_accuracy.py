@@ -14,7 +14,7 @@ from collect import read_json, write_json
 from rain_model_display import RAIN_MODELS, complete_totals
 from wrf_rain import WRF
 from line26_archive import METHOD as ARCHIVE_METHOD, validate_proof, fetch_archive, credentials
-from weather_health import station_check
+from weather_health import station_check, MAX_FORECAST_AGE_H, MAX_COLLECTION_AGE_H
 from weather_gate import station_success
 
 TZ = "America/Sao_Paulo"
@@ -41,6 +41,25 @@ def utc(value):
 def bounds(day):
     start = pd.Timestamp(day, tz=TZ)
     return start.tz_convert("UTC"), (start + pd.DateOffset(days=1)).tz_convert("UTC")
+
+
+def ranking_cutoff(day):
+    """21:00 in Ajuricaba on the calendar day before the target day."""
+    previous = pd.Timestamp(day).date() - timedelta(days=1)
+    return pd.Timestamp(f"{previous} 21:00", tz=TZ).tz_convert("UTC")
+
+
+def in_ranking_window(day, issued):
+    cutoff = ranking_cutoff(day)
+    return cutoff - MAX_FORECAST_AGE_H * H <= issued <= cutoff
+
+
+def older_snapshot(day, record):
+    try:
+        issued = utc(record["issued_utc"])
+        return ranking_cutoff(day) - issued > MAX_COLLECTION_AGE_H * H
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
 
 
 def valid(value, maximum=10000):
@@ -108,7 +127,7 @@ def add_archived_wrf(data, archive):
             forecast = record["forecast"]
             if valid(forecast.get(WRF)) or not all(valid(forecast.get(m)) for m in BASE_MODELS):
                 continue
-            if (issued != utc(entry["forecast_cutoff_utc"]) or
+            if (not in_ranking_window(day, issued) or issued != utc(entry["forecast_cutoff_utc"]) or
                     not utc(entry["run_utc"]) <= utc(entry["latest_source_modified_utc"]) <= issued < start or
                     utc(entry["start_utc"]) != start or utc(entry["end_utc"]) != end or
                     not valid(entry["total_mm"])):
@@ -119,8 +138,12 @@ def add_archived_wrf(data, archive):
             continue
 
 
-def capture_forecast(data, payload, now):
-    """Keep latest common complete next-day forecast before local midnight."""
+def capture_forecast(data, payload, now, *, archive=None):
+    """Select the newest complete common snapshot up to 21:00, inclusive.
+
+    Live updates stop at the cutoff. Historical replay uses the publication
+    time from Git, and can supply a WRF archive with independent time proof.
+    """
     now = utc(now)
     try:
         issued = utc(payload["generated_utc"])
@@ -130,7 +153,7 @@ def capture_forecast(data, payload, now):
         if target < START_DATE or target < (now.tz_convert(TZ).date() - timedelta(days=1)).isoformat():
             return False
         start, end = bounds(target)
-        if issued >= start:
+        if now > ranking_cutoff(target) or not in_ranking_window(target, issued):
             return False
         raw = pd.DataFrame(payload["comparison"]["precipitation"])
         raw.index = pd.DatetimeIndex(pd.to_datetime(raw.pop("time"), utc=True))
@@ -139,19 +162,21 @@ def capture_forecast(data, payload, now):
         totals = complete_totals(raw, start, int((end-start)/H))
         if not all(valid(totals.get(m)) for m in BASE_MODELS):
             return False
+        new_forecast = {m: round(totals[m], 4) for m in MODELS if valid(totals.get(m))}
+        candidate = {"issued_utc": issued.isoformat(), "forecast": new_forecast}
+        if WRF not in new_forecast and archive:
+            add_archived_wrf({"days": {target: candidate}}, {target: archive.get(target, {})})
+        if set(new_forecast) != set(MODELS):
+            return False
         record = data["days"].setdefault(target, {})
         if record.get("issued_utc"):
-            if now >= start or utc(record["issued_utc"]) >= issued:
+            prior = utc(record["issued_utc"])
+            if (in_ranking_window(target, prior) and prior >= issued
+                    and all(valid(record.get("forecast", {}).get(m)) for m in MODELS)):
                 return False
-            if valid(record.get("forecast", {}).get(WRF)) and not valid(totals.get(WRF)):
-                return False
-        new_forecast = {m: round(totals[m], 4) for m in MODELS if valid(totals.get(m))}
-        if record.get("forecast") and set(record["forecast"]) != set(new_forecast):
-            # Preserve earlier captures when moving to a new model cohort.
-            record.setdefault("previous_model_forecast", {"issued_utc": record.get("issued_utc"),
-                                                           "forecast": record["forecast"]})
-        record.pop("wrf_archive", None)
-        record.update(issued_utc=issued.isoformat(), forecast=new_forecast)
+        for field in ("wrf_archive", "forecast_source_commit", "forecast_source_wrf"):
+            record.pop(field, None)
+        record.update(candidate)
         provenance = payload.get("forecast_source")
         if isinstance(provenance, dict):
             record["forecast_source"] = provenance
@@ -303,7 +328,7 @@ def eligible(day, record, now):
         if now < end or record.get("line26_complete") is not True:
             return False
         issued = utc(record["issued_utc"])
-        if issued >= start or issued.tz_convert(TZ).date() != (start.tz_convert(TZ).date() - timedelta(days=1)):
+        if not in_ranking_window(day, issued):
             return False
         close = record["line26_close"]
         if close.get("method") == ARCHIVE_METHOD:

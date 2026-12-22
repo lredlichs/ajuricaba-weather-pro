@@ -15,7 +15,7 @@ from wrf_rain import WRF, hourly_rain, remaining_rain
 from line26_live import get_recent_observation
 from line26_public import fetch_public
 from local_weather_display import local_observations, measurement_status, utc
-from line26_accuracy import LINE26_UUID, load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
+from line26_accuracy import older_snapshot, ranking_cutoff, LINE26_UUID, load as load_accuracy, ranking as accuracy_ranking, eligible as accuracy_eligible
 # Streamlit may reload app.py before refreshing an already-imported line26_live.
 # The optional local-temperature adapter must never take down the forecast UI.
 try:
@@ -1216,7 +1216,7 @@ def render_model_ranking(data, now):
 
 def render_daily_history(data, now, sample):
     st.markdown("#### Comparativo diário")
-    st.caption("Verde: menor erro do dia (0,01 mm). Abaixo da data: horário da previsão usada. Abaixo de cada previsão: diferença em relação à L26.")
+    st.caption("Última previsão completa até as 21h da véspera (Brasília). Verde indica o menor erro do dia.")
     sample_dates = {day for day,_ in sample}
     local_today = now.tz_convert(TZ).date()
     rows = []
@@ -1234,7 +1234,8 @@ def render_daily_history(data, now, sample):
             if rec.get("line26_close",{}).get("method") == "weatherlink-historic-intervals-v1":
                 status += " · Histórico oficial"
         elif closed:
-            status = "Fechado · sem comparação válida"
+            status = ("Sem previsão válida até 21h" if not rec.get("forecast")
+                      else "Fechado · sem comparação válida")
             badge = " wx-status-pending"
         elif date.date() < local_today:
             status = "L26 · fechamento pendente"
@@ -1244,6 +1245,8 @@ def render_daily_history(data, now, sample):
             badge = " wx-status-today"
         else:
             status = "Aguardando medição"
+        if older_snapshot(day, rec) and now >= ranking_cutoff(day):
+            status += " · Previsão anterior às 18h"
         actual = rec.get("line26_closed_mm") if closed else rec.get("line26_mm")
         obs_hint = "24 h" if closed else ""
         if not closed and actual is not None and pd.notna(actual):

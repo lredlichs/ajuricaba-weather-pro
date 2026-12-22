@@ -23,7 +23,7 @@ class ArchiveTests(unittest.TestCase):
         proof=parse_archive(response(),START,END)
         self.assertEqual(validate_proof(proof,START,END),24)
         data=empty()
-        data["days"][DAY]={"issued_utc":(START-pd.Timedelta(hours=1)).isoformat(),
+        data["days"][DAY]={"issued_utc":(START-pd.Timedelta(hours=3)).isoformat(),
                           "forecast":{m:24 for m in MODELS}}
         with patch("line26_accuracy.fetch_archive",return_value=proof):
             self.assertEqual(recover_pending(data,END+pd.Timedelta(hours=1),"key","secret"),1)
