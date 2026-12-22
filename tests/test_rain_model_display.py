@@ -6,7 +6,8 @@ import pandas as pd
 
 from operational import ICON, GFS, ECMWF
 from wrf_rain import WRF
-from rain_model_display import RAIN_MODELS, complete_totals, high_outlier, hourly_model_rain
+from rain_model_display import (RAIN_MODELS, complete_totals, forecast_issued_label,
+                                high_outlier, hourly_model_rain)
 
 
 class ModelRainDisplayTests(unittest.TestCase):
@@ -62,6 +63,16 @@ class ModelRainDisplayTests(unittest.TestCase):
         totals = {ICON: 88.3, GFS: 41.4, ECMWF: 41.19}
         self.assertEqual(high_outlier(totals), ICON)
         self.assertEqual(totals[ICON], 88.3)
+
+    def test_forecast_issued_label_uses_local_time(self):
+        # 23:44 UTC on 20/12 is 20:44 in America/Sao_Paulo.
+        record = {"issued_utc": "2026-12-20T23:44:42.296526+00:00"}
+        self.assertEqual(forecast_issued_label(record), "Prev. 20/12 20:44")
+
+    def test_forecast_issued_label_never_guesses(self):
+        for record in ({}, {"issued_utc": None}, {"issued_utc": "invalid"},
+                       {"issued_utc": "2026-12-20T23:44:42"}, None):
+            self.assertEqual(forecast_issued_label(record), "")
 
     def test_disagreement_requires_three_complete_models(self):
         self.assertIsNone(high_outlier({ICON: 88.3, GFS: 41.4, ECMWF: None}))

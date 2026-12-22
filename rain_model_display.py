@@ -15,6 +15,22 @@ from wrf_rain import WRF
 
 RAIN_MODELS = ((ICON, "ICON"), (GFS, "GFS"), (ECMWF, "ECMWF"), (WRF, "WRF"))
 HOUR = pd.Timedelta(hours=1)
+TZ = "America/Sao_Paulo"
+
+
+def forecast_issued_label(record):
+    """Compact local label for the forecast snapshot used in the ranking.
+
+    ``issued_utc`` is when the daily-comparison forecast was captured. An
+    absent, naive or invalid timestamp yields no label rather than a guess.
+    """
+    try:
+        stamp = pd.Timestamp(record.get("issued_utc"))
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return ""
+    if pd.isna(stamp) or stamp.tzinfo is None:
+        return ""
+    return "Prev. " + stamp.tz_convert(TZ).strftime("%d/%m %H:%M")
 
 
 def hourly_model_rain(raw, first, hours):
