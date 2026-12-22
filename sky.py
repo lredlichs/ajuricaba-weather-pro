@@ -5,6 +5,7 @@ import json
 import numpy as np
 import pandas as pd
 import requests
+from forecast_site import LOCATION
 from engine import LAT,LON,ELEV,TZ
 from collect import write_json
 from weather_health import periods
@@ -102,7 +103,7 @@ def save_snapshot():
     out,models,updated,errors = collect_sky()
     rows = out.reset_index().rename(columns={"Horário":"time"})
     rows["time"] = rows["time"].map(lambda t:t.isoformat())
-    result = {"generated_utc":updated,"models":models,"errors":errors,
+    result = {"location":LOCATION,"generated_utc":updated,"models":models,"errors":errors,
               "rows":json.loads(rows.to_json(orient="records"))}
     root = Path("data")
     root.mkdir(exist_ok=True)
@@ -111,7 +112,7 @@ def save_snapshot():
     expected = pd.date_range(start, end-pd.Timedelta(hours=1), freq="h").tz_convert(TZ)
     future = out.reindex(expected)
     complete_models = len(models) if len(future) and future["families"].eq(len(models)).all() else 0
-    diagnostics = {"generated_utc":updated,"models":models,"errors":errors,"valid_hours":valid,
+    diagnostics = {"location":LOCATION,"generated_utc":updated,"models":models,"errors":errors,"valid_hours":valid,
                    "complete_models":complete_models,
                    "source_hours":out.loc[out["cloud_cover"].notna(),"source"].value_counts().to_dict()}
     write_json(root/"sky_diagnostics.json", diagnostics)

@@ -2,7 +2,8 @@
 import json
 from pathlib import Path
 import pandas as pd
-from engine import VARIABLES, LAT, LON, ELEV
+from engine import VARIABLES
+from forecast_site import LOCATION, current_site
 from operational import collect_operational_models, forecast, POLICY_VERSION, specialist_usage
 from ensemble_rain import fetch_ensemble
 from wrf_rain import collect_hourly, hourly_rain
@@ -37,11 +38,14 @@ def frame_payload(df):
 
 def main():
     now = pd.Timestamp.now(tz="UTC")
-    diagnostics = {"attempted_utc": now.isoformat(), "location": {"station": "SIMAGRORS064-FETAG-LINHA 26", "lat": LAT, "lon": LON, "elevation": ELEV}, "mode": "forecast"}
+    diagnostics = {"attempted_utc": now.isoformat(), "location": LOCATION, "mode": "forecast"}
     forecasts, errors = collect_operational_models()
     diagnostics["forecast_errors"] = errors
     diagnostics["forecast_counts"] = {m: {v: int(df[v].notna().sum()) for v in VARIABLES if v in df} for m,df in forecasts.items()}
     previous = read_json(DATA/"latest.json")
+    # Never carry an ensemble, metadata or WRF accumulations across sites.
+    if not current_site(previous):
+        previous = {}
     if forecasts:
         wrf = collect_hourly(previous.get("wrf", {}))
         # Recompute time after collection; never present elapsed valid times as future forecasts.
@@ -52,7 +56,7 @@ def main():
             matrix["precipitation"] = matrix["precipitation"].join(wrf_rain, how="outer")
             matrix["precipitation"].index.name = "time"
         diagnostics["wrf"] = {"run_utc": wrf.get("run_utc"), "future_hours": len(wrf_rain)}
-        payload = {"generated_utc": issued.isoformat(), "station":"SIMAGRORS064-FETAG-LINHA 26", "models":list(forecasts),
+        payload = {"generated_utc": issued.isoformat(), "station":LOCATION["station"], "location":LOCATION, "models":list(forecasts),
                    "policy_version":POLICY_VERSION, "specialist_usage":specialist_usage(out), "wrf":wrf,
                    "forecast":{v:frame_payload(df) for v,df in out.items()},
                    "comparison":{v:frame_payload(df) for v,df in matrix.items()}}
@@ -61,6 +65,7 @@ def main():
             provenance = collect_metadata(forecasts)
             for model, record in provenance.items():
                 remember_last_report(record, previous.get("forecast_source", {}).get(model), issued)
+                record.setdefault("exact_forecast_run_verified", False)
                 record["collected_utc"] = forecasts[model].attrs.get("collected_utc")
             payload["forecast_source"] = provenance
             diagnostics["forecast_source"] = provenance

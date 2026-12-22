@@ -3,7 +3,7 @@ from __future__ import annotations
 import pandas as pd
 import requests
 
-LAT, LON, ELEV = -28.2208, -53.6736, 416
+from forecast_site import LAT, LON, ELEV
 TZ = 'America/Sao_Paulo'
 MODELS = {
     'ecmwf_ifs': ('ECMWF IFS 9 km', 'ECMWF'),

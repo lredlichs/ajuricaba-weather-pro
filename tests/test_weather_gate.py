@@ -1,4 +1,5 @@
 import unittest
+from forecast_site import LOCATION
 from datetime import datetime, timedelta, timezone
 from weather_gate import should_collect, SCHEDULE, MODELS, last_success, station_success, clock_labels
 from weather_health import periods, FIELDS
@@ -13,7 +14,7 @@ def snapshot(now):
     run = pd.Timestamp(now).floor("h")
     wrf = {"run_utc":run.isoformat(), "collected_utc":now.isoformat(),
            "accumulations":{str(i):0.0 for i in range(200)}}
-    data = {"comparison": fields, "wrf":wrf, "generated_utc": now.isoformat()}
+    data = {"location": LOCATION, "comparison": fields, "wrf":wrf, "generated_utc": now.isoformat()}
     diag = {"forecast_state": "Dados coletados", "published_utc": now.isoformat(), "source_checks": {m: {"state": "ok"} for m in MODELS}}
     return data, diag
 
@@ -24,7 +25,9 @@ class WeatherGateTests(unittest.TestCase):
         d, diag = snapshot(first)
         due = first.replace(hour=23,minute=30)
         self.assertEqual(clock_labels(None, first, 180)[1], "18:07")
-        self.assertFalse(should_collect("schedule", SCHEDULE,due-timedelta(seconds=1),d,diag))
+        self.assertTrue(should_collect("schedule", SCHEDULE,due-timedelta(seconds=1),d,diag))
+        d, diag = snapshot(due-timedelta(minutes=23))
+        self.assertFalse(should_collect("workflow_run", None,due-timedelta(seconds=1),d,diag))
         self.assertTrue(should_collect("schedule", SCHEDULE,due,d,diag))
         d, diag = snapshot(due)
         self.assertFalse(should_collect("schedule", SCHEDULE,due+timedelta(minutes=12),d,diag))
@@ -111,3 +114,15 @@ class WeatherGateTests(unittest.TestCase):
         self.assertTrue(station_due({},saved))
         d["station_health"]["accepted"] = False
         self.assertTrue(station_due(d,saved))
+
+    def test_evening_recovery_and_site_change(self):
+        evening = datetime(2026,12,22,23,7,tzinfo=timezone.utc)
+        early = evening - timedelta(hours=2)
+        data, diag = snapshot(early)
+        self.assertEqual(clock_labels(None,early,180)[1], "20:07")
+        self.assertTrue(should_collect("workflow_run",None,evening,data,diag))
+        data, diag = snapshot(evening)
+        self.assertFalse(should_collect("workflow_run",None,evening,data,diag))
+        self.assertEqual(clock_labels(None,evening,180)[1], "20:37")
+        data.pop("location")
+        self.assertTrue(should_collect("schedule",SCHEDULE,evening,data,diag))

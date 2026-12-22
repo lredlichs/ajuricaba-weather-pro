@@ -1,4 +1,5 @@
 import unittest
+from forecast_site import LOCATION
 import tempfile
 import json
 from pathlib import Path
@@ -21,7 +22,7 @@ def forecast(issued=ISSUED, missing=False):
             r[MODELS[1]] = None
         rows.append(r)
     run = issued.floor("h")
-    return {"generated_utc": issued.isoformat(), "comparison":{"precipitation":rows},
+    return {"location": LOCATION, "generated_utc": issued.isoformat(), "comparison":{"precipitation":rows},
             "wrf":{"run_utc":run.isoformat(), "collected_utc":issued.isoformat(),
                    "accumulations":{str(i):round(i*1.4, 3) for i in range(50)}}}
 
@@ -169,7 +170,7 @@ class AccuracyTests(unittest.TestCase):
         self.assertFalse(capture_forecast(d, prior, ISSUED))
         close_l26(d)
         self.assertEqual(ranking(d,NOW), [])
-        proof = {"run_utc": (ISSUED - pd.Timedelta(hours=12)).isoformat(),
+        proof = {"location": LOCATION, "run_utc": (ISSUED - pd.Timedelta(hours=12)).isoformat(),
                  "latest_source_modified_utc": NOW.isoformat(),
                  "forecast_cutoff_utc": ISSUED.isoformat(),
                  "start_utc": START.isoformat(), "end_utc": END.isoformat(), "total_mm": 25, "start_mm": 8, "end_mm": 33}
@@ -192,6 +193,21 @@ class AccuracyTests(unittest.TestCase):
             del row[WRF]
         self.assertFalse(capture_forecast(d, partial, refreshed))
         self.assertIn(WRF, d["days"][DAY]["forecast"])
+
+    def test_transition_preserves_legacy_and_rejects_wrong_point(self):
+        data = empty()
+        incoming = forecast()
+        for invalid in (None, dict(LOCATION, lat=-28.2208, lon=-53.6736)):
+            self.assertFalse(capture_forecast(data, dict(incoming, location=invalid), ISSUED))
+        self.assertTrue(capture_forecast(data, incoming, ISSUED))
+        close_l26(data)
+        saved = only_line26(data)
+        self.assertEqual(saved["days"][DAY]["forecast_source_location"], LOCATION)
+        self.assertEqual(len(ranking(saved, NOW)), 4)
+        self.assertEqual(ranking(saved, NOW, legacy=True), [])
+        saved["days"][DAY].pop("forecast_source_location")
+        self.assertEqual(ranking(saved, NOW), [])
+        self.assertEqual(len(ranking(saved, NOW, legacy=True)), 4)
 
     def test_csi_ignores_correct_dry_days(self):
         pairs=[(12,12),(12,0),(0,12),(0,0),(0,0)]
@@ -241,7 +257,7 @@ class AccuracyTests(unittest.TestCase):
             if start.tz_convert("America/Sao_Paulo").month != end.tz_convert("America/Sao_Paulo").month:
                 continue
             # An incomplete case has no influence on any of the three models.
-            d["days"].setdefault(day,{}).update(issued_utc=(start-pd.Timedelta(hours=4)).isoformat(),
+            d["days"].setdefault(day,{}).update(forecast_source_location=LOCATION, issued_utc=(start-pd.Timedelta(hours=4)).isoformat(),
                 forecast=dict(zip(MODELS,(15,25,30,22))))
             # Build independent valid closure proofs for each synthetic date.
             before=reading(end-pd.Timedelta(hours=1),20,120,520)

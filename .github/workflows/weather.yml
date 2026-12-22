@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/weather.yml'
+      - 'forecast_site.py'
       - 'weather_gate.py'
       - 'forecast_coverage.py'
       - 'engine.py'
@@ -26,10 +27,14 @@ on:
       - 'tests/**'
       - 'requirements.txt'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Weather collection watchdog"]
+    branches: [main]
+    types: [completed]
   schedule:
     # L26 at :07/:37 avoids the :00/:30 scheduling peaks. The first run
-    # in each three-hour window also collects forecasts, with an extra
-    # collection at 20:37 Brasilia time before the ranking cutoff.
+    # in each three-hour window also collects forecasts, with extra
+    # collections at 20:07 and 20:37 Brasilia time before the ranking cutoff.
     - cron: '7,37 * * * *'
     # Safety check in the same local slot after the main trigger.
     - cron: '11,41 * * * *'
@@ -43,6 +48,8 @@ concurrency:
 
 jobs:
   collect:
+    # Only the trusted default branch is checked out. No upstream artifacts.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

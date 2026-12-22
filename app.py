@@ -3,6 +3,8 @@ import numpy as np
 from html import escape
 import pandas as pd
 import streamlit as st
+from forecast_site import LOCATION, current_site
+from line26_accuracy import at_l26
 from engine import VARIABLES, TZ
 from operational import MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier, forecast_issued_label
@@ -621,7 +623,7 @@ def load_sky(now):
     snapshot = read_json(DATA/"sky.json")
     try:
         stamp = pd.Timestamp(snapshot["generated_utc"])
-        if pd.Timedelta(0) <= now-stamp <= 8*H:
+        if current_site(snapshot) and pd.Timedelta(0) <= now-stamp <= 8*H:
             data = frame(snapshot.get("rows",[]))
             if (set(snapshot.get("models",[])).issubset(MODELS)
                     and "cloud_cover" in data and data["cloud_cover"].notna().any()):
@@ -688,7 +690,7 @@ def live():
     models, errors = collect_operational_models()
     issued = pd.Timestamp.now(tz="UTC")
     out, matrix = forecast(models, now=issued)
-    return {"generated_utc": issued.isoformat(), "models": list(models),
+    return {"location": LOCATION, "generated_utc": issued.isoformat(), "models": list(models),
             "policy_version": POLICY_VERSION, "specialist_usage": specialist_usage(out),
             "forecast": {v: frame_payload(d) for v, d in out.items()},
             "comparison": {v: frame_payload(d) for v, d in matrix.items()},
@@ -701,12 +703,14 @@ def usable(payload):
 
 
 def valid_payload(payload, now):
-    return (usable(payload) and payload.get("policy_version") == POLICY_VERSION
+    return (current_site(payload) and usable(payload) and payload.get("policy_version") == POLICY_VERSION
             and age_hours(payload.get("generated_utc"), now) is not None)
 
 
 diag = read_json(DATA / "diagnostics.json")
 payload = read_json(DATA / "latest.json")
+if not current_site(payload):
+    payload = {}
 saved_forecast = payload
 wrf_snapshot = payload.get("wrf", {})
 now = pd.Timestamp.now(tz="UTC")
@@ -1175,7 +1179,7 @@ def comparison_sample(data, now, scores):
     if not scores:
         return []
     return sorted((day, rec) for day, rec in data.get("days", {}).items()
-                  if accuracy_eligible(day, rec, now))[-scores[0]["days"]:]
+                  if at_l26(rec) and accuracy_eligible(day, rec, now))[-scores[0]["days"]:]
 
 
 def signed_mm(value, dec=2):
@@ -1227,7 +1231,8 @@ def render_daily_history(data, now, sample):
         closed = rec.get("line26_complete") is True
         badge = ""
         if evaluated:
-            status = "Avaliado · L26" + (" · fora da janela" if day not in sample_dates else "")
+            status = ("Avaliado · L26" + (" · fora da janela" if day not in sample_dates else "")
+                      if at_l26(rec) else "Histórico")
             badge = " wx-status-done"
             if rec.get("wrf_archive"):
                 status += " · WRF de arquivo"
@@ -1245,6 +1250,9 @@ def render_daily_history(data, now, sample):
             badge = " wx-status-today"
         else:
             status = "Aguardando medição"
+        if rec.get("forecast") and not at_l26(rec):
+            status += (" · Previsão B843" if "forecast_source_location" not in rec
+                       else " · Outro ponto")
         if older_snapshot(day, rec) and now >= ranking_cutoff(day):
             status += " · Previsão anterior às 18h"
         actual = rec.get("line26_closed_mm") if closed else rec.get("line26_mm")
@@ -1298,7 +1306,16 @@ def render_comparison(data):
                 st.warning("Coleta comparativa atrasada; medições parciais não entram no ranking.")
         except (ValueError, TypeError):
             pass
+    st.caption("Previsões e medições na Linha 26 · altitude estimada de 345 m. "
+               "O novo ranking começa no primeiro dia completo com previsões nesse ponto.")
     _, sample = render_model_ranking(data, now)
+    prior = accuracy_ranking(data, now, legacy=True)
+    if prior:
+        with st.expander("Histórico anterior · previsão B843 e medição L26"):
+            st.caption(f"{prior[0]['days']} dias avaliados separadamente. "
+                       "Esses resultados não entram no ranking atual.")
+            for row in prior:
+                st.write(f"{row['rank']}º · {row['label']} · erro médio de {fmt(row['mae'], ' mm', 2)}")
     render_daily_history(data, now, sample)
 
 

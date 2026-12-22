@@ -18,6 +18,7 @@ from line26_archive import parse_archive
 from line26_archive import METHOD as ARCHIVE_METHOD, validate_proof, fetch_archive, credentials
 from weather_health import station_check, MAX_FORECAST_AGE_H, MAX_COLLECTION_AGE_H
 from weather_gate import station_success
+from forecast_site import LOCATION, current_site
 
 TZ = "America/Sao_Paulo"
 PATH = Path("data/rain_accuracy.json")
@@ -138,6 +139,8 @@ def add_archived_wrf(data, archive):
     for day, entry in archive.items():
         try:
             record = data["days"][day]
+            if entry.get("location") != record.get("forecast_source_location"):
+                continue
             issued = utc(record["issued_utc"])
             forecast = record["forecast"]
             if valid(forecast.get(WRF)) or not all(valid(forecast.get(m)) for m in BASE_MODELS):
@@ -158,6 +161,8 @@ def capture_forecast(data, payload, now, *, archive=None):
     """
     now = utc(now)
     try:
+        if not current_site(payload):
+            return False
         issued = utc(payload["generated_utc"])
         if issued > now:
             return False
@@ -175,7 +180,8 @@ def capture_forecast(data, payload, now, *, archive=None):
         if not all(valid(totals.get(m)) for m in BASE_MODELS):
             return False
         new_forecast = {m: round(totals[m], 4) for m in MODELS if valid(totals.get(m))}
-        candidate = {"issued_utc": issued.isoformat(), "forecast": new_forecast}
+        candidate = {"issued_utc": issued.isoformat(), "forecast": new_forecast,
+                     "forecast_source_location": dict(LOCATION)}
         if WRF in new_forecast:
             increments = wrf_increments(payload.get("wrf"), issued.to_pydatetime())
             for t in pd.date_range(start + H, end, freq="h"):
@@ -384,9 +390,14 @@ def event_score(pairs, threshold):
             "false_alarms": false_alarms, "misses": misses, "observed_events": hits+misses}
 
 
-def ranking(data, now=None):
+def at_l26(record):
+    return record.get("forecast_source_location") == LOCATION
+
+
+def ranking(data, now=None, *, legacy=False):
     now = pd.Timestamp.now(tz="UTC") if now is None else utc(now)
-    scored = sorted(((d,r) for d,r in data.get("days", {}).items() if eligible(d,r,now)),
+    scored = sorted(((d,r) for d,r in data.get("days", {}).items() if (("forecast_source_location" not in r) if legacy else at_l26(r))
+                     and eligible(d,r,now)),
                     key=lambda item:item[0])[-WINDOW_DAYS:]
     if not scored:
         return []

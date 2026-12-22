@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from forecast_site import current_site
 from forecast_coverage import MODELS, model_checks
 
 LOCAL = ZoneInfo("America/Sao_Paulo")
@@ -24,9 +25,10 @@ def next_slot(now, minutes=30):
     while upcoming <= now:
         upcoming += timedelta(minutes=minutes)
     if minutes == 180:
-        extra = window(now, 1440) + timedelta(hours=20, minutes=37)
-        if now < extra < upcoming:
-            return extra
+        for minute in (7, 37):
+            extra = window(now, 1440) + timedelta(hours=20, minutes=minute)
+            if now < extra < upcoming:
+                return extra
     return upcoming
 
 
@@ -66,14 +68,14 @@ def clock_labels(stamp, now, minutes):
 
 def should_collect(event, schedule, now, latest, diagnostics):
     # Resolve by actual local slot even if GitHub delayed either trigger.
-    if event != "schedule":
+    if event not in ("schedule", "workflow_run") or not current_site(latest):
         return True
     try:
         published = datetime.fromisoformat(latest["generated_utc"])
         start = window(now, 180)
-        extra = window(now, 1440) + timedelta(hours=20, minutes=30)
-        if start < extra <= now:
-            start = extra
+        # Two independent opportunities before the 21:00 cutoff.
+        if now.astimezone(LOCAL).hour == 20:
+            start = window(now, 30)
         if not start <= published <= now:
             return True
         if not confirmed(diagnostics) or diagnostics["published_utc"] != latest["generated_utc"]:
@@ -109,6 +111,8 @@ if __name__ == "__main__":
     now = datetime.now(timezone.utc)
     run = should_collect(os.environ["GITHUB_EVENT_NAME"], event.get("schedule"),
                          now, latest, diagnostics)
+    if not current_site(read_snapshot("data/sky.json")):
+        run = True
     due = run or station_due(read_snapshot("data/rain_accuracy.json"), now)
     print("Schedule:", event.get("schedule"), "local:", now.astimezone(LOCAL).isoformat(),
           "slot:", window(now, 30).isoformat(), "collect:", due, "forecast:", run)

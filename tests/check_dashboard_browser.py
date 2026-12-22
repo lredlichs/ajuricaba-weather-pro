@@ -21,6 +21,8 @@ OUTPUT.mkdir(exist_ok=True)
 
 
 def prepare(folder):
+    sys.path.insert(0, str(ROOT))
+    from forecast_site import LOCATION
     for path in ROOT.glob("*.py"):
         shutil.copy2(path,folder/path.name)
     shutil.copytree(ROOT/".streamlit",folder/".streamlit")
@@ -32,6 +34,7 @@ def prepare(folder):
             raise RuntimeError(f"Missing saved fixture {name}")
         d=json.loads(path.read_text(encoding="utf-8"))
         shift=now.floor("h")-pd.Timestamp(d["generated_utc"]).floor("h")
+        d["location"]=LOCATION
         d["generated_utc"]=now.isoformat()
         if groups:
             for group in groups:
@@ -73,7 +76,7 @@ def prepare(folder):
               "rain_today_mm":24,"rain_month_mm":124,"rain_year_mm":524}
     after = {"station_uuid":uuid,"observed_utc":min(now,end+pd.Timedelta(minutes=10)).isoformat(),
              "rain_today_mm":2,"rain_month_mm":128,"rain_year_mm":528}
-    record = {"issued_utc":(start-pd.Timedelta(hours=4)).isoformat(),
+    record = {"forecast_source_location":LOCATION, "issued_utc":(start-pd.Timedelta(hours=4)).isoformat(),
               "forecast":{"icon_global":25,"ncep_gfs_global":29,"ecmwf_ifs":42,"cptec_wrf":31},
               "line26_mm":24,
               "line26_through":before["observed_utc"],"line26_complete":True,"line26_closed_mm":26,
@@ -86,8 +89,8 @@ def prepare(folder):
     (folder/"data"/"rain_accuracy.json").write_text(json.dumps(
         {"schema":3,"station":"SIMAGRORS064","days":{
             day:record,
-            today.isoformat():{"forecast":pending_forecast,"line26_mm":0,"line26_through":now.isoformat()},
-            tomorrow.isoformat():{"forecast":pending_forecast},
+            today.isoformat():{"forecast_source_location":LOCATION,"forecast":pending_forecast,"line26_mm":0,"line26_through":now.isoformat()},
+            tomorrow.isoformat():{"forecast_source_location":LOCATION,"forecast":pending_forecast},
         }}),encoding="utf-8")
     # Deterministic, current station reading: no calls to the live network.
     (folder/"line26_public.py").write_text(

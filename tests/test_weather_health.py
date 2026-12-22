@@ -1,4 +1,5 @@
 import unittest
+from forecast_site import LOCATION
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -23,7 +24,7 @@ def fixture(now=NOW):
     run = pd.Timestamp(now).floor("h")
     wrf = {"run_utc":run.isoformat(), "collected_utc":now.isoformat(),
            "accumulations":{str(i):0.0 for i in range(200)}}
-    return {"generated_utc":now.isoformat(), "wrf":wrf, "comparison":comparison,"policy_version":"v5-icon-gfs-ecmwf",
+    return {"location": LOCATION, "generated_utc":now.isoformat(), "wrf":wrf, "comparison":comparison,"policy_version":"v5-icon-gfs-ecmwf",
             "ensemble":{"model":"ecmwf_ifs025","members":51,"generated_utc":now.isoformat(),"windows":windows},
             "forecast":{"precipitation":[{"time":times[0].isoformat(),"consensus":1.0}]}}
 

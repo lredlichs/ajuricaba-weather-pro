@@ -4,6 +4,7 @@ import os
 import sys
 import pandas as pd
 from collect import read_json
+from forecast_site import current_site
 from weather_health import age_hours, collection_issues, MAX_STATION_AGE_H
 from forecast_coverage import model_checks, MODELS
 
@@ -21,7 +22,11 @@ def main():
     else:
         issues = collection_issues(read_json(DATA/"diagnostics.json"), ledger,
                                    read_json(DATA/"sky_diagnostics.json"), now)
-        current = model_checks(read_json(DATA/"latest.json"), now.to_pydatetime())
+        latest = read_json(DATA/"latest.json")
+        for name, source in (("Previsão", latest), ("Nebulosidade", read_json(DATA/"sky.json"))):
+            if not current_site(source):
+                issues.append(f"{name}: ponto diferente da L26 ou desconhecido")
+        current = model_checks(latest, now.to_pydatetime())
         for model in MODELS:
             if current[model]["state"] != "ok":
                 issues.append(f"{model}: arquivo publicado incompleto ou inválido")
