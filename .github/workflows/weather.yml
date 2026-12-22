@@ -27,10 +27,10 @@ on:
       - 'requirements.txt'
   workflow_dispatch:
   schedule:
-    # L26 every half hour. The first run in each three-hour window also
-    # collects forecasts, as does the 20:30 local slot before ranking closes.
-    # Later runs retry missing and incomplete forecasts.
-    - cron: '0,30 * * * *'
+    # L26 at :07/:37 avoids the :00/:30 scheduling peaks. The first run
+    # in each three-hour window also collects forecasts, with an extra
+    # collection at 20:37 Brasilia time before the ranking cutoff.
+    - cron: '7,37 * * * *'
     # Safety check in the same local slot after the main trigger.
     - cron: '11,41 * * * *'
 

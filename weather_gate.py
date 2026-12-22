@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 from forecast_coverage import MODELS, model_checks
 
 LOCAL = ZoneInfo("America/Sao_Paulo")
-SCHEDULE = "0,30 * * * *"
+SCHEDULE = "7,37 * * * *"
 
 
 def window(now, minutes):
@@ -18,9 +18,13 @@ def window(now, minutes):
 
 
 def next_slot(now, minutes=30):
-    upcoming = window(now, minutes) + timedelta(minutes=minutes)
+    # Collections are scheduled at :07 and :37, offset from the crowded
+    # :00/:30 minutes; windows still start on the half hour.
+    upcoming = window(now, minutes) + timedelta(minutes=7)
+    while upcoming <= now:
+        upcoming += timedelta(minutes=minutes)
     if minutes == 180:
-        extra = window(now, 1440) + timedelta(hours=20, minutes=30)
+        extra = window(now, 1440) + timedelta(hours=20, minutes=37)
         if now < extra < upcoming:
             return extra
     return upcoming
