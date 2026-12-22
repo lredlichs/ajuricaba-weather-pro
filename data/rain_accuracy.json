@@ -503,7 +503,7 @@
         },
         "after": {
           "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-          "observed_utc": "2026-12-22T19:18:00+00:00",
+          "observed_utc": "2026-12-22T21:42:00+00:00",
           "rain_today_mm": 21.2,
           "rain_month_mm": 232.6,
           "rain_year_mm": 2400.8,
@@ -552,7 +552,7 @@
     "2026-12-22": {
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-        "observed_utc": "2026-12-22T19:18:00+00:00",
+        "observed_utc": "2026-12-22T21:42:00+00:00",
         "rain_today_mm": 21.2,
         "rain_month_mm": 232.6,
         "rain_year_mm": 2400.8,
@@ -560,7 +560,7 @@
         "source_url": "https://www.estacoesrs.com/estacoes"
       },
       "line26_mm": 21.2,
-      "line26_through": "2026-12-22T19:18:00+00:00",
+      "line26_through": "2026-12-22T21:42:00+00:00",
       "issued_utc": "2026-12-21T23:10:33.424405+00:00",
       "forecast": {
         "icon_global": 0.0,
@@ -596,7 +596,7 @@
       "forecast_source_commit": "c03244f46b2c8316fcc3c0e9c739f2a5a958c72f"
     },
     "2026-12-23": {
-      "issued_utc": "2026-12-22T19:20:42.478367+00:00",
+      "issued_utc": "2026-12-22T21:43:59.823381+00:00",
       "forecast": {
         "icon_global": 0.0,
         "ncep_gfs_global": 0.1,
@@ -604,6 +604,15 @@
         "cptec_wrf": 0.332
       },
       "forecast_source": {
+        "ecmwf_ifs": {
+          "state": "reported",
+          "latest_published_run_utc": "2026-12-22T06:00:00+00:00",
+          "latest_published_available_utc": "2026-12-22T12:27:33+00:00",
+          "update_interval_seconds": 21600,
+          "exact_forecast_run_verified": false,
+          "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
+          "collected_utc": "2026-12-22T21:43:56.555307+00:00"
+        },
         "ncep_gfs_global": {
           "state": "reported",
           "latest_published_run_utc": "2026-12-22T12:00:00+00:00",
@@ -611,7 +620,7 @@
           "update_interval_seconds": 21600,
           "exact_forecast_run_verified": false,
           "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
-          "collected_utc": "2026-12-22T19:20:20.381446+00:00"
+          "collected_utc": "2026-12-22T21:43:56.559297+00:00"
         },
         "icon_global": {
           "state": "reported",
@@ -620,16 +629,7 @@
           "update_interval_seconds": 21600,
           "exact_forecast_run_verified": false,
           "metadata_url": "https://api.open-meteo.com/data/dwd_icon/static/meta.json",
-          "collected_utc": "2026-12-22T19:20:20.381826+00:00"
-        },
-        "ecmwf_ifs": {
-          "state": "reported",
-          "latest_published_run_utc": "2026-12-22T06:00:00+00:00",
-          "latest_published_available_utc": "2026-12-22T12:27:33+00:00",
-          "update_interval_seconds": 21600,
-          "exact_forecast_run_verified": false,
-          "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
-          "collected_utc": "2026-12-22T19:20:20.385142+00:00"
+          "collected_utc": "2026-12-22T21:43:56.559658+00:00"
         }
       },
       "forecast_source_location": {
@@ -642,22 +642,22 @@
       },
       "forecast_source_wrf": {
         "run_utc": "2026-12-22T00:00:00+00:00",
-        "collected_utc": "2026-12-22T19:20:20.391265+00:00"
+        "collected_utc": "2026-12-22T21:43:56.565569+00:00"
       }
     }
   },
-  "updated_utc": "2026-12-22T19:20:19.693335+00:00",
+  "updated_utc": "2026-12-22T21:43:55.839193+00:00",
   "station_health": {
     "state": "ok",
-    "observed_utc": "2026-12-22T19:18:00+00:00",
+    "observed_utc": "2026-12-22T21:42:00+00:00",
     "source": "Estações RS (republicação WeatherLink)",
-    "age_minutes": 2.3,
+    "age_minutes": 1.9,
     "counters_valid": true,
     "accepted": true,
     "archive_authorized": false,
     "recovered_days": 0
   },
-  "last_success_utc": "2026-12-22T19:20:19.693335+00:00",
+  "last_success_utc": "2026-12-22T21:43:55.839193+00:00",
   "collection_state": {
     "L26": "Leitura de hoje"
   }
