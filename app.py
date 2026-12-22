@@ -1216,7 +1216,7 @@ def render_model_ranking(data, now):
 
 def render_daily_history(data, now, sample):
     st.markdown("#### Comparativo diário")
-    st.caption("Última previsão completa até as 21h da véspera (Brasília). Verde indica o menor erro do dia.")
+    st.caption("Corte às 21h da véspera (Brasília). Abaixo da data aparece o horário da previsão usada. Verde indica o menor erro do dia.")
     sample_dates = {day for day,_ in sample}
     local_today = now.tz_convert(TZ).date()
     rows = []
