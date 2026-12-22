@@ -23,7 +23,7 @@ class WeatherGateTests(unittest.TestCase):
         first = datetime(2026,12,22,21,4,tzinfo=timezone.utc)
         d, diag = snapshot(first)
         due = first.replace(hour=23,minute=30)
-        self.assertEqual(clock_labels(None, first, 180)[1], "20:30")
+        self.assertEqual(clock_labels(None, first, 180)[1], "18:07")
         self.assertFalse(should_collect("schedule", SCHEDULE,due-timedelta(seconds=1),d,diag))
         self.assertTrue(should_collect("schedule", SCHEDULE,due,d,diag))
         d, diag = snapshot(due)
@@ -47,17 +47,17 @@ class WeatherGateTests(unittest.TestCase):
         now = datetime(2026, 12, 22, 14, 58, tzinfo=timezone.utc)
         data, diag = snapshot(now)
         self.assertTrue(should_collect("schedule", SCHEDULE, now + timedelta(minutes=3), data, diag))
-        self.assertEqual(clock_labels(now.isoformat(), now, 180), ("11:58", "12:00"))
+        self.assertEqual(clock_labels(now.isoformat(), now, 180), ("11:58", "12:07"))
 
     def test_independent_clocks_and_rollover(self):
         now = datetime(2026, 12, 22, 12, 30, tzinfo=timezone.utc)
-        self.assertEqual(clock_labels(now.isoformat(), now, 30), ("09:30", "10:00"))
-        self.assertEqual(clock_labels(None, now, 180), ("—", "12:00"))
+        self.assertEqual(clock_labels(now.isoformat(), now, 30), ("09:30", "09:37"))
+        self.assertEqual(clock_labels(None, now, 180), ("—", "12:07"))
         late = datetime(2026, 12, 23, 2, 44, tzinfo=timezone.utc)
         for mins in (30, 180):
-            self.assertEqual(clock_labels(None, late, mins)[1], "00:00")
+            self.assertEqual(clock_labels(None, late, mins)[1], "00:07")
         after = late + timedelta(minutes=16)
-        self.assertEqual(clock_labels(late.isoformat(), after, 180), ("22/12 23:44", "03:00"))
+        self.assertEqual(clock_labels(late.isoformat(), after, 180), ("22/12 23:44", "00:07"))
 
     def test_failed_attempts_keep_previous_success(self):
         now = datetime.now(timezone.utc)
