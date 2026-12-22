@@ -61,7 +61,7 @@ def clock_labels(stamp, now, minutes):
 
 
 def should_collect(event, schedule, now, latest, diagnostics):
-    # The L26 collector runs on every invocation. Only the model jobs use this gate.
+    # Resolve by actual local slot even if GitHub delayed either trigger.
     if event != "schedule":
         return True
     try:
@@ -80,6 +80,17 @@ def should_collect(event, schedule, now, latest, diagnostics):
         return True
 
 
+def station_due(ledger, now):
+    """A late primary and the safety trigger share the same half-hour slot."""
+    try:
+        health = ledger["station_health"]
+        saved = datetime.fromisoformat(ledger["updated_utc"])
+        return not (health["state"] == "ok" and health["accepted"] is True
+                    and window(now, 30) <= saved <= now)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return True
+
+
 def read_snapshot(name):
     try:
         return json.loads(Path(name).read_text())
@@ -94,6 +105,11 @@ if __name__ == "__main__":
     now = datetime.now(timezone.utc)
     run = should_collect(os.environ["GITHUB_EVENT_NAME"], event.get("schedule"),
                          now, latest, diagnostics)
-    print("Schedule:", event.get("schedule"), "UTC:", now.isoformat(), "collect:", run)
+    due = run or station_due(read_snapshot("data/rain_accuracy.json"), now)
+    print("Schedule:", event.get("schedule"), "local:", now.astimezone(LOCAL).isoformat(),
+          "slot:", window(now, 30).isoformat(), "collect:", due, "forecast:", run)
+    if not due:
+        print("Coleta já concluída nesta janela. Nenhuma atualização necessária.")
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+        print("due=" + str(due).lower(), file=output)
         print("forecast=" + str(run).lower(), file=output)

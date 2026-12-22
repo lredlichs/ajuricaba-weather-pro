@@ -71,3 +71,32 @@ endvars
         self.assertEqual(wrf_rain.remaining_rain(self.start + timedelta(minutes=1), self.end), (None, None))
         read.assert_not_called()
 
+    def test_repair_bad_or_absent_cache_from_same_cycle(self):
+        now = pd.Timestamp("2026-12-15T10:00Z")
+        cycle = now.floor("12h")
+        good = {str(i):float(i) for i in range(10,172)}
+        for bad in [None, [], {}, dict(good, **{"25":-1}), dict(good, **{"25":float("nan")}),
+                    dict(good, **{"25":300}), dict(good, **{"25":"x"}),dict(good, **{"25":22})]:
+            previous = {"run_utc":cycle.isoformat(),"collected_utc":now.isoformat()}
+            if bad is not None:
+                previous["accumulations"] = bad
+            with self.subTest(case=str(bad)[:30]), patch.object(wrf_rain,"eccodes"), \
+                 patch.object(wrf_rain,"_read",return_value=self.descriptor), \
+                 patch.object(wrf_rain,"_index_header",return_value=(0,0,180)), \
+                 patch.object(wrf_rain,"_indexed_precipitation",side_effect=lambda *a: float(a[-1])) as get:
+                result = wrf_rain.collect_hourly(previous, now)
+                self.assertEqual(result["accumulations"], good)
+                self.assertIn(25, [c.args[-1] for c in get.call_args_list])
+                if bad:
+                    self.assertNotIn(11,[c.args[-1] for c in get.call_args_list])
+                self.assertEqual(len(wrf_rain.hourly_rain(result,now)),161)
+
+    def test_unavailable_source_does_not_turn_invalid_rain_into_zero(self):
+        now = pd.Timestamp("2026-12-15T10:00Z")
+        raw = {"run_utc":now.floor("12h").isoformat(),"collected_utc":now.isoformat(),
+               "accumulations":{"11":1,"12":-1,"13":3,"14":4}}
+        with patch.object(wrf_rain,"_read",side_effect=requests.HTTPError()):
+            result = wrf_rain.collect_hourly(raw,now)
+        self.assertNotIn("12",result["accumulations"])
+        self.assertEqual(list(wrf_rain.hourly_rain(result,now)),[1.0])
+        self.assertEqual(raw["accumulations"]["12"],-1)

@@ -31,6 +31,8 @@ on:
     # collects forecasts, as does the 20:30 local slot before ranking closes.
     # Later runs retry missing and incomplete forecasts.
     - cron: '0,30 * * * *'
+    # Safety check in the same local slot after the main trigger.
+    - cron: '11,41 * * * *'
 
 permissions:
   contents: write
@@ -51,18 +53,22 @@ jobs:
         id: gate
         run: python3 weather_gate.py
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.due == 'true'
         with:
           python-version: '3.12'
           cache: pip
       - name: Install
+        if: steps.gate.outputs.due == 'true'
         run: python -m pip install -r requirements.txt
       - name: Check Python
+        if: steps.gate.outputs.due == 'true'
         id: precheck
         run: |
           python -m compileall -q engine.py operational.py ensemble_rain.py wrf_rain.py collect.py app.py tests
           python -m unittest discover -s tests -v
           python -m unittest -v test_line26_live.py test_local_weather_display.py
       - name: Preserve previous forecast and collect station comparison
+        if: steps.gate.outputs.due == 'true'
         id: station
         env:
           WEATHERLINK_API_KEY: ${{ secrets.WEATHERLINK_API_KEY }}

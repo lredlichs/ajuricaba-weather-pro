@@ -171,3 +171,17 @@ class HealthTests(unittest.TestCase):
         remember_last_report(m, previous, NOW)
         self.assertNotIn("latest_published_run_utc", m)
         self.assertEqual(m["last_known_run_utc"], previous["latest_published_run_utc"])
+
+    def test_pending_months_remain_until_each_close(self):
+        ledger = {"start_date":"2026-12-14", "days":{"2026-12-31":{"line26_complete":False}}}
+        def pending(t):
+            stamp = pd.Timestamp(t, tz="America/Sao_Paulo")
+            return [x for x in collection_issues({},ledger,{},stamp) if "fechamento" in x]
+        self.assertFalse(pending("2027-01-01 00:59"))
+        self.assertEqual(len(pending("2027-01-01 01:00")),1)
+        self.assertEqual(len(pending("2027-01-22")),1)
+        self.assertEqual(len(pending("2027-02-03")),2)
+        ledger["days"]["2026-12-31"]["line26_complete"] = True
+        self.assertIn("2027-01-31",pending("2027-02-03")[0])
+        ledger["days"]["2027-01-31"] = {"line26_complete":True}
+        self.assertFalse(pending("2027-02-03"))

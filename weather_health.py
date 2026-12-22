@@ -6,6 +6,7 @@ that a numerical forecast is guaranteed to be correct.
 """
 from __future__ import annotations
 
+from datetime import timedelta
 import math
 import pandas as pd
 from forecast_coverage import GLOBAL_MODELS, MODELS, FIELDS, model_checks, valid_number
@@ -101,10 +102,21 @@ def collection_issues(diag, ledger, sky_diag, now):
         if age is None or age > limit:
             issues.append(f"{label}: coleta ausente ou atrasada")
     local = pd.Timestamp(now).tz_convert(TZ)
-    if local.hour >= 1 and local.day == 1:
-        yesterday = (local.date() - pd.Timedelta(days=1)).isoformat()
-        if not ledger.get("days", {}).get(yesterday, {}).get("line26_complete"):
-            issues.append(f"L26: fechamento de {yesterday} pendente de comprovação")
+    # Include absent month-end records as well as recorded but incomplete ones.
+    days = ledger.get("days", {})
+    try:
+        first = pd.Timestamp(ledger.get("start_date") or min(days)).date()
+        if pd.isna(first):
+            raise ValueError
+    except (TypeError, ValueError, OverflowError):
+        first = local.date() - timedelta(days=1)
+    for month_end in pd.date_range(first, local.date(), freq=pd.offsets.MonthEnd()):
+        due_date = month_end.date() + timedelta(days=1)
+        if local.date() < due_date or (local.date() == due_date and local.hour < 1):
+            continue
+        closing_day = month_end.date().isoformat()
+        if days.get(closing_day, {}).get("line26_complete") is not True:
+            issues.append(f"L26: fechamento de {closing_day} pendente de comprovação")
     checks = diag.get("source_checks", {})
     for key in (*GLOBAL_MODELS, "cptec_wrf", "ensemble"):
         if checks.get(key, {}).get("state") != "ok":

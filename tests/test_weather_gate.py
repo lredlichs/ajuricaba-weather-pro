@@ -99,3 +99,15 @@ class WeatherGateTests(unittest.TestCase):
         now = datetime(2026, 12, 22, 2, 55, tzinfo=timezone.utc)
         data, diag = snapshot(now)
         self.assertTrue(should_collect("schedule", SCHEDULE, now + timedelta(minutes=10), data, diag))
+
+    def test_backup_and_delayed_primary_share_a_slot(self):
+        from weather_gate import station_due
+        saved = datetime(2026,12,22,23,32,tzinfo=timezone.utc)
+        d = {"updated_utc": saved.isoformat(), "station_health":{"state":"ok","accepted":True}}
+        self.assertFalse(station_due(d,saved+timedelta(minutes=9)))
+        self.assertFalse(station_due(d,saved+timedelta(minutes=27)))
+        self.assertTrue(station_due(d,saved+timedelta(minutes=28)))
+        self.assertTrue(station_due(d,saved-timedelta(seconds=1)))
+        self.assertTrue(station_due({},saved))
+        d["station_health"]["accepted"] = False
+        self.assertTrue(station_due(d,saved))

@@ -189,7 +189,7 @@ def _snapshot_run(snapshot, now):
 def hourly_rain(snapshot, now):
     """Use consecutive cumulative endpoints from one verified WRF run."""
     run = _snapshot_run(snapshot, pd.Timestamp(now))
-    values = snapshot.get("accumulations", {})
+    values = snapshot.get("accumulations", {}) if isinstance(snapshot, dict) else {}
     rain = {}
     if run is not None and isinstance(values, dict):
         for key, end in values.items():
@@ -204,6 +204,22 @@ def hourly_rain(snapshot, now):
     return pd.Series(rain, index=pd.DatetimeIndex(list(rain), tz="UTC"), dtype=float, name=WRF).sort_index()
 
 
+def _reusable_accumulations(snapshot):
+    """Discard bad entries and both ends of an impossible hourly difference."""
+    raw = snapshot.get("accumulations")
+    if not isinstance(raw, dict):
+        return {}
+    values = {k: v for k, v in raw.items()
+              if isinstance(k, str) and k.isascii() and k.isdecimal() and len(k) <= 3
+              and str(int(k)) == k and _finite_accumulation(v)}
+    suspect = set()
+    for key, end in values.items():
+        prior = str(int(key) - 1)
+        if prior in values and not -1e-6 <= end - values[prior] <= 200:
+            suspect.update((prior, key))
+    return {k: v for k, v in values.items() if k not in suspect}
+
+
 def collect_hourly(previous, now=None):
     """Collect at most one usable WRF cycle for the next seven local days.
 
@@ -211,12 +227,13 @@ def collect_hourly(previous, now=None):
     successfully decoded steps of the same cycle without fetching them again.
     """
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now).tz_convert("UTC")
-    if eccodes is None:
-        return previous
     start = now.ceil("h")
     end = (now.tz_convert(TZ).normalize() + pd.DateOffset(days=7)).tz_convert("UTC")
     previous_run = _snapshot_run(previous, now)
-    best = previous if previous_run is not None else {}
+    cached = _reusable_accumulations(previous) if previous_run is not None else {}
+    best = dict(previous, accumulations=cached) if previous_run is not None else {}
+    if eccodes is None:
+        return best
     best_count = int(hourly_rain(best, now).loc[start + HOUR:end].count())
     cutoff = now - 4 * HOUR
     newest = cutoff.floor("12h")
@@ -232,7 +249,7 @@ def collect_hourly(previous, now=None):
             _, _, times = _index_header(index)
             first = max(0, int((start - run) / HOUR))
             last = min(times - 1, int((end - run) / HOUR))
-            values = dict(previous["accumulations"]) if previous_run == run else {}
+            values = dict(cached) if previous_run == run else {}
             steps = [step for step in range(first, last + 1) if str(step) not in values]
 
             def fetch_batch(batch):
@@ -240,7 +257,9 @@ def collect_hourly(previous, now=None):
                 with requests.Session() as session:
                     for step in batch:
                         try:
-                            results[str(step)] = _indexed_precipitation(session, prefix, index, slot, run, step)
+                            value = _indexed_precipitation(session, prefix, index, slot, run, step)
+                            if _finite_accumulation(value):
+                                results[str(step)] = value
                         except (requests.RequestException, OSError, ValueError, eccodes.CodesInternalError):
                             continue
                 return results
@@ -253,7 +272,9 @@ def collect_hourly(previous, now=None):
             candidate = {"run_utc": run.isoformat(), "collected_utc": now.isoformat(), "accumulations": values}
             count = int(hourly_rain(candidate, now).loc[start + HOUR:end].count())
             if count and count >= best_count:
-                return candidate
+                best, best_count = candidate, count
+                if count == int((end - start) / HOUR) or previous_run is None or run <= previous_run:
+                    return best
         except (requests.RequestException, OSError, ValueError):
             continue
     return best
