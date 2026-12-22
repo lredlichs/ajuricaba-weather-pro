@@ -1,5 +1,13 @@
 {
-  "generated_utc": "2026-12-22T17:15:23.573346+00:00",
+  "location": {
+    "station": "SIMAGRORS064-FETAG-LINHA 26",
+    "lat": -28.2585,
+    "lon": -53.6974,
+    "elevation": 345,
+    "elevation_estimated": true,
+    "source": "https://www.estacoesrs.com/840/detalhes"
+  },
+  "generated_utc": "2026-12-22T19:20:48.631076+00:00",
   "models": [
     "ncep_gfs_global",
     "icon_global",
