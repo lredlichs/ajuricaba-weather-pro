@@ -8,7 +8,7 @@ from operational import MODELS, POLICY_VERSION, collect_operational_models, fore
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier, forecast_issued_label
 from collect import read_json, frame_payload
 from weather_gate import clock_labels, next_slot, window, last_success, station_success, should_collect, SCHEDULE
-from weather_health import age_hours, forecast_checks, core_complete, collection_issues, MAX_COLLECTION_AGE_H, MAX_FORECAST_AGE_H, LABELS
+from weather_health import age_hours, forecast_checks, core_complete, collection_issues, MAX_COLLECTION_AGE_H, MAX_FORECAST_AGE_H, MAX_STATION_AGE_H, LABELS
 from sky import collect_sky
 from ensemble_rain import fetch_ensemble, get_probability
 from wrf_rain import WRF, hourly_rain, remaining_rain
@@ -1294,7 +1294,7 @@ def render_comparison(data):
     if data.get("updated_utc"):
         try:
             stamp = pd.Timestamp(data["updated_utc"])
-            if now-stamp > 4*H:
+            if now-stamp > MAX_STATION_AGE_H*H:
                 st.warning("Coleta comparativa atrasada; medições parciais não entram no ranking.")
         except (ValueError, TypeError):
             pass

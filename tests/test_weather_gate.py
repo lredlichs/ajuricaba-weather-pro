@@ -10,12 +10,30 @@ def snapshot(now):
     times = pd.date_range(first, end, freq="h")
     fields = {field: [{"time": t.isoformat(), **dict.fromkeys(
         MODELS if field == "precipitation" else MODELS[:3], 0.0)} for t in times] for field in FIELDS}
-    data = {"comparison": fields, "generated_utc": now.isoformat()}
+    run = pd.Timestamp(now).floor("h")
+    wrf = {"run_utc":run.isoformat(), "collected_utc":now.isoformat(),
+           "accumulations":{str(i):0.0 for i in range(200)}}
+    data = {"comparison": fields, "wrf":wrf, "generated_utc": now.isoformat()}
     diag = {"forecast_state": "Dados coletados", "published_utc": now.isoformat(), "source_checks": {m: {"state": "ok"} for m in MODELS}}
     return data, diag
 
 
 class WeatherGateTests(unittest.TestCase):
+    def test_pre_cutoff_and_wrf_retry(self):
+        first = datetime(2026,12,22,21,4,tzinfo=timezone.utc)
+        d, diag = snapshot(first)
+        due = first.replace(hour=23,minute=30)
+        self.assertEqual(clock_labels(None, first, 180)[1], "20:30")
+        self.assertFalse(should_collect("schedule", SCHEDULE,due-timedelta(seconds=1),d,diag))
+        self.assertTrue(should_collect("schedule", SCHEDULE,due,d,diag))
+        d, diag = snapshot(due)
+        self.assertFalse(should_collect("schedule", SCHEDULE,due+timedelta(minutes=12),d,diag))
+        self.assertTrue(should_collect("schedule", SCHEDULE,due+timedelta(minutes=30),d,diag))
+        d["wrf"]["accumulations"]["5"] = 1
+        self.assertTrue(should_collect("schedule", SCHEDULE,due,d,diag))
+        d["wrf"]["accumulations"] = {}
+        self.assertTrue(should_collect("schedule", SCHEDULE,due,d,diag))
+
     def test_schedule(self):
         start = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
         data, diag = snapshot(start)

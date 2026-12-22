@@ -13,6 +13,8 @@ import pandas as pd
 from collect import read_json, write_json
 from rain_model_display import RAIN_MODELS, complete_totals
 from wrf_rain import WRF
+from forecast_coverage import wrf_increments
+from line26_archive import parse_archive
 from line26_archive import METHOD as ARCHIVE_METHOD, validate_proof, fetch_archive, credentials
 from weather_health import station_check, MAX_FORECAST_AGE_H, MAX_COLLECTION_AGE_H
 from weather_gate import station_success
@@ -117,20 +119,30 @@ def load(path=PATH, strict=False):
     return data
 
 
+def verified_archive(day, issued, entry, total):
+    try:
+        start, end = bounds(day)
+        a, b = entry["start_mm"], entry["end_mm"]
+        return (valid(a, 100000) and valid(b, 100000) and b >= a
+                and valid(total) and valid(entry["total_mm"])
+                and round(b - a, 4) == entry["total_mm"] == total
+                and in_ranking_window(day, issued) and issued == utc(entry["forecast_cutoff_utc"])
+                and utc(entry["run_utc"]) <= utc(entry["latest_source_modified_utc"]) <= issued < start
+                and utc(entry["start_utc"]) == start and utc(entry["end_utc"]) == end)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def add_archived_wrf(data, archive):
     """Accept an archived forecast only if its source predates the existing cutoff."""
     for day, entry in archive.items():
         try:
             record = data["days"][day]
-            start, end = bounds(day)
             issued = utc(record["issued_utc"])
             forecast = record["forecast"]
             if valid(forecast.get(WRF)) or not all(valid(forecast.get(m)) for m in BASE_MODELS):
                 continue
-            if (not in_ranking_window(day, issued) or issued != utc(entry["forecast_cutoff_utc"]) or
-                    not utc(entry["run_utc"]) <= utc(entry["latest_source_modified_utc"]) <= issued < start or
-                    utc(entry["start_utc"]) != start or utc(entry["end_utc"]) != end or
-                    not valid(entry["total_mm"])):
+            if not verified_archive(day, issued, entry, entry["total_mm"]):
                 continue
             forecast[WRF] = entry["total_mm"]
             record["wrf_archive"] = entry
@@ -164,6 +176,11 @@ def capture_forecast(data, payload, now, *, archive=None):
             return False
         new_forecast = {m: round(totals[m], 4) for m in MODELS if valid(totals.get(m))}
         candidate = {"issued_utc": issued.isoformat(), "forecast": new_forecast}
+        if WRF in new_forecast:
+            increments = wrf_increments(payload.get("wrf"), issued.to_pydatetime())
+            for t in pd.date_range(start + H, end, freq="h"):
+                if t not in increments or abs(increments[t] - raw.at[t, WRF]) > 1e-6:
+                    return False
         if WRF not in new_forecast and archive:
             add_archived_wrf({"days": {target: candidate}}, {target: archive.get(target, {})})
         if set(new_forecast) != set(MODELS):
@@ -228,8 +245,8 @@ def reconciled_total(day, before, after):
 
     WeatherLink's daily and monthly counters reset at local midnight, its
     yearly counter may reset at the first of a configured season month.
-    Both longer counters must agree exactly at the published precision.
-    Month changes, counter resets, conflicting or missing data remain pending.
+    Within a month both longer counters must agree. At month rollover
+    require a reset month and a demonstrably continuous annual counter.
     This is a derived station total, not a separate measurement or estimate
     from a numerical weather model.
     """
@@ -239,11 +256,15 @@ def reconciled_total(day, before, after):
     t0, t1 = utc(a["observed_utc"]).tz_convert(TZ), utc(b["observed_utc"]).tz_convert(TZ)
     if t0.date().isoformat() != day or t1.date() != t0.date() + timedelta(days=1):
         return None
-    if (t0.year, t0.month) != (t1.year, t1.month):
-        return None
     m0, y0 = counter_baselines(a)
     m1, y1 = counter_baselines(b)
     by_month, by_year = round(m1-m0, 2), round(y1-y0, 2)
+    if (t0.year, t0.month) != (t1.year, t1.month):
+        # Zero on both sides cannot prove continuity, even on a dry day.
+        if (m1 != 0 or y1 <= 0 or y1 < a["rain_year_mm"] or not valid(by_year, 1000)
+                or by_year < a["rain_today_mm"]):
+            return None
+        return by_year
     if not valid(by_month, 1000) or not valid(by_year, 1000):
         return None
     if by_month != by_year or by_month < a["rain_today_mm"]:
@@ -330,6 +351,9 @@ def eligible(day, record, now):
         issued = utc(record["issued_utc"])
         if not in_ranking_window(day, issued):
             return False
+        if "wrf_archive" in record and not verified_archive(
+                day, issued, record["wrf_archive"], record["forecast"].get(WRF)):
+            return False
         close = record["line26_close"]
         if close.get("method") == ARCHIVE_METHOD:
             total = validate_proof(close,start,end)
@@ -391,16 +415,25 @@ def ranking(data, now=None):
 
 
 def recover_pending(data, now, api_key=None, api_secret=None, sensor_lsid=None):
-    if not api_key or not api_secret:
-        return 0
     local_today = utc(now).tz_convert(TZ).date().isoformat()
     pending = [(day, rec) for day, rec in sorted(data["days"].items(), reverse=True)
                if day < local_today and rec.get("line26_complete") is not True]
     count = 0
     # Bound requests; newest pending days first and retry in future runs.
-    for day, rec in pending[:7]:
+    for index, (day, rec) in enumerate(pending):
         start,end = bounds(day)
-        proof = fetch_archive(start,end,api_key,api_secret,sensor_lsid)
+        if day != start.tz_convert(TZ).date().isoformat():
+            continue
+        # A raw WeatherLink export committed to GitHub can prove a double
+        # reset without credentials. Apply the same parser as the API.
+        path = PATH.parent / "line26_archive" / (day + ".json")
+        proof = None
+        if path.is_file():
+            body = read_json(path)
+            if isinstance(body, dict) and body.get("station_id_uuid") == LINE26_UUID:
+                proof = parse_archive(body, start, end, sensor_lsid)
+        if proof is None and index < 7 and api_key and api_secret:
+            proof = fetch_archive(start,end,api_key,api_secret,sensor_lsid)
         total = validate_proof(proof,start,end)
         if total is None or (valid(rec.get("line26_mm"),1000) and total + 0.11 < rec["line26_mm"]):
             continue

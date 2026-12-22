@@ -42,6 +42,22 @@ class ArchiveTests(unittest.TestCase):
         self.assertIsNone(parse_archive(body,START,END))
         self.assertEqual(parse_archive(body,START,END,"8")["sensor_lsid"],8)
 
+    def test_github_export_at_double_reset(self):
+        import json
+        with TemporaryDirectory() as root, patch("line26_accuracy.PATH",Path(root)/"rain_accuracy.json"):
+            path = Path(root)/"line26_archive"/(DAY+".json")
+            path.parent.mkdir()
+            d=empty()
+            d["days"][DAY]={"line26_mm":20}
+            raw=response()
+            raw["sensors"][0]["data"].pop()
+            path.write_text(json.dumps(raw))
+            self.assertEqual(recover_pending(d, END),0)
+            path.write_text(json.dumps(response()))
+            self.assertEqual(recover_pending(d, END),1)
+            self.assertEqual(d["days"][DAY]["line26_closed_mm"],24)
+            self.assertEqual(recover_pending(d, END),0)
+
     def test_without_keys_no_network(self):
         self.assertIsNone(fetch_archive(START,END))
         d=empty();d["days"][DAY]={}

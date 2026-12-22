@@ -18,7 +18,12 @@ def window(now, minutes):
 
 
 def next_slot(now, minutes=30):
-    return window(now, minutes) + timedelta(minutes=minutes)
+    upcoming = window(now, minutes) + timedelta(minutes=minutes)
+    if minutes == 180:
+        extra = window(now, 1440) + timedelta(hours=20, minutes=30)
+        if now < extra < upcoming:
+            return extra
+    return upcoming
 
 
 def confirmed(report):
@@ -61,7 +66,11 @@ def should_collect(event, schedule, now, latest, diagnostics):
         return True
     try:
         published = datetime.fromisoformat(latest["generated_utc"])
-        if not window(now, 180) <= published <= now:
+        start = window(now, 180)
+        extra = window(now, 1440) + timedelta(hours=20, minutes=30)
+        if start < extra <= now:
+            start = extra
+        if not start <= published <= now:
             return True
         if not confirmed(diagnostics) or diagnostics["published_utc"] != latest["generated_utc"]:
             return True

@@ -15,7 +15,29 @@ def valid_number(value, low, high):
     return type(value) in (float, int) and math.isfinite(value) and low <= value <= high
 
 
-def _coverage(rows, field, model, expected):
+def wrf_increments(snapshot, now):
+    """Rebuild hourly rain directly from one recent CPTEC cumulative series."""
+    try:
+        run = datetime.fromisoformat(snapshot["run_utc"])
+        collected = datetime.fromisoformat(snapshot["collected_utc"])
+        values = snapshot["accumulations"]
+        if not (run <= collected <= now <= run + 36 * HOUR and isinstance(values, dict)):
+            return {}
+        result = {}
+        for key, end in values.items():
+            if not isinstance(key, str) or not key.isascii() or not key.isdecimal() or len(key) > 3:
+                continue
+            step = int(key)
+            first = values.get(str(step - 1))
+            if (step > 0 and key == str(step) and valid_number(first, 0, math.inf)
+                    and valid_number(end, 0, math.inf) and -1e-6 <= end - first <= 200):
+                result[run + step * HOUR] = round(max(0.0, end - first), 6)
+        return result
+    except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
+        return {}
+
+
+def _coverage(rows, field, model, expected, increments=None):
     try:
         points = {}
         low, high = FIELDS.get(field, (0, 200))
@@ -26,7 +48,9 @@ def _coverage(rows, field, model, expected):
             if t in points:
                 return 0
             points[t] = row.get(model)
-        return sum(valid_number(points.get(t), low, high) for t in expected)
+        return sum(valid_number(points.get(t), low, high)
+                   and (increments is None or (t in increments and abs(points[t] - increments[t]) <= 1e-6))
+                   for t in expected)
     except (ValueError, KeyError, TypeError, OverflowError):
         return 0
 
@@ -49,7 +73,8 @@ def model_checks(payload, now):
             first = start + HOUR if field == "precipitation" else start
             times = [first + i * HOUR for i in range(hours)]
             total = len(times)
-            valid = _coverage(comparison.get(field, []), field, model, times)
+            increments = wrf_increments(payload.get("wrf"), now) if model == "cptec_wrf" else None
+            valid = _coverage(comparison.get(field, []), field, model, times, increments)
             metrics[field] = {"valid": valid, "expected": total}
         complete = all(m["expected"] > 0 and m["valid"] == m["expected"] for m in metrics.values())
         any_data = any(m["valid"] for m in metrics.values())

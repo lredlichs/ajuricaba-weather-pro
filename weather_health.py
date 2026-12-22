@@ -13,6 +13,7 @@ from forecast_coverage import GLOBAL_MODELS, MODELS, FIELDS, model_checks, valid
 TZ = "America/Sao_Paulo"
 HOUR = pd.Timedelta(hours=1)
 LABELS = dict(zip(GLOBAL_MODELS, ("ICON", "GFS", "ECMWF")))
+MAX_STATION_AGE_H = 1
 MAX_COLLECTION_AGE_H = 3
 MAX_FORECAST_AGE_H = 12
 
@@ -96,8 +97,14 @@ def collection_issues(diag, ledger, sky_diag, now):
     for label, stamp in (("Previsão", diag.get("attempted_utc")), ("Previsão publicada", diag.get("published_utc")), ("L26", ledger.get("updated_utc")),
                          ("Nebulosidade", sky_diag.get("generated_utc"))):
         age = age_hours(stamp, now)
-        if age is None or age > MAX_COLLECTION_AGE_H:
+        limit = MAX_STATION_AGE_H if label == "L26" else MAX_COLLECTION_AGE_H
+        if age is None or age > limit:
             issues.append(f"{label}: coleta ausente ou atrasada")
+    local = pd.Timestamp(now).tz_convert(TZ)
+    if local.hour >= 1 and local.day == 1:
+        yesterday = (local.date() - pd.Timedelta(days=1)).isoformat()
+        if not ledger.get("days", {}).get(yesterday, {}).get("line26_complete"):
+            issues.append(f"L26: fechamento de {yesterday} pendente de comprovação")
     checks = diag.get("source_checks", {})
     for key in (*GLOBAL_MODELS, "cptec_wrf", "ensemble"):
         if checks.get(key, {}).get("state") != "ok":

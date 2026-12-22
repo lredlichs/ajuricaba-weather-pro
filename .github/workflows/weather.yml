@@ -14,6 +14,7 @@ on:
       - 'rain_model_display.py'
       - 'wrf_rain.py'
       - 'data/wrf_archive.json'
+      - 'data/line26_archive/*.json'
       - 'collect.py'
       - 'line26_accuracy.py'
       - 'line26_public.py'
@@ -27,7 +28,8 @@ on:
   workflow_dispatch:
   schedule:
     # L26 every half hour. The first run in each three-hour window also
-    # collects forecasts. Later runs retry missing and incomplete forecasts.
+    # collects forecasts, as does the 20:30 local slot before ranking closes.
+    # Later runs retry missing and incomplete forecasts.
     - cron: '0,30 * * * *'
 
 permissions:

@@ -20,7 +20,10 @@ def fixture(now=NOW):
                            **({"cptec_wrf":0.0} if field=="precipitation" else {})} for t in times]
                   for field in FIELDS}
     windows={t.isoformat():{"members":51,"above":{"1":40,"10":30,"25":5,"50":0}} for t in times}
-    return {"generated_utc":now.isoformat(), "comparison":comparison,"policy_version":"v5-icon-gfs-ecmwf",
+    run = pd.Timestamp(now).floor("h")
+    wrf = {"run_utc":run.isoformat(), "collected_utc":now.isoformat(),
+           "accumulations":{str(i):0.0 for i in range(200)}}
+    return {"generated_utc":now.isoformat(), "wrf":wrf, "comparison":comparison,"policy_version":"v5-icon-gfs-ecmwf",
             "ensemble":{"model":"ecmwf_ifs025","members":51,"generated_utc":now.isoformat(),"windows":windows},
             "forecast":{"precipitation":[{"time":times[0].isoformat(),"consensus":1.0}]}}
 
@@ -80,6 +83,8 @@ class HealthTests(unittest.TestCase):
         ledger={"updated_utc":NOW.isoformat(),"station_health":{"state":"ok"}}
         sky={"generated_utc":NOW.isoformat(),"models":list(GLOBAL_MODELS),"complete_models":3}
         self.assertEqual(collection_issues(diag,ledger,sky,NOW),[])
+        self.assertEqual(collection_issues(diag,ledger,sky,NOW+pd.Timedelta(minutes=60)),[])
+        self.assertEqual(collection_issues(diag,ledger,sky,NOW+pd.Timedelta(minutes=61)),["L26: coleta ausente ou atrasada"])
         diag["source_checks"]["cptec_wrf"]["state"]="missing"
         self.assertTrue(any("WRF" in i for i in collection_issues(diag,ledger,sky,NOW)))
         self.assertTrue(any("atrasada" in i for i in collection_issues(diag,ledger,sky,NOW+pd.Timedelta(hours=4))))

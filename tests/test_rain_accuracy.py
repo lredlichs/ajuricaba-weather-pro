@@ -20,7 +20,10 @@ def forecast(issued=ISSUED, missing=False):
         if missing and i == 2:
             r[MODELS[1]] = None
         rows.append(r)
-    return {"generated_utc": issued.isoformat(), "comparison":{"precipitation":rows}}
+    run = issued.floor("h")
+    return {"generated_utc": issued.isoformat(), "comparison":{"precipitation":rows},
+            "wrf":{"run_utc":run.isoformat(), "collected_utc":issued.isoformat(),
+                   "accumulations":{str(i):round(i*1.4, 3) for i in range(50)}}}
 
 
 def reading(stamp, daily, month, year):
@@ -137,6 +140,20 @@ class AccuracyTests(unittest.TestCase):
             reading(b-pd.Timedelta(hours=1),10,100,500),
             reading(b+pd.Timedelta(minutes=20),1,1,1)))
 
+    def test_month_boundary_checks_annual_continuity(self):
+        for day in ["2026-12-31", "2027-01-31"]:
+            _, b = bounds(day)
+            a = reading(b-pd.Timedelta(minutes=25),10,100,500)
+            c = reading(b+pd.Timedelta(minutes=25),1,1,503)
+            self.assertEqual(reconciled_total(day, a, c),12)
+            for bad in [dict(c,rain_year_mm=1),dict(c,rain_month_mm=2),dict(c,rain_year_mm=499)]:
+                self.assertIsNone(reconciled_total(day,a,bad))
+
+    def test_wrf_original_required(self):
+        p = forecast()
+        p["wrf"]["accumulations"] = {}
+        self.assertFalse(capture_forecast(empty(),p,ISSUED))
+
     def test_no_baseline_no_score(self):
         d=empty()
         capture_forecast(d,forecast(),ISSUED)
@@ -155,13 +172,16 @@ class AccuracyTests(unittest.TestCase):
         proof = {"run_utc": (ISSUED - pd.Timedelta(hours=12)).isoformat(),
                  "latest_source_modified_utc": NOW.isoformat(),
                  "forecast_cutoff_utc": ISSUED.isoformat(),
-                 "start_utc": START.isoformat(), "end_utc": END.isoformat(), "total_mm": 25}
+                 "start_utc": START.isoformat(), "end_utc": END.isoformat(), "total_mm": 25, "start_mm": 8, "end_mm": 33}
         self.assertFalse(capture_forecast(d, prior, ISSUED, archive={DAY: proof}))
         self.assertNotIn("forecast", d["days"][DAY])
         proof["latest_source_modified_utc"] = (ISSUED - pd.Timedelta(hours=1)).isoformat()
+        self.assertFalse(capture_forecast(d, prior, ISSUED, archive={DAY: dict(proof, total_mm=999)}))
         self.assertTrue(capture_forecast(d, prior, ISSUED, archive={DAY: proof}))
         self.assertEqual(d["days"][DAY]["forecast"][WRF], 25)
         self.assertEqual(len(ranking(d, NOW)), 4)
+        d["days"][DAY]["wrf_archive"]["end_mm"] = 100
+        self.assertEqual(ranking(d, NOW), [])
 
     def test_common_four_forecast_survives_incomplete_refresh(self):
         d = empty()
