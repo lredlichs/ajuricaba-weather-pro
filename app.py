@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 from engine import VARIABLES, TZ
 from operational import MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
-from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
+from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier, forecast_issued_label
 from collect import read_json, frame_payload
 from weather_gate import clock_labels, next_slot, window, last_success, station_success, should_collect, SCHEDULE
 from weather_health import age_hours, forecast_checks, core_complete, collection_issues, MAX_COLLECTION_AGE_H, MAX_FORECAST_AGE_H, LABELS
@@ -1216,7 +1216,7 @@ def render_model_ranking(data, now):
 
 def render_daily_history(data, now, sample):
     st.markdown("#### Comparativo diário")
-    st.caption("Verde: menor erro do dia (0,01 mm). Abaixo de cada previsão: diferença em relação à L26.")
+    st.caption("Verde: menor erro do dia (0,01 mm). Abaixo da data: horário da previsão usada. Abaixo de cada previsão: diferença em relação à L26.")
     sample_dates = {day for day,_ in sample}
     local_today = now.tz_convert(TZ).date()
     rows = []
@@ -1259,7 +1259,9 @@ def render_daily_history(data, now, sample):
             best = None
         day_label = date.strftime("%d/%m/%Y")
         day_class = ' class="wx-date-today"' if is_today else ""
-        row = f'<tr{day_class}><td><strong>{day_label}</strong></td><td class="wx-actual">{fmt(actual," mm",1)}'
+        issued_label = forecast_issued_label(rec)
+        issued_hint = f'<span class="wx-cell-sub">{issued_label}</span>' if issued_label else ""
+        row = f'<tr{day_class}><td><strong>{day_label}</strong>{issued_hint}</td><td class="wx-actual">{fmt(actual," mm",1)}'
         if obs_hint:
             row += f'<span class="wx-cell-sub">{obs_hint}</span>'
         row += "</td>"

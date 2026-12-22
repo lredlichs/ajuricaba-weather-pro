@@ -212,6 +212,9 @@ def check_layout(browser,width,height,label):
         assert "Hoje — Em monitoramento" in history.inner_text()
         assert "Aguardando medição" in history.inner_text()
         assert "Avaliado · L26" in history.inner_text()
+        # Forecast snapshot time sits under the date, with no extra column.
+        assert "Prev. " in history.inner_text() and " 20:00" in history.inner_text()
+        assert "horário da previsão usada" in page.locator('[role="tabpanel"]:visible').inner_text()
         assert history.locator("td.wx-best").count()==1
         assert "B843" not in page.locator('[role="tabpanel"]:visible').inner_text()
         # Cards and scroll containers must stay within the viewport; wide tables
