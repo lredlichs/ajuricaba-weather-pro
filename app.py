@@ -7,7 +7,7 @@ from engine import VARIABLES, TZ
 from operational import MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
 from collect import read_json, frame_payload
-from weather_gate import clock_labels, next_slot, last_success, station_success, should_collect, SCHEDULE
+from weather_gate import clock_labels, next_slot, window, last_success, station_success, should_collect, SCHEDULE
 from weather_health import age_hours, forecast_checks, core_complete, collection_issues, MAX_COLLECTION_AGE_H, MAX_FORECAST_AGE_H, LABELS
 from sky import collect_sky
 from ensemble_rain import fetch_ensemble, get_probability
@@ -783,7 +783,7 @@ def station_card(name, timestamp, source, state, temp, rain, humidity, extra="",
     return (
         f'<div class="wx-live-station {card_class}" style="min-width:0;padding:14px;border:1px solid #527089;border-radius:12px;background:#1c354b">'
         f'<div class="wx-live-title">{escape(name)}</div>'
-        f'<div style="font-size:.78rem;opacity:.85">{escape("Medição: " + localtime(timestamp) if timestamp else "Sem horário de medição válido")}</div>'
+        f'<div style="font-size:.78rem;opacity:.85">{escape("Medição ao vivo: " + localtime(timestamp) if timestamp else "Sem horário de medição válido")}</div>'
         f'<div style="font-size:clamp(1.8rem,4vw,2.7rem);font-weight:750;color:#7DD3FC;margin:8px 0">{fmt(temp,"°C",1)}</div>'
         f'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">'
         f'<div><small>Chuva acumulada hoje</small><div style="color:#7DD3FC;font-size:1.2rem;font-weight:700">{fmt(rain," mm",1)}</div></div>'
@@ -799,6 +799,18 @@ def collection_line(stamp, now, minutes, retry=False):
     return ('<div class="wx-clock" title="Coletas do GitHub em horário de Brasília. O início pode atrasar.">'
             f'Última coleta<span> com sucesso</span> <b>{last}</b> · {next_label}'
             f'<span>{" programada" if not retry else ""}</span> <b>{upcoming}</b></div>')
+
+
+def station_collection_line(ledger, now):
+    stamp = station_success(ledger)
+    last, upcoming = clock_labels(stamp, now, 30)
+    due = window(now, 30)
+    pending = ""
+    if last == "—" or pd.Timestamp(stamp) < due:
+        pending = f' · <strong style="color:#ffda92">{due:%H:%M} sem confirmação</strong>'
+    return ('<div class="wx-clock" title="Horários do GitHub em Brasília. A medição ao vivo pode ser mais recente.">'
+            f'Última coleta salva<span> no GitHub</span> <b>{last}</b>{pending}'
+            f' · Próxima<span> programada</span> <b>{upcoming}</b></div>')
 
 
 def render_live_header(ledger):
@@ -872,7 +884,7 @@ def render_live_header(ledger):
         wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end)
     future_totals[WRF] = wrf_total
     clock = now.to_pydatetime()
-    station_line = collection_line(station_success(ledger), clock, 30)
+    station_line = station_collection_line(ledger, clock)
     retry = should_collect("schedule", SCHEDULE, clock, saved_forecast, diag)
     forecast_line = collection_line(last_success(diag), clock, 30 if retry else 180, retry)
     source_html = model_availability_html(future_totals, future_hours, age)
