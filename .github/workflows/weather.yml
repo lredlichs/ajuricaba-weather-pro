@@ -27,7 +27,7 @@ on:
   schedule:
     # Run hourly away from the top of the hour; GitHub can still delay schedules.
     - cron: '23 * * * *'
-    # Intermediate recovery checks, using a 75-minute threshold.
+    # Intermediate recovery checks, using a 75-minute threshold or incomplete model data.
     - cron: '8,38,53 * * * *'
     # 23:50 and 00:45 in Brazil: late L26 snapshot and next-day counter reconciliation.
     - cron: '50 2 * * *'
@@ -48,17 +48,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Recheck freshness after checkout
-        id: gate
-        run: python3 weather_gate.py
       - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
         with:
           python-version: '3.12'
           cache: pip
       - name: Install
-        if: steps.gate.outputs.run == 'true'
         run: python -m pip install -r requirements.txt
+      - name: Check freshness and coverage of all four models
+        id: gate
+        run: python weather_gate.py
       - name: Check Python
         if: steps.gate.outputs.run == 'true'
         id: precheck
