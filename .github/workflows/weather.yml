@@ -26,13 +26,9 @@ on:
       - 'requirements.txt'
   workflow_dispatch:
   schedule:
-    # Run hourly away from the top of the hour; GitHub can still delay schedules.
-    - cron: '23 * * * *'
-    # Intermediate recovery checks, using a 75-minute threshold or incomplete model data.
-    - cron: '8,38,53 * * * *'
-    # 23:50 and 00:45 in Brazil: late L26 snapshot and next-day counter reconciliation.
-    - cron: '50 2 * * *'
-    - cron: '45 3 * * *'
+    # L26 every half hour. The first run in each three-hour window also
+    # collects forecasts. Later runs retry missing and incomplete forecasts.
+    - cron: '0,30 * * * *'
 
 permissions:
   contents: write
@@ -49,26 +45,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Check freshness and coverage of all four models
+      - name: Select forecast or L26-only collection
         id: gate
         run: python3 weather_gate.py
       - uses: actions/setup-python@v5
-        if: steps.gate.outputs.run == 'true'
         with:
           python-version: '3.12'
           cache: pip
       - name: Install
-        if: steps.gate.outputs.run == 'true'
         run: python -m pip install -r requirements.txt
       - name: Check Python
-        if: steps.gate.outputs.run == 'true'
         id: precheck
         run: |
           python -m compileall -q engine.py operational.py ensemble_rain.py wrf_rain.py collect.py app.py tests
           python -m unittest discover -s tests -v
           python -m unittest -v test_line26_live.py test_local_weather_display.py
       - name: Preserve previous forecast and collect station comparison
-        if: steps.gate.outputs.run == 'true'
         id: station
         env:
           WEATHERLINK_API_KEY: ${{ secrets.WEATHERLINK_API_KEY }}
@@ -76,10 +68,10 @@ jobs:
           WEATHERLINK_RAIN_SENSOR_LSID: ${{ vars.WEATHERLINK_RAIN_SENSOR_LSID }}
         run: python line26_accuracy.py
       - name: Collect current forecast
-        if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.gate.outputs.forecast == 'true' && steps.precheck.outcome == 'success' }}
         run: python collect.py
       - name: Capture refreshed next-day forecast
-        if: ${{ !cancelled() && steps.precheck.outcome == 'success' && steps.station.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.gate.outputs.forecast == 'true' && steps.precheck.outcome == 'success' && steps.station.outcome == 'success' }}
         run: |
           python - <<'PY'
           import pandas as pd
@@ -90,7 +82,7 @@ jobs:
           write_json(PATH, data)
           PY
       - name: Collect complementary cloud cover
-        if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.gate.outputs.forecast == 'true' && steps.precheck.outcome == 'success' }}
         run: python sky.py
       - name: Save current forecast and daily comparison
         if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
@@ -105,9 +97,14 @@ jobs:
           fi
       - name: Verify collected sources and flag failures
         if: ${{ !cancelled() && steps.precheck.outcome == 'success' }}
-        run: python check_collection.py
+        run: |
+          if [ "${{ steps.gate.outputs.forecast }}" = true ]; then
+            python check_collection.py
+          else
+            python check_collection.py --station-only
+          fi
       - name: Upload diagnostic artifacts
-        if: always() && steps.gate.outputs.run == 'true'
+        if: always() && steps.precheck.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: weather-diagnostics

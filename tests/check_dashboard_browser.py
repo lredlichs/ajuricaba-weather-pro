@@ -115,6 +115,14 @@ def check_layout(browser,width,height,label):
     assert "B843" not in page.locator(".wx-shell").inner_text()
     assert "Estação Local" in page.locator(".wx-shell").inner_text()
     page.evaluate("document.fonts.ready")
+    clocks = page.locator(".wx-clock:visible")
+    assert clocks.count() == 2
+    assert page.locator(".wx-live-grid + .wx-clock").count() == 1
+    assert page.locator(".wx-future-rain-grid + .wx-clock").count() == 1
+    for clock in clocks.all():
+        assert "Última coleta" in clock.inner_text()
+        assert clock.locator("b").count() == 2
+        assert ":" in clock.locator("b").last.inner_text()
     page.screenshot(path=str(OUTPUT/f"{label}.png"))
     assert page.locator('[data-testid="stException"]').count()==0,"Streamlit runtime error"
     data=page.evaluate("""() => {

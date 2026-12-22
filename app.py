@@ -7,6 +7,7 @@ from engine import VARIABLES, TZ
 from operational import MODELS, POLICY_VERSION, collect_operational_models, forecast, specialist_usage
 from rain_model_display import RAIN_MODELS, hourly_model_rain, complete_totals, high_outlier
 from collect import read_json, frame_payload
+from weather_gate import clock_labels, next_slot, last_success, station_success, should_collect, SCHEDULE
 from weather_health import age_hours, forecast_checks, core_complete, collection_issues, MAX_COLLECTION_AGE_H, MAX_FORECAST_AGE_H, LABELS
 from sky import collect_sky
 from ensemble_rain import fetch_ensemble, get_probability
@@ -52,6 +53,10 @@ section[data-testid="stMain"] .block-container{padding-top:4.5rem!important}
 .wx-agreement-dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
 .wx-agree-high{color:#94d9bc}.wx-agree-mid{color:#f7d18b}.wx-agree-low{color:#ffc27a}.wx-agree-unknown{color:#afbdcb}
 .wx-source-line{display:flex;align-items:center;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.wx-clock{margin:12px 0 5px;color:#c9deef;font-size:.85rem;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.wx-clock{font-size:.76rem}.wx-clock span{display:none}}
+.wx-clock b{color:var(--wx-mint);white-space:nowrap}
+.wx-clock b:last-child{color:var(--wx-sky,#8bdcff)}
 .wx-count{font-size:.68rem;font-weight:600;white-space:nowrap;padding:2px 6px;border-radius:5px;background:#ffffff10;color:#d9ebfa}
 .wx-trial{color:#b1daff;background:#75b8ff18;border:1px solid #8ac8ff35}
 .wx-rain-heavy{color:var(--wx-amber)!important}.wx-rain-very{color:var(--wx-coral)!important}
@@ -662,6 +667,7 @@ def valid_payload(payload, now):
 
 diag = read_json(DATA / "diagnostics.json")
 payload = read_json(DATA / "latest.json")
+saved_forecast = payload
 wrf_snapshot = payload.get("wrf", {})
 now = pd.Timestamp.now(tz="UTC")
 if not valid_payload(payload,now) or age_hours(payload.get("generated_utc"),now) > MAX_COLLECTION_AGE_H:
@@ -787,7 +793,15 @@ def station_card(name, timestamp, source, state, temp, rain, humidity, extra="",
 
 
 # Refresh the live header independently; no historical query or write.
-def render_live_header():
+def collection_line(stamp, now, minutes, retry=False):
+    last, upcoming = clock_labels(stamp, now, minutes)
+    next_label = "Nova tentativa" if retry else "Próxima"
+    return ('<div class="wx-clock" title="Coletas do GitHub em horário de Brasília. O início pode atrasar.">'
+            f'Última coleta<span> com sucesso</span> <b>{last}</b> · {next_label}'
+            f'<span>{" programada" if not retry else ""}</span> <b>{upcoming}</b></div>')
+
+
+def render_live_header(ledger):
     public = _line26_public_cached()
     direct = (_line26_cached(line26_api_key, line26_api_secret, line26_sensor_lsid)
               if line26_api_key and line26_api_secret else {})
@@ -857,6 +871,10 @@ def render_live_header():
     if wrf_total is None and future_hours and age <= MAX_FORECAST_AGE_H:
         wrf_total, wrf_run = fetch_wrf_rest_of_day(future_start, today_end)
     future_totals[WRF] = wrf_total
+    clock = now.to_pydatetime()
+    station_line = collection_line(station_success(ledger), clock, 30)
+    retry = should_collect("schedule", SCHEDULE, clock, saved_forecast, diag)
+    forecast_line = collection_line(last_success(diag), clock, 30 if retry else 180, retry)
     source_html = model_availability_html(future_totals, future_hours, age)
     if not future_hours:
         wrf_source = "CPTEC/INPE · sem horas completas restantes"
@@ -872,19 +890,19 @@ def render_live_header():
         '<small style="color:#c4b5fd;font-weight:700">WRF</small>'
         f'<div style="font-size:1.2rem;font-weight:700;margin-top:6px">{fmt(wrf_total, " mm", 1)}</div></div>'
     )
-    failed_sources = [LABELS.get(m,m) for m,c in diag.get("source_checks",{}).items()
-                      if m in LABELS and c.get("state") != "ok"]
+    failed_sources = [LABELS.get(m,"WRF") for m,c in diag.get("source_checks",{}).items()
+                      if (m in LABELS or m == "cptec_wrf") and c.get("state") != "ok"]
     warning = (f'<div style="color:#ffda92;font-size:.8rem;margin-top:6px">Última consulta parcial: {escape(", ".join(failed_sources))}</div>'
                if failed_sources else "")
     html(f'<section class="wx-shell" style="background:#142c40;color:#e8eef5">'
          f'<div class="wx-head"><div><div class="wx-city">Ajuricaba / RS</div>'
          f'<div style="color:#91D9E9;margin-top:10px">Estação Local</div></div></div>'
-         f'<div class="wx-live-grid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px">{l26_card}</div>'
+         f'<div class="wx-live-grid" style="display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px">{l26_card}</div>{station_line}'
          f'<div style="border-top:1px solid #ffffff24;margin:16px 0 12px"></div>'
          f'<div class="wx-section-label">Chuva prevista para o restante do dia</div>'
          f'<div class="wx-future-rain-grid">{future_cells}</div>'
-         f'<div style="font-size:.8rem;opacity:.8;margin-top:12px">Previsões globais coletadas {localtime(generated)} · {source_html}</div>'
-         f'<div style="font-size:.75rem;opacity:.8">Horas completas futuras: {future_start:%Hh}–24h · WRF: {escape(wrf_source)}</div>{warning}</section>')
+         f'{forecast_line}'
+         f'<div style="font-size:.75rem;opacity:.8">{source_html} · Horas completas futuras: {future_start:%Hh}–24h · WRF: {escape(wrf_source)}</div>{warning}</section>')
 
 
 
@@ -1213,11 +1231,12 @@ def render_system_health(data):
 # A fragment timer requests a full app refresh, not merely a station redraw.
 # Skip while an hourly dialog is open, to avoid closing it on the user.
 st.session_state["_wx_rendered_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
-@st.fragment(run_every="10m")
+@st.fragment(run_every="60s")
 def refresh_dashboard():
     if "dia" not in st.query_params:
         previous = pd.Timestamp(st.session_state["_wx_rendered_utc"])
-        if pd.Timestamp.now(tz="UTC") - previous >= pd.Timedelta(minutes=9):
+        current = pd.Timestamp.now(tz="UTC")
+        if current - previous >= pd.Timedelta(minutes=10) or current >= next_slot(previous.to_pydatetime()):
             st.rerun(scope="app")
 
 refresh_dashboard()
@@ -1225,7 +1244,7 @@ refresh_dashboard()
 accuracy_data = load_accuracy()
 tab_home, tab_comparison = st.tabs(["Previsão", "Comparação e ranking"])
 with tab_home:
-    render_live_header()
+    render_live_header(accuracy_data)
     html('<div class="wx-compact-heading"><strong>Previsão 7 dias</strong><span>Toque em um dia para ver os horários</span></div>')
     html(daily_table())
     requested_day = st.query_params.get("dia", "")

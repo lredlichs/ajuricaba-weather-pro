@@ -15,6 +15,7 @@ from rain_model_display import RAIN_MODELS, complete_totals
 from wrf_rain import WRF
 from line26_archive import METHOD as ARCHIVE_METHOD, validate_proof, fetch_archive, credentials
 from weather_health import station_check
+from weather_gate import station_success
 
 TZ = "America/Sao_Paulo"
 PATH = Path("data/rain_accuracy.json")
@@ -69,6 +70,8 @@ def only_line26(data):
         result["updated_utc"] = data["updated_utc"]
     if isinstance(data.get("station_health"), dict):
         result["station_health"] = data["station_health"]
+    if not legacy and data.get("last_success_utc"):
+        result["last_success_utc"] = data["last_success_utc"]
     states = data.get("collection_state", {})
     if isinstance(states, dict) and "L26" in states:
         result["collection_state"] = {"L26": states["L26"]}
@@ -404,6 +407,7 @@ def main():
             line26 = matching
     accepted = ingest_line26(data, line26, now)
     recovered = recover_pending(data,now,key,secret,lsid)
+    previous_success = station_success(data)
     data["updated_utc"] = pd.Timestamp.now(tz="UTC").isoformat()
     data["collection_state"] = {"L26": line26.get("state")}
     health = station_check(line26, now)
@@ -411,6 +415,7 @@ def main():
     if not accepted:
         health["state"] = "partial" if health["state"] == "ok" else health["state"]
     data["station_health"] = health
+    data["last_success_utc"] = station_success(data) or previous_success
     write_json(PATH, data)
     print("Linha 26", line26.get("state"), health)
     print("DAILY_RECORDS", {k:{k2:v2 for k2,v2 in v.items() if k2 != "line26_close"}

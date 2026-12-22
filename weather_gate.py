@@ -1,43 +1,74 @@
-"""Decide after concurrency lock and checkout, using the last published forecast."""
+"""Use local three-hour windows, including for delayed GitHub Actions runs."""
 import json
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from forecast_coverage import MODELS, model_checks
 
-EXTRA = "8,38,53 * * * *"
+LOCAL = ZoneInfo("America/Sao_Paulo")
+SCHEDULE = "0,30 * * * *"
+
+
+def window(now, minutes):
+    local = now.astimezone(LOCAL)
+    slot = (local.hour * 60 + local.minute) // minutes
+    return local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(minutes=slot * minutes)
+
+
+def next_slot(now, minutes=30):
+    return window(now, minutes) + timedelta(minutes=minutes)
+
+
+def confirmed(report):
+    checks = report.get("source_checks")
+    return (report.get("forecast_state") == "Dados coletados"
+            and not report.get("forecast_errors") and isinstance(checks, dict)
+            and all(isinstance(checks.get(m), dict) and checks[m].get("state") == "ok"
+                    for m in MODELS))
+
+
+def last_success(report):
+    if confirmed(report) and report.get("published_utc"):
+        return report["published_utc"]
+    return report.get("last_success_utc")
+
+
+def station_success(ledger):
+    health = ledger.get("station_health", {})
+    if health.get("state") == "ok" and health.get("accepted") is True:
+        return ledger.get("updated_utc")
+    return ledger.get("last_success_utc")
+
+
+def clock_labels(stamp, now, minutes):
+    local = now.astimezone(LOCAL)
+    previous = "—"
+    try:
+        stamp = datetime.fromisoformat(stamp)
+        if stamp.tzinfo is not None and stamp <= local:
+            stamp = stamp.astimezone(LOCAL)
+            previous = stamp.strftime("%H:%M" if stamp.date() == local.date() else "%d/%m %H:%M")
+    except (TypeError, ValueError, OverflowError):
+        pass
+    return previous, next_slot(local, minutes).strftime("%H:%M")
 
 
 def should_collect(event, schedule, now, latest, diagnostics):
-    recovery = event == "schedule" and schedule == EXTRA
-    regular = event == "schedule" and schedule == "23 * * * *"
-    # Never suppress manual requests, deployments or the two L26 rollover jobs.
-    if not (recovery or regular):
+    # The L26 collector runs on every invocation. Only the model jobs use this gate.
+    if event != "schedule":
         return True
     try:
-        published = datetime.fromisoformat(latest["generated_utc"].replace("Z", "+00:00"))
-        age = (now - published).total_seconds()
-    except (ValueError, KeyError, AttributeError, TypeError, OverflowError):
-        return True
-    if age < 0 or age >= (75 if recovery else 30) * 60:
-        return True
-    # Check the live seven-day window, including the new day after midnight.
-    # Ensemble and cloud cover are monitored separately.
-    try:
-        current = model_checks({"comparison": latest["comparison"]}, now)
-        attempted = diagnostics["source_checks"]
-        failed = [m for m in MODELS if current[m]["state"] != "ok"
-                  or attempted[m]["state"] != "ok" or m in diagnostics.get("forecast_errors", {})]
-        if diagnostics["published_utc"] != latest["generated_utc"]:
-            print("Forecast and diagnostics are out of sync")
+        published = datetime.fromisoformat(latest["generated_utc"])
+        if not window(now, 180) <= published <= now:
             return True
+        if not confirmed(diagnostics) or diagnostics["published_utc"] != latest["generated_utc"]:
+            return True
+        current = model_checks(latest, now)
+        return any(current[m]["state"] != "ok" for m in MODELS)
     except (KeyError, AttributeError, ValueError, TypeError, OverflowError):
-        print("Invalid forecast or diagnostics")
         return True
-    if failed:
-        print("Incomplete forecast or failed request:", ", ".join(failed))
-    return bool(failed)
 
 
 def read_snapshot(name):
@@ -54,6 +85,6 @@ if __name__ == "__main__":
     now = datetime.now(timezone.utc)
     run = should_collect(os.environ["GITHUB_EVENT_NAME"], event.get("schedule"),
                          now, latest, diagnostics)
-    print("UTC:", now.isoformat(), "collect:", run)
+    print("Schedule:", event.get("schedule"), "UTC:", now.isoformat(), "collect:", run)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-        print("run=" + str(run).lower(), file=output)
+        print("forecast=" + str(run).lower(), file=output)

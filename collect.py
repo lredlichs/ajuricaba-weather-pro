@@ -6,6 +6,7 @@ from engine import VARIABLES, LAT, LON, ELEV
 from operational import collect_operational_models, forecast, POLICY_VERSION, specialist_usage
 from ensemble_rain import fetch_ensemble
 from wrf_rain import collect_hourly, hourly_rain
+from weather_gate import last_success
 from weather_health import forecast_checks, publication_complete, can_preserve, age_hours, MAX_FORECAST_AGE_H
 from source_provenance import collect_metadata, remember_last_report
 
@@ -94,6 +95,8 @@ def main():
         diagnostics["forecast_state"] = "Todas as fontes falharam; último arquivo preservado"
     diagnostics.setdefault("source_checks", forecast_checks({}, now))
     diagnostics.setdefault("published_utc", previous.get("generated_utc"))
+    diagnostics["last_success_utc"] = (last_success(diagnostics)
+                                       or last_success(read_json(DATA/"diagnostics.json")))
     write_json(DATA/"diagnostics.json", diagnostics)
     print(json.dumps(diagnostics, ensure_ascii=False, indent=2, allow_nan=False))
 

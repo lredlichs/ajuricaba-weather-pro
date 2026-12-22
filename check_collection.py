@@ -4,16 +4,22 @@ import os
 import sys
 import pandas as pd
 from collect import read_json
-from weather_health import collection_issues
+from weather_health import age_hours, collection_issues
 
 DATA = Path("data")
 
 
 def main():
     now = pd.Timestamp.now(tz="UTC")
-    issues = collection_issues(read_json(DATA/"diagnostics.json"),
-                               read_json(DATA/"rain_accuracy.json"),
-                               read_json(DATA/"sky_diagnostics.json"), now)
+    ledger = read_json(DATA/"rain_accuracy.json")
+    if "--station-only" in sys.argv:
+        health = ledger.get("station_health", {})
+        age = age_hours(ledger.get("updated_utc"), now)
+        ok = health.get("state") == "ok" and health.get("accepted") is True
+        issues = [] if ok and age is not None and age <= 0.5 else ["L26: coleta ausente ou inválida"]
+    else:
+        issues = collection_issues(read_json(DATA/"diagnostics.json"), ledger,
+                                   read_json(DATA/"sky_diagnostics.json"), now)
     summary = "## Monitoramento meteorológico\n" + (
         "\n".join("- ⚠️ "+x for x in issues) if issues else "Todas as fontes verificadas na última coleta.")
     print(summary)

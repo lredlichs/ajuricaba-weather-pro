@@ -1,6 +1,6 @@
 import unittest
 from datetime import datetime, timedelta, timezone
-from weather_gate import should_collect, EXTRA, MODELS
+from weather_gate import should_collect, SCHEDULE, MODELS, last_success, station_success, clock_labels
 from weather_health import periods, FIELDS
 import pandas as pd
 
@@ -11,50 +11,73 @@ def snapshot(now):
     fields = {field: [{"time": t.isoformat(), **dict.fromkeys(
         MODELS if field == "precipitation" else MODELS[:3], 0.0)} for t in times] for field in FIELDS}
     data = {"comparison": fields, "generated_utc": now.isoformat()}
-    diag = {"published_utc": now.isoformat(), "source_checks": {m: {"state": "ok"} for m in MODELS}}
+    diag = {"forecast_state": "Dados coletados", "published_utc": now.isoformat(), "source_checks": {m: {"state": "ok"} for m in MODELS}}
     return data, diag
 
 
 class WeatherGateTests(unittest.TestCase):
     def test_schedule(self):
-        now = datetime.now(timezone.utc)
+        start = datetime(2026, 12, 22, 12, 0, tzinfo=timezone.utc)
+        data, diag = snapshot(start)
+        for offset in [0, 30, 60, 90, 120, 150, 179, 180, 210]:
+            now = start + timedelta(minutes=offset)
+            self.assertEqual(should_collect("schedule", SCHEDULE, now, data, diag), offset >= 180)
+        for event in ("push", "workflow_dispatch"):
+            self.assertTrue(should_collect(event, None, start, data, diag))
+
+    def test_delayed_runs_keep_regular_slots(self):
+        now = datetime(2026, 12, 22, 14, 58, tzinfo=timezone.utc)
         data, diag = snapshot(now)
-        for age in [0, 29, 30, 74, 75, 120]:
-            data["generated_utc"] = diag["published_utc"] = (now - timedelta(minutes=age)).isoformat()
-            for event, cron, expected in [
-                ("schedule", EXTRA, age >= 75),
-                ("schedule", "23 * * * *", age >= 30),
-                ("schedule", "50 2 * * *", True),
-                ("schedule", "45 3 * * *", True),
-                ("push", None, True),
-                ("workflow_dispatch", None, True),
-            ]:
-                self.assertEqual(should_collect(event, cron, now, data, diag), expected)
+        self.assertTrue(should_collect("schedule", SCHEDULE, now + timedelta(minutes=3), data, diag))
+        self.assertEqual(clock_labels(now.isoformat(), now, 180), ("11:58", "12:00"))
+
+    def test_independent_clocks_and_rollover(self):
+        now = datetime(2026, 12, 22, 12, 30, tzinfo=timezone.utc)
+        self.assertEqual(clock_labels(now.isoformat(), now, 30), ("09:30", "10:00"))
+        self.assertEqual(clock_labels(None, now, 180), ("—", "12:00"))
+        late = datetime(2026, 12, 23, 2, 44, tzinfo=timezone.utc)
+        for mins in (30, 180):
+            self.assertEqual(clock_labels(None, late, mins)[1], "00:00")
+        after = late + timedelta(minutes=16)
+        self.assertEqual(clock_labels(late.isoformat(), after, 180), ("22/12 23:44", "03:00"))
+
+    def test_failed_attempts_keep_previous_success(self):
+        now = datetime.now(timezone.utc)
+        old = (now - timedelta(hours=1)).isoformat()
+        data, diag = snapshot(now)
+        diag["last_success_utc"] = old
+        self.assertEqual(last_success(diag), data["generated_utc"])
+        diag["source_checks"]["cptec_wrf"]["state"] = "partial"
+        self.assertEqual(last_success(diag), old)
+        ledger = {"station_health": {"state": "partial", "accepted": True},
+                  "updated_utc": now.isoformat(), "last_success_utc": old}
+        self.assertEqual(station_success(ledger), old)
+        ledger["station_health"]["state"] = "ok"
+        self.assertEqual(station_success(ledger), now.isoformat())
 
     def test_invalid_timestamp(self):
         for data in [{}, {"generated_utc": "invalid"}, {"generated_utc": None}]:
-            self.assertTrue(should_collect("schedule", EXTRA, datetime.now(timezone.utc), data, {}))
+            self.assertTrue(should_collect("schedule", SCHEDULE, datetime.now(timezone.utc), data, {}))
 
     def test_recent_incomplete_or_invalid(self):
         now = datetime.now(timezone.utc)
         for model in MODELS:
             data, diag = snapshot(now)
             data["comparison"]["precipitation"][-1][model] = None
-            for cron in (EXTRA, "23 * * * *"):
-                self.assertTrue(should_collect("schedule", cron, now, data, diag))
+            self.assertTrue(should_collect("schedule", SCHEDULE, now, data, diag))
         data, diag = snapshot(now)
         data["comparison"]["temperature_2m"][1][MODELS[0]] = 400
-        self.assertTrue(should_collect("schedule", EXTRA, now, data, diag))
+        self.assertTrue(should_collect("schedule", SCHEDULE, now, data, diag))
 
     def test_previous_preserved_and_missing_diagnostics(self):
         now = datetime.now(timezone.utc)
         data, diag = snapshot(now)
         for broken in ({}, dict(diag, published_utc=None), dict(diag, forecast_errors={MODELS[1]: "429"})):
-            self.assertTrue(should_collect("schedule", EXTRA, now, data, broken))
+            self.assertTrue(should_collect("schedule", SCHEDULE, now, data, broken))
         diag["source_checks"]["cptec_wrf"]["state"] = "partial"
-        self.assertTrue(should_collect("schedule", EXTRA, now, data, diag))
+        self.assertTrue(should_collect("schedule", SCHEDULE, now, data, diag))
 
     def test_rollover(self):
         now = datetime(2026, 12, 22, 2, 55, tzinfo=timezone.utc)
         data, diag = snapshot(now)
-        self.assertTrue(should_collect("schedule", EXTRA, now + timedelta(minutes=10), data, diag))
+        self.assertTrue(should_collect("schedule", SCHEDULE, now + timedelta(minutes=10), data, diag))
