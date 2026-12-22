@@ -1,5 +1,5 @@
 {
-  "attempted_utc": "2026-12-22T11:20:39.021549+00:00",
+  "attempted_utc": "2026-12-22T11:53:37.130960+00:00",
   "location": {
     "station": "SIMAGRORS064-FETAG-LINHA 26",
     "lat": -28.2208,
@@ -43,7 +43,7 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
-      "collected_utc": "2026-12-22T11:20:39.133702+00:00"
+      "collected_utc": "2026-12-22T11:53:37.240568+00:00"
     },
     "ncep_gfs_global": {
       "state": "reported",
@@ -52,7 +52,7 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
-      "collected_utc": "2026-12-22T11:20:39.137463+00:00"
+      "collected_utc": "2026-12-22T11:53:37.240980+00:00"
     },
     "icon_global": {
       "state": "reported",
@@ -61,12 +61,12 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/dwd_icon/static/meta.json",
-      "collected_utc": "2026-12-22T11:20:39.139854+00:00"
+      "collected_utc": "2026-12-22T11:53:37.246555+00:00"
     }
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-22T11:20:46.981552+00:00",
+    "generated_utc": "2026-12-22T11:53:46.743507+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 37,
@@ -172,5 +172,5 @@
     }
   },
   "forecast_state": "Dados coletados",
-  "published_utc": "2026-12-22T11:20:46.452960+00:00"
+  "published_utc": "2026-12-22T11:53:46.294046+00:00"
 }
