@@ -1,0 +1,190 @@
+name: Wait Timer • Weather PRO • 24h
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wait-timer-24h.yml']
+
+# Only the initial configuration check runs on workflow edits.
+permissions:
+  actions: read
+concurrency:
+  group: isolated-wait-timer-24h
+  cancel-in-progress: false
+jobs:
+  setup:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      start: ${{ steps.check.outputs.start }}
+    steps:
+      - name: Conferir temporizadores dedicados
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 2 --max-time 20 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments?per_page=100" > environments.json
+          python - <<'PY'
+          import json, os, time
+          envs = {e["name"]:e for e in json.load(open("environments.json"))["environments"]}
+          missing = []
+          for n in range(30,361,30):
+              name = f"wx-timer-{n}"
+              rules = envs.get(name,{}).get("protection_rules",[])
+              if not any(r["type"]=="wait_timer" and r.get("wait_timer")==n for r in rules):
+                  missing.append(name)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              if missing:
+                  print("Teste não iniciado. Configuração pendente em " + ", ".join(missing), file=out)
+              elif os.environ["GITHUB_EVENT_NAME"]=="push":
+                  print("Configuração validada. Use Run workflow para iniciar.", file=out)
+              else:
+                  print("12 temporizadores validados. Quatro blocos de seis horas.", file=out)
+          if os.environ["GITHUB_EVENT_NAME"]=="workflow_dispatch":
+              if missing:
+                  raise SystemExit("Temporizadores ausentes ou incorretos")
+              with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+                  print(f"start={int(time.time())}",file=out)
+          PY
+
+  block1:
+    name: WT-1-${{ matrix.minutes }}
+    needs: [setup]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && needs.setup.outputs.start != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        minutes: [30,60,90,120,150,180,210,240,270,300,330,360]
+    environment:
+      name: wx-timer-${{ matrix.minutes }}
+      deployment: false
+    steps:
+      - name: Medir
+        env:
+          TZ: America/Sao_Paulo
+          START: ${{ needs.setup.outputs.start }}
+          MINUTES: ${{ matrix.minutes }}
+        run: |
+          actual=$(date +%s)
+          expected=$((START + (0 * 360 + MINUTES) * 60))
+          echo "Previsto $(date -d @$expected '+%d/%m %T') | Início $(date -d @$actual '+%d/%m %T') | Diferença $((actual - expected)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$actual" -ge "$expected"
+
+  block2:
+    name: WT-2-${{ matrix.minutes }}
+    needs: [setup, block1]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && needs.setup.outputs.start != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        minutes: [30,60,90,120,150,180,210,240,270,300,330,360]
+    environment:
+      name: wx-timer-${{ matrix.minutes }}
+      deployment: false
+    steps:
+      - name: Medir
+        env:
+          TZ: America/Sao_Paulo
+          START: ${{ needs.setup.outputs.start }}
+          MINUTES: ${{ matrix.minutes }}
+        run: |
+          actual=$(date +%s)
+          expected=$((START + (1 * 360 + MINUTES) * 60))
+          echo "Previsto $(date -d @$expected '+%d/%m %T') | Início $(date -d @$actual '+%d/%m %T') | Diferença $((actual - expected)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$actual" -ge "$expected"
+
+  block3:
+    name: WT-3-${{ matrix.minutes }}
+    needs: [setup, block2]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && needs.setup.outputs.start != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        minutes: [30,60,90,120,150,180,210,240,270,300,330,360]
+    environment:
+      name: wx-timer-${{ matrix.minutes }}
+      deployment: false
+    steps:
+      - name: Medir
+        env:
+          TZ: America/Sao_Paulo
+          START: ${{ needs.setup.outputs.start }}
+          MINUTES: ${{ matrix.minutes }}
+        run: |
+          actual=$(date +%s)
+          expected=$((START + (2 * 360 + MINUTES) * 60))
+          echo "Previsto $(date -d @$expected '+%d/%m %T') | Início $(date -d @$actual '+%d/%m %T') | Diferença $((actual - expected)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$actual" -ge "$expected"
+
+  block4:
+    name: WT-4-${{ matrix.minutes }}
+    needs: [setup, block3]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && needs.setup.outputs.start != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        minutes: [30,60,90,120,150,180,210,240,270,300,330,360]
+    environment:
+      name: wx-timer-${{ matrix.minutes }}
+      deployment: false
+    steps:
+      - name: Medir
+        env:
+          TZ: America/Sao_Paulo
+          START: ${{ needs.setup.outputs.start }}
+          MINUTES: ${{ matrix.minutes }}
+        run: |
+          actual=$(date +%s)
+          expected=$((START + (3 * 360 + MINUTES) * 60))
+          echo "Previsto $(date -d @$expected '+%d/%m %T') | Início $(date -d @$actual '+%d/%m %T') | Diferença $((actual - expected)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$actual" -ge "$expected"
+
+  report:
+    name: Relatório das 48 medições
+    needs: [setup, block1, block2, block3, block4]
+    if: ${{ !cancelled() && needs.setup.result == 'success' && needs.setup.outputs.start != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Resumir horários de Brasília
+        env:
+          GH_TOKEN: ${{ github.token }}
+          START: ${{ needs.setup.outputs.start }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > jobs.json
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, statistics
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          def fmt(t):
+              return datetime.fromtimestamp(t,ZoneInfo("America/Sao_Paulo")).strftime("%d/%m %H:%M:%S")
+          jobs = {j["name"]:j for j in json.load(open("jobs.json"))["jobs"]}
+          delays, rows = [], []
+          for i in range(48):
+              target = int(os.environ["START"]) + (i+1)*1800
+              job = jobs.get(f"WT-{1+i//12}-{30*(1+i%12)}",{})
+              stamp = next((s.get("started_at") for s in job.get("steps",[]) if s["name"]=="Medir"),None)
+              actual = int(datetime.fromisoformat(stamp.replace("Z","+00:00")).timestamp()) if stamp else None
+              delta = actual-target if actual else None
+              result = job.get("conclusion") or "ausente"
+              if result=="success" and delta is not None and delta>=0:
+                  delays.append(delta)
+              rows.append(f"|{i+1}|{fmt(target)}|{fmt(actual) if actual else '—'}|{delta if actual else '—'}|{result}|")
+          print("## Teste de 24 horas · Brasília")
+          print(f"{len(delays)}/48 válidas. {sum(d<=300 for d in delays)}/48 com até cinco minutos de atraso.")
+          if delays:
+              print(f"Mediana de {statistics.median(delays)} s e atraso máximo de {max(delays)} s.")
+          print("\n|Nº|Previsto|Início da etapa|Diferença (s)|Resultado|\n|---|---|---|---|---|")
+          print(*rows, sep="\n")
+          if len(delays)!=48:
+              raise SystemExit("Há medições ausentes ou inválidas")
+          PY
