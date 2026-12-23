@@ -1230,14 +1230,21 @@ def render_daily_history(data, now, sample):
         is_today = date.date() == local_today
         closed = rec.get("line26_complete") is True
         badge = ""
+        details = []
         if evaluated:
-            status = ("Avaliado · L26" + (" · fora da janela" if day not in sample_dates else "")
-                      if at_l26(rec) else "Histórico")
+            if at_l26(rec):
+                status = "Avaliado · L26"
+                if day not in sample_dates:
+                    details.append("Fora da janela do ranking")
+            elif "forecast_source_location" not in rec:
+                status = "Histórico anterior"
+            else:
+                status = "Outro ponto"
             badge = " wx-status-done"
             if rec.get("wrf_archive"):
-                status += " · WRF de arquivo"
+                details.append("WRF de arquivo")
             if rec.get("line26_close",{}).get("method") == "weatherlink-historic-intervals-v1":
-                status += " · Histórico oficial"
+                details.append("Histórico oficial")
         elif closed:
             status = ("Sem previsão válida até 21h" if not rec.get("forecast")
                       else "Fechado · sem comparação válida")
@@ -1246,15 +1253,13 @@ def render_daily_history(data, now, sample):
             status = "L26 · fechamento pendente"
             badge = " wx-status-pending"
         elif is_today:
-            status = "Hoje — Em monitoramento"
+            status = "Hoje · Em monitoramento"
             badge = " wx-status-today"
         else:
             status = "Aguardando medição"
-        if rec.get("forecast") and not at_l26(rec):
-            status += (" · Previsão B843" if "forecast_source_location" not in rec
-                       else " · Outro ponto")
         if older_snapshot(day, rec) and now >= ranking_cutoff(day):
-            status += " · Previsão anterior às 18h"
+            details.append("Previsão anterior às 18h")
+        hint = f' title="{escape(" · ".join(details))}"' if details else ""
         actual = rec.get("line26_closed_mm") if closed else rec.get("line26_mm")
         obs_hint = "24 h" if closed else ""
         if not closed and actual is not None and pd.notna(actual):
@@ -1285,7 +1290,7 @@ def render_daily_history(data, now, sample):
             if model in errors:
                 row += f'<span class="wx-cell-sub{suffix_class}">Erro: {signed_mm(errors[model])}</span>'
             row += "</td>"
-        row += f'<td><span class="wx-status-pill{badge}">{status}</span></td></tr>'
+        row += f'<td><span class="wx-status-pill{badge}"{hint}>{status}</span></td></tr>'
         rows.append(row)
     if rows:
         headers = "".join(f'<th style="color:{RANK_COLORS[label]}">{label}</th>' for _,label in RAIN_MODELS)
@@ -1311,7 +1316,8 @@ def render_comparison(data):
     _, sample = render_model_ranking(data, now)
     prior = accuracy_ranking(data, now, legacy=True)
     if prior:
-        with st.expander("Histórico anterior · previsão B843 e medição L26"):
+        with st.expander("Detalhes do histórico anterior"):
+            st.caption("As previsões antigas usavam as coordenadas da B843. A chuva foi medida pela L26.")
             st.caption(f"{prior[0]['days']} dias avaliados separadamente. "
                        "Esses resultados não entram no ranking atual.")
             for row in prior:

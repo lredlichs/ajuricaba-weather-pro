@@ -83,12 +83,22 @@ def prepare(folder):
               "line26_close":{"method":"weatherlink-month-year-reconciliation-v1",
                               "start_utc":start.isoformat(),"end_utc":end.isoformat(),
                               "before":before,"after":after}}
+    # Include a pre-migration day without adding it to the L26 ranking.
+    import copy
+    old = copy.deepcopy(record)
+    old.pop("forecast_source_location")
+    delta = pd.Timedelta(days=1 if int(day[-2:]) != 1 else 2)
+    old_day = (pd.Timestamp(day) - delta).date().isoformat()
+    close = old["line26_close"]
+    for obj, key in [(old, "issued_utc"), (old, "line26_through"), (close, "start_utc"),
+                     (close, "end_utc"), (close["before"], "observed_utc"), (close["after"], "observed_utc")]:
+        obj[key] = (pd.Timestamp(obj[key]) - delta).isoformat()
     today = now.tz_convert("America/Sao_Paulo").date()
     tomorrow = today + timedelta(days=1)
     pending_forecast = {"icon_global":1,"ncep_gfs_global":2,"ecmwf_ifs":3,"cptec_wrf":4}
     (folder/"data"/"rain_accuracy.json").write_text(json.dumps(
         {"schema":3,"station":"SIMAGRORS064","days":{
-            day:record,
+            day:record, old_day:old,
             today.isoformat():{"forecast_source_location":LOCATION,"forecast":pending_forecast,"line26_mm":0,"line26_through":now.isoformat()},
             tomorrow.isoformat():{"forecast_source_location":LOCATION,"forecast":pending_forecast},
         }}),encoding="utf-8")
@@ -212,13 +222,15 @@ def check_layout(browser,width,height,label):
             assert page.get_by_text(removed,exact=True).count()==0, removed
         assert page.locator(".wx-compare-table:visible").count()==1
         history=page.locator('table[aria-label="Comparação diária de chuva"]')
-        assert "Hoje — Em monitoramento" in history.inner_text()
+        assert "Hoje · Em monitoramento" in history.inner_text()
         assert "Aguardando medição" in history.inner_text()
         assert "Avaliado · L26" in history.inner_text()
         # Forecast snapshot time sits under the date, with no extra column.
         assert "Prev. " in history.inner_text() and " 20:00" in history.inner_text()
         assert "horário da previsão usada" in page.locator('[role="tabpanel"]:visible').inner_text()
-        assert history.locator("td.wx-best").count()==1
+        assert history.locator("td.wx-best").count()==2
+        assert "Histórico anterior" in history.locator(".wx-status-pill").all_inner_texts()
+        assert "B843" not in history.inner_text()
         assert "B843" not in page.locator('[role="tabpanel"]:visible').inner_text()
         # Cards and scroll containers must stay within the viewport; wide tables
         # may scroll internally on mobile, never expand the surrounding page.
