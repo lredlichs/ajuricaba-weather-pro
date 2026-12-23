@@ -7,10 +7,10 @@
     "elevation_estimated": true,
     "source": "https://www.estacoesrs.com/840/detalhes"
   },
-  "generated_utc": "2026-12-23T12:37:51.658290+00:00",
+  "generated_utc": "2026-12-23T16:30:55.638925+00:00",
   "models": [
-    "icon_global",
     "ncep_gfs_global",
+    "icon_global",
     "ecmwf_ifs"
   ],
   "errors": {},
@@ -60,21 +60,21 @@
     {
       "time": "2026-12-23T03:00:00-03:00",
       "families": 3,
-      "cloud_cover": 66.0,
+      "cloud_cover": 58.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-23T04:00:00-03:00",
       "families": 3,
-      "cloud_cover": 68.6666666667,
+      "cloud_cover": 45.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-23T05:00:00-03:00",
       "families": 3,
-      "cloud_cover": 82.6666666667,
+      "cloud_cover": 65.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -95,126 +95,126 @@
     {
       "time": "2026-12-23T08:00:00-03:00",
       "families": 3,
-      "cloud_cover": 69.3333333333,
+      "cloud_cover": 69.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T09:00:00-03:00",
       "families": 3,
-      "cloud_cover": 81.3333333333,
+      "cloud_cover": 84.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T10:00:00-03:00",
       "families": 3,
-      "cloud_cover": 75.3333333333,
+      "cloud_cover": 77.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T11:00:00-03:00",
       "families": 3,
-      "cloud_cover": 78.0,
+      "cloud_cover": 79.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T12:00:00-03:00",
       "families": 3,
-      "cloud_cover": 66.6666666667,
+      "cloud_cover": 77.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T13:00:00-03:00",
       "families": 3,
-      "cloud_cover": 30.3333333333,
+      "cloud_cover": 47.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T14:00:00-03:00",
       "families": 3,
-      "cloud_cover": 47.6666666667,
+      "cloud_cover": 67.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T15:00:00-03:00",
       "families": 3,
-      "cloud_cover": 15.0,
+      "cloud_cover": 40.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T16:00:00-03:00",
       "families": 3,
-      "cloud_cover": 25.3333333333,
+      "cloud_cover": 15.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T17:00:00-03:00",
       "families": 3,
-      "cloud_cover": 9.6666666667,
+      "cloud_cover": 13.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T18:00:00-03:00",
       "families": 3,
-      "cloud_cover": 27.0,
+      "cloud_cover": 31.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T19:00:00-03:00",
       "families": 3,
-      "cloud_cover": 32.3333333333,
+      "cloud_cover": 32.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-23T20:00:00-03:00",
       "families": 3,
-      "cloud_cover": 33.6666666667,
+      "cloud_cover": 34.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-23T21:00:00-03:00",
       "families": 3,
-      "cloud_cover": 25.0,
+      "cloud_cover": 25.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-23T22:00:00-03:00",
       "families": 3,
-      "cloud_cover": 14.3333333333,
+      "cloud_cover": 14.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-23T23:00:00-03:00",
       "families": 3,
-      "cloud_cover": 28.6666666667,
+      "cloud_cover": 22.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-24T00:00:00-03:00",
       "families": 3,
-      "cloud_cover": 14.6666666667,
+      "cloud_cover": 10.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-24T01:00:00-03:00",
       "families": 3,
-      "cloud_cover": 13.3333333333,
+      "cloud_cover": 13.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -228,70 +228,70 @@
     {
       "time": "2026-12-24T03:00:00-03:00",
       "families": 3,
-      "cloud_cover": 0.6666666667,
+      "cloud_cover": 0.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-24T04:00:00-03:00",
       "families": 3,
-      "cloud_cover": 54.6666666667,
+      "cloud_cover": 50.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-24T05:00:00-03:00",
       "families": 3,
-      "cloud_cover": 54.6666666667,
+      "cloud_cover": 53.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-24T06:00:00-03:00",
       "families": 3,
-      "cloud_cover": 97.3333333333,
+      "cloud_cover": 67.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T07:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 93.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T08:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.6666666667,
+      "cloud_cover": 99.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T09:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 99.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T10:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 98.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T11:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 87.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T12:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 83.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -305,49 +305,49 @@
     {
       "time": "2026-12-24T14:00:00-03:00",
       "families": 3,
-      "cloud_cover": 87.0,
+      "cloud_cover": 91.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T15:00:00-03:00",
       "families": 3,
-      "cloud_cover": 93.3333333333,
+      "cloud_cover": 73.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T16:00:00-03:00",
       "families": 3,
-      "cloud_cover": 95.0,
+      "cloud_cover": 69.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T17:00:00-03:00",
       "families": 3,
-      "cloud_cover": 74.3333333333,
+      "cloud_cover": 71.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T18:00:00-03:00",
       "families": 3,
-      "cloud_cover": 76.3333333333,
+      "cloud_cover": 75.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T19:00:00-03:00",
       "families": 3,
-      "cloud_cover": 43.3333333333,
+      "cloud_cover": 36.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-24T20:00:00-03:00",
       "families": 3,
-      "cloud_cover": 4.0,
+      "cloud_cover": 7.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -368,7 +368,7 @@
     {
       "time": "2026-12-24T23:00:00-03:00",
       "families": 3,
-      "cloud_cover": 33.3333333333,
+      "cloud_cover": 43.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -382,21 +382,21 @@
     {
       "time": "2026-12-25T01:00:00-03:00",
       "families": 3,
-      "cloud_cover": 8.6666666667,
+      "cloud_cover": 7.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-25T02:00:00-03:00",
       "families": 3,
-      "cloud_cover": 45.0,
+      "cloud_cover": 42.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-25T03:00:00-03:00",
       "families": 3,
-      "cloud_cover": 63.0,
+      "cloud_cover": 62.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -410,7 +410,7 @@
     {
       "time": "2026-12-25T05:00:00-03:00",
       "families": 3,
-      "cloud_cover": 70.6666666667,
+      "cloud_cover": 70.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -424,14 +424,14 @@
     {
       "time": "2026-12-25T07:00:00-03:00",
       "families": 3,
-      "cloud_cover": 70.0,
+      "cloud_cover": 70.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T08:00:00-03:00",
       "families": 3,
-      "cloud_cover": 68.3333333333,
+      "cloud_cover": 67.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -452,7 +452,7 @@
     {
       "time": "2026-12-25T11:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.6666666667,
+      "cloud_cover": 97.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -466,98 +466,98 @@
     {
       "time": "2026-12-25T13:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.6666666667,
+      "cloud_cover": 100.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T14:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 100.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T15:00:00-03:00",
       "families": 3,
-      "cloud_cover": 80.0,
+      "cloud_cover": 81.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T16:00:00-03:00",
       "families": 3,
-      "cloud_cover": 40.3333333333,
+      "cloud_cover": 13.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T17:00:00-03:00",
       "families": 3,
-      "cloud_cover": 92.3333333333,
+      "cloud_cover": 82.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T18:00:00-03:00",
       "families": 3,
-      "cloud_cover": 58.6666666667,
+      "cloud_cover": 75.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T19:00:00-03:00",
       "families": 3,
-      "cloud_cover": 59.3333333333,
+      "cloud_cover": 77.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-25T20:00:00-03:00",
       "families": 3,
-      "cloud_cover": 63.6666666667,
+      "cloud_cover": 57.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-25T21:00:00-03:00",
       "families": 3,
-      "cloud_cover": 38.0,
+      "cloud_cover": 58.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-25T22:00:00-03:00",
       "families": 3,
-      "cloud_cover": 0.3333333333,
+      "cloud_cover": 21.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-25T23:00:00-03:00",
       "families": 3,
-      "cloud_cover": 3.3333333333,
+      "cloud_cover": 11.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-26T00:00:00-03:00",
       "families": 3,
-      "cloud_cover": 0.0,
+      "cloud_cover": 10.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-26T01:00:00-03:00",
       "families": 3,
-      "cloud_cover": 5.0,
+      "cloud_cover": 19.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-26T02:00:00-03:00",
       "families": 3,
-      "cloud_cover": 30.0,
+      "cloud_cover": 25.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -606,7 +606,7 @@
     {
       "time": "2026-12-26T09:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 100.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -648,14 +648,14 @@
     {
       "time": "2026-12-26T15:00:00-03:00",
       "families": 3,
-      "cloud_cover": 95.0,
+      "cloud_cover": 93.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-26T16:00:00-03:00",
       "families": 3,
-      "cloud_cover": 100.0,
+      "cloud_cover": 99.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -676,168 +676,168 @@
     {
       "time": "2026-12-26T19:00:00-03:00",
       "families": 3,
-      "cloud_cover": 88.6666666667,
+      "cloud_cover": 88.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-26T20:00:00-03:00",
       "families": 3,
-      "cloud_cover": 68.6666666667,
+      "cloud_cover": 57.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-26T21:00:00-03:00",
       "families": 3,
-      "cloud_cover": 100.0,
+      "cloud_cover": 98.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-26T22:00:00-03:00",
       "families": 3,
-      "cloud_cover": 100.0,
+      "cloud_cover": 96.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-26T23:00:00-03:00",
       "families": 3,
-      "cloud_cover": 100.0,
+      "cloud_cover": 93.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T00:00:00-03:00",
       "families": 3,
-      "cloud_cover": 90.3333333333,
+      "cloud_cover": 82.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T01:00:00-03:00",
       "families": 3,
-      "cloud_cover": 96.6666666667,
+      "cloud_cover": 91.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T02:00:00-03:00",
       "families": 3,
-      "cloud_cover": 63.6666666667,
+      "cloud_cover": 62.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T03:00:00-03:00",
       "families": 3,
-      "cloud_cover": 91.0,
+      "cloud_cover": 92.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T04:00:00-03:00",
       "families": 3,
-      "cloud_cover": 87.3333333333,
+      "cloud_cover": 88.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T05:00:00-03:00",
       "families": 3,
-      "cloud_cover": 80.3333333333,
+      "cloud_cover": 81.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T06:00:00-03:00",
       "families": 3,
-      "cloud_cover": 94.3333333333,
+      "cloud_cover": 93.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T07:00:00-03:00",
       "families": 3,
-      "cloud_cover": 96.0,
+      "cloud_cover": 94.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T08:00:00-03:00",
       "families": 3,
-      "cloud_cover": 68.3333333333,
+      "cloud_cover": 64.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T09:00:00-03:00",
       "families": 3,
-      "cloud_cover": 68.0,
+      "cloud_cover": 63.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T10:00:00-03:00",
       "families": 3,
-      "cloud_cover": 69.3333333333,
+      "cloud_cover": 66.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T11:00:00-03:00",
       "families": 3,
-      "cloud_cover": 79.0,
+      "cloud_cover": 78.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T12:00:00-03:00",
       "families": 3,
-      "cloud_cover": 87.0,
+      "cloud_cover": 87.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T13:00:00-03:00",
       "families": 3,
-      "cloud_cover": 98.6666666667,
+      "cloud_cover": 97.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T14:00:00-03:00",
       "families": 3,
-      "cloud_cover": 100.0,
+      "cloud_cover": 96.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T15:00:00-03:00",
       "families": 3,
-      "cloud_cover": 97.0,
+      "cloud_cover": 91.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T16:00:00-03:00",
       "families": 3,
-      "cloud_cover": 98.6666666667,
+      "cloud_cover": 95.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T17:00:00-03:00",
       "families": 3,
-      "cloud_cover": 97.0,
+      "cloud_cover": 96.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-27T18:00:00-03:00",
       "families": 3,
-      "cloud_cover": 96.0,
+      "cloud_cover": 97.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -851,63 +851,63 @@
     {
       "time": "2026-12-27T20:00:00-03:00",
       "families": 3,
-      "cloud_cover": 98.6666666667,
+      "cloud_cover": 95.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T21:00:00-03:00",
       "families": 3,
-      "cloud_cover": 91.6666666667,
+      "cloud_cover": 86.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T22:00:00-03:00",
       "families": 3,
-      "cloud_cover": 70.3333333333,
+      "cloud_cover": 66.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-27T23:00:00-03:00",
       "families": 3,
-      "cloud_cover": 96.6666666667,
+      "cloud_cover": 94.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T00:00:00-03:00",
       "families": 3,
-      "cloud_cover": 100.0,
+      "cloud_cover": 99.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T01:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.6666666667,
+      "cloud_cover": 99.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T02:00:00-03:00",
       "families": 3,
-      "cloud_cover": 79.3333333333,
+      "cloud_cover": 78.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T03:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 98.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T04:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 98.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
@@ -921,7 +921,7 @@
     {
       "time": "2026-12-28T06:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.3333333333,
+      "cloud_cover": 99.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -935,49 +935,49 @@
     {
       "time": "2026-12-28T08:00:00-03:00",
       "families": 3,
-      "cloud_cover": 98.3333333333,
+      "cloud_cover": 97.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T09:00:00-03:00",
       "families": 3,
-      "cloud_cover": 97.3333333333,
+      "cloud_cover": 96.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T10:00:00-03:00",
       "families": 3,
-      "cloud_cover": 96.3333333333,
+      "cloud_cover": 95.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T11:00:00-03:00",
       "families": 3,
-      "cloud_cover": 95.3333333333,
+      "cloud_cover": 94.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T12:00:00-03:00",
       "families": 3,
-      "cloud_cover": 94.6666666667,
+      "cloud_cover": 94.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T13:00:00-03:00",
       "families": 3,
-      "cloud_cover": 95.0,
+      "cloud_cover": 94.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T14:00:00-03:00",
       "families": 3,
-      "cloud_cover": 96.0,
+      "cloud_cover": 95.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
@@ -1005,70 +1005,70 @@
     {
       "time": "2026-12-28T18:00:00-03:00",
       "families": 3,
-      "cloud_cover": 99.0,
+      "cloud_cover": 99.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T19:00:00-03:00",
       "families": 3,
-      "cloud_cover": 97.6666666667,
+      "cloud_cover": 100.0,
       "source": "Consenso multimodelos",
       "is_day": 1.0
     },
     {
       "time": "2026-12-28T20:00:00-03:00",
       "families": 3,
-      "cloud_cover": 96.3333333333,
+      "cloud_cover": 100.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T21:00:00-03:00",
       "families": 3,
-      "cloud_cover": 94.0,
+      "cloud_cover": 100.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T22:00:00-03:00",
       "families": 3,
-      "cloud_cover": 90.3333333333,
+      "cloud_cover": 99.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-28T23:00:00-03:00",
       "families": 3,
-      "cloud_cover": 85.6666666667,
+      "cloud_cover": 99.0,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-29T00:00:00-03:00",
       "families": 3,
-      "cloud_cover": 80.0,
+      "cloud_cover": 98.6666666667,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-29T01:00:00-03:00",
       "families": 3,
-      "cloud_cover": 75.0,
+      "cloud_cover": 98.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-29T02:00:00-03:00",
       "families": 3,
-      "cloud_cover": 70.6666666667,
+      "cloud_cover": 98.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
     {
       "time": "2026-12-29T03:00:00-03:00",
       "families": 3,
-      "cloud_cover": 68.0,
+      "cloud_cover": 98.3333333333,
       "source": "Consenso multimodelos",
       "is_day": 0.0
     },
