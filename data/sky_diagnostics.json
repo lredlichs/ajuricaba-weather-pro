@@ -7,18 +7,14 @@
     "elevation_estimated": true,
     "source": "https://www.estacoesrs.com/840/detalhes"
   },
-  "generated_utc": "2026-12-24T16:25:07.804686+00:00",
-  "models": [
-    "ncep_gfs_global",
-    "icon_global"
-  ],
+  "generated_utc": "2026-12-24T16:36:48.780372+00:00",
+  "models": [],
   "errors": {
-    "ecmwf_ifs": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)"
+    "ncep_gfs_global": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)",
+    "ecmwf_ifs": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)",
+    "icon_global": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)"
   },
-  "valid_hours": 192,
+  "valid_hours": 0,
   "complete_models": 0,
-  "source_hours": {
-    "Consenso multimodelos": 169,
-    "NOAA GFS (fonte única)": 23
-  }
+  "source_hours": {}
 }
