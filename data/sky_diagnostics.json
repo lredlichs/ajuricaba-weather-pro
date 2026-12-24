@@ -7,7 +7,7 @@
     "elevation_estimated": true,
     "source": "https://www.estacoesrs.com/840/detalhes"
   },
-  "generated_utc": "2026-12-24T17:26:21.710373+00:00",
+  "generated_utc": "2026-12-24T21:29:00.525628+00:00",
   "models": [
     "icon_global",
     "ncep_gfs_global",
@@ -15,7 +15,7 @@
   ],
   "errors": {},
   "valid_hours": 192,
-  "complete_models": 0,
+  "complete_models": 3,
   "source_hours": {
     "Consenso multimodelos": 192
   }
