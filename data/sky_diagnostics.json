@@ -7,11 +7,11 @@
     "elevation_estimated": true,
     "source": "https://www.estacoesrs.com/840/detalhes"
   },
-  "generated_utc": "2026-12-26T09:03:54.148800+00:00",
+  "generated_utc": "2026-12-26T15:14:55.532532+00:00",
   "models": [
-    "icon_global",
     "ncep_gfs_global",
-    "ecmwf_ifs"
+    "ecmwf_ifs",
+    "icon_global"
   ],
   "errors": {},
   "valid_hours": 192,
