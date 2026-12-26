@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-26T15:23:16.420663+00:00",
+  "generated_utc": "2026-12-26T15:39:48.049247+00:00",
   "station": "SIMAGRORS064-FETAG-LINHA 26",
   "location": {
     "station": "SIMAGRORS064-FETAG-LINHA 26",
@@ -11,8 +11,8 @@
   },
   "models": [
     "icon_global",
-    "ncep_gfs_global",
-    "ecmwf_ifs"
+    "ecmwf_ifs",
+    "ncep_gfs_global"
   ],
   "policy_version": "v5-icon-gfs-ecmwf",
   "specialist_usage": {},
@@ -15889,16 +15889,7 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/dwd_icon/static/meta.json",
-      "collected_utc": "2026-12-26T15:23:04.365161+00:00"
-    },
-    "ncep_gfs_global": {
-      "state": "reported",
-      "latest_published_run_utc": "2026-12-26T06:00:00+00:00",
-      "latest_published_available_utc": "2026-12-26T12:22:33+00:00",
-      "update_interval_seconds": 21600,
-      "exact_forecast_run_verified": false,
-      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
-      "collected_utc": "2026-12-26T15:23:04.369239+00:00"
+      "collected_utc": "2026-12-26T15:39:31.523452+00:00"
     },
     "ecmwf_ifs": {
       "state": "reported",
@@ -15907,12 +15898,21 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
-      "collected_utc": "2026-12-26T15:23:04.410574+00:00"
+      "collected_utc": "2026-12-26T15:39:31.523919+00:00"
+    },
+    "ncep_gfs_global": {
+      "state": "reported",
+      "latest_published_run_utc": "2026-12-26T06:00:00+00:00",
+      "latest_published_available_utc": "2026-12-26T12:22:33+00:00",
+      "update_interval_seconds": 21600,
+      "exact_forecast_run_verified": false,
+      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+      "collected_utc": "2026-12-26T15:39:31.527278+00:00"
     }
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-26T15:23:16.991074+00:00",
+    "generated_utc": "2026-12-26T15:39:48.728480+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 16,
