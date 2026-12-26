@@ -7,17 +7,16 @@
     "elevation_estimated": true,
     "source": "https://www.estacoesrs.com/840/detalhes"
   },
-  "generated_utc": "2026-12-25T21:34:37.312858+00:00",
+  "generated_utc": "2026-12-26T01:43:04.711980+00:00",
   "models": [
-    "ecmwf_ifs"
+    "ncep_gfs_global",
+    "ecmwf_ifs",
+    "icon_global"
   ],
-  "errors": {
-    "ncep_gfs_global": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)",
-    "icon_global": "HTTPSConnectionPool(host='api.open-meteo.com', port=443): Read timed out. (read timeout=5)"
-  },
+  "errors": {},
   "valid_hours": 192,
-  "complete_models": 1,
+  "complete_models": 3,
   "source_hours": {
-    "ECMWF IFS 9 km (fonte única)": 192
+    "Consenso multimodelos": 192
   }
 }
