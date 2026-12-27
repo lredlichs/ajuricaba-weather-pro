@@ -1,5 +1,5 @@
 {
-  "attempted_utc": "2026-12-27T02:29:48.079788+00:00",
+  "attempted_utc": "2026-12-27T02:40:32.982786+00:00",
   "location": {
     "station": "SIMAGRORS064-FETAG-LINHA 26",
     "lat": -28.2585,
@@ -11,6 +11,13 @@
   "mode": "forecast",
   "forecast_errors": {},
   "forecast_counts": {
+    "ncep_gfs_global": {
+      "temperature_2m": 192,
+      "precipitation": 192,
+      "relative_humidity_2m": 192,
+      "wind_speed_10m": 192,
+      "wind_gusts_10m": 192
+    },
     "icon_global": {
       "temperature_2m": 169,
       "precipitation": 169,
@@ -24,13 +31,6 @@
       "relative_humidity_2m": 192,
       "wind_speed_10m": 192,
       "wind_gusts_10m": 192
-    },
-    "ncep_gfs_global": {
-      "temperature_2m": 192,
-      "precipitation": 192,
-      "relative_humidity_2m": 192,
-      "wind_speed_10m": 192,
-      "wind_gusts_10m": 192
     }
   },
   "wrf": {
@@ -38,6 +38,15 @@
     "future_hours": 144
   },
   "forecast_source": {
+    "ncep_gfs_global": {
+      "state": "reported",
+      "latest_published_run_utc": "2026-12-26T18:00:00+00:00",
+      "latest_published_available_utc": "2026-12-27T00:21:33+00:00",
+      "update_interval_seconds": 21600,
+      "exact_forecast_run_verified": false,
+      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+      "collected_utc": "2026-12-27T02:40:33.130209+00:00"
+    },
     "icon_global": {
       "state": "reported",
       "latest_published_run_utc": "2026-12-26T18:00:00+00:00",
@@ -45,7 +54,7 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/dwd_icon/static/meta.json",
-      "collected_utc": "2026-12-27T02:29:48.187333+00:00"
+      "collected_utc": "2026-12-27T02:40:33.130452+00:00"
     },
     "ecmwf_ifs": {
       "state": "reported",
@@ -54,21 +63,12 @@
       "update_interval_seconds": 21600,
       "exact_forecast_run_verified": false,
       "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
-      "collected_utc": "2026-12-27T02:29:48.187616+00:00"
-    },
-    "ncep_gfs_global": {
-      "state": "reported",
-      "latest_published_run_utc": "2026-12-26T18:00:00+00:00",
-      "latest_published_available_utc": "2026-12-27T00:21:33+00:00",
-      "update_interval_seconds": 21600,
-      "exact_forecast_run_verified": false,
-      "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
-      "collected_utc": "2026-12-27T02:29:48.197006+00:00"
+      "collected_utc": "2026-12-27T02:40:33.130653+00:00"
     }
   },
   "ensemble": {
     "model": "ecmwf_ifs025",
-    "generated_utc": "2026-12-27T02:29:53.345402+00:00",
+    "generated_utc": "2026-12-27T02:40:39.974880+00:00",
     "members": 51,
     "quality": {
       "small_negative_corrected": 17,
@@ -174,6 +174,6 @@
     }
   },
   "forecast_state": "Coleta parcial dos modelos",
-  "published_utc": "2026-12-27T02:29:52.890652+00:00",
+  "published_utc": "2026-12-27T02:40:39.346043+00:00",
   "last_success_utc": "2026-12-26T01:43:02.235836+00:00"
 }
