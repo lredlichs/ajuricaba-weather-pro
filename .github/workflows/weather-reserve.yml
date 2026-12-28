@@ -1,0 +1,69 @@
+name: Weather timer reserve
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '19 0,6,12,18 * * *'
+  workflow_run:
+    workflows: ["Wait Timer • Weather PRO • 24h"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: weather-timer-reserve
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/wait-timer-24h.yml/runs?event=workflow_dispatch&branch=main&per_page=1" --jq ".workflow_runs[0].conclusion")
+          if [[ "$result" != success ]]; then
+            echo "Reserva inativa até o teste de 24h ser aprovado."
+            exit 0
+          fi
+          curl -fsSL --retry 2 --max-time 20 "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/environments?per_page=100" > envs.json
+          python - <<'PY'
+          import json, os
+          envs = {e['name']: e for e in json.load(open("envs.json"))["environments"]}
+          ready = all(any(r["type"] == "wait_timer" and r.get("wait_timer") == n
+                          for r in envs.get(f"wx-timer-{n}", {}).get("protection_rules", []))
+                      for n in range(30,361,30))
+          if ready:
+              with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+                  print("ready=true", file=f)
+          else:
+              print("::warning::Reserva inativa. Verifique os 12 temporizadores.")
+          PY
+  reserve:
+    needs: verify
+    if: needs.verify.outputs.ready == 'true'
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        minutes: [30,60,90,120,150,180,210,240,270,300,330,360]
+    uses: ./.github/workflows/weather.yml
+    with:
+      delay: ${{ matrix.minutes }}
+    secrets:
+      WEATHERLINK_API_KEY: ${{ secrets.WEATHERLINK_API_KEY }}
+      WEATHERLINK_API_SECRET: ${{ secrets.WEATHERLINK_API_SECRET }}

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import numpy as np
 import pandas as pd
 
-from engine import VARIABLES, LIMITS, fetch_model
+from engine import VARIABLES, LIMITS, fetch_model, retry_icon
 
 ICON = "icon_global"
 GFS = "ncep_gfs_global"
@@ -36,6 +36,8 @@ def collect_operational_models():
             name = pending[task]
             try:
                 frame, warnings = task.result()
+                if name == ICON and not warnings and not frame.empty:
+                    frame = retry_icon(frame, pd.Timestamp.now(tz="UTC"))
                 if frame.empty or not frame.notna().any().any():
                     errors[name] = "Sem dados válidos"
                 else:

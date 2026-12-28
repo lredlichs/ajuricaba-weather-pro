@@ -220,7 +220,7 @@ def _reusable_accumulations(snapshot):
     return {k: v for k, v in values.items() if k not in suspect}
 
 
-def collect_hourly(previous, now=None):
+def collect_hourly(previous, now=None, attempts=None):
     """Collect at most one usable WRF cycle for the next seven local days.
 
     Preserve data from a previous cycle if it provides better coverage. Reuse
@@ -232,14 +232,19 @@ def collect_hourly(previous, now=None):
     previous_run = _snapshot_run(previous, now)
     cached = _reusable_accumulations(previous) if previous_run is not None else {}
     best = dict(previous, accumulations=cached) if previous_run is not None else {}
+    if attempts is None:
+        attempts = []
     if eccodes is None:
+        attempts.append({"error": "ecCodes indisponível"})
         return best
     best_count = int(hourly_rain(best, now).loc[start + HOUR:end].count())
     cutoff = now - 4 * HOUR
     newest = cutoff.floor("12h")
     for run in (newest, newest - CYCLE, newest - 2 * CYCLE):
-        if previous_run is not None and run < previous_run and best_count:
+        if now - run > MAX_RUN_AGE:
             break
+        report = {"run_utc": run.isoformat()}
+        attempts.append(report)
         prefix = f"{ARCHIVE}/{run:%Y/%m/%d/%H}/WRF_cpt_07KM_{run:%Y%m%d%H}"
         try:
             with requests.Session() as session:
@@ -249,9 +254,13 @@ def collect_hourly(previous, now=None):
             _, _, times = _index_header(index)
             first = max(0, int((start - run) / HOUR))
             last = min(times - 1, int((end - run) / HOUR))
+            if last - first <= best_count and run < pd.Timestamp(best["run_utc"] if best else newest):
+                report["skipped"] = "Horizonte menor que o já disponível"
+                continue
             values = dict(cached) if previous_run == run else {}
             steps = [step for step in range(first, last + 1) if str(step) not in values]
 
+            errors = {}
             def fetch_batch(batch):
                 results = {}
                 with requests.Session() as session:
@@ -260,8 +269,8 @@ def collect_hourly(previous, now=None):
                             value = _indexed_precipitation(session, prefix, index, slot, run, step)
                             if _finite_accumulation(value):
                                 results[str(step)] = value
-                        except (requests.RequestException, OSError, ValueError, eccodes.CodesInternalError):
-                            continue
+                        except (requests.RequestException, OSError, ValueError, eccodes.CodesInternalError) as exc:
+                            errors[step] = str(exc)[:180]
                 return results
 
             if steps:
@@ -269,12 +278,22 @@ def collect_hourly(previous, now=None):
                 with ThreadPoolExecutor(max_workers=workers) as pool:
                     for batch in pool.map(fetch_batch, (steps[n::workers] for n in range(workers))):
                         values.update(batch)
+                # Retry only isolated missing endpoints, never an entire failed run.
+                absent = [n for n in steps if str(n) not in values]
+                if 0 < len(absent) <= 8:
+                    report["retried_steps"] = absent
+                    values.update(fetch_batch(absent))
+                report["missing_steps"] = [n for n in absent if str(n) not in values]
+                if errors:
+                    report["sample_error"] = errors[min(errors)]
             candidate = {"run_utc": run.isoformat(), "collected_utc": now.isoformat(), "accumulations": values}
             count = int(hourly_rain(candidate, now).loc[start + HOUR:end].count())
-            if count and count >= best_count:
+            report["valid_hours"] = count
+            if count and (count > best_count or (count == best_count and run >= pd.Timestamp(best["run_utc"]))):
                 best, best_count = candidate, count
-                if count == int((end - start) / HOUR) or previous_run is None or run <= previous_run:
+                if count == int((end - start) / HOUR):
                     return best
-        except (requests.RequestException, OSError, ValueError):
+        except (requests.RequestException, OSError, ValueError) as exc:
+            report["error"] = str(exc)[:180]
             continue
     return best
