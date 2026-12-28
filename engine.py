@@ -67,3 +67,33 @@ def fetch_model(model):
         if not result:
             raise RuntimeError('Nenhuma variável disponível: ' + '; '.join(warnings))
         return pd.concat(result, axis=1), warnings
+
+
+def retry_icon(frame, now):
+    """Retry only a deficient ICON Global horizon. Keep one whole response."""
+    from weather_health import periods
+    start, end = periods(now)
+    if frame.index.max() < start:
+        return frame
+    def missing(df):
+        gaps = set()
+        for field, (low, high) in LIMITS.items():
+            offset = pd.Timedelta(hours=int(field == "precipitation"))
+            hours = pd.date_range(start + offset, end + offset, inclusive="left", freq="h")
+            values = df[field].reindex(hours)
+            gaps.update((field, t) for t in hours[~values.between(low, high)])
+        return gaps
+
+    gaps = missing(frame)
+    if not gaps:
+        return frame
+    try:
+        # Explicit global model, never the automatic or seamless selection.
+        other, warnings = fetch_model("dwd_icon_global")
+        if not warnings and missing(other) < gaps:
+            print("ICON Global: cobertura recuperada pela consulta alternativa")
+            return other
+    except (requests.RequestException, ValueError, KeyError, RuntimeError) as exc:
+        print(f"ICON Global: segunda consulta falhou ({exc})")
+    print(f"ICON Global: {len(gaps)} valores ausentes ou inválidos no horizonte")
+    return frame

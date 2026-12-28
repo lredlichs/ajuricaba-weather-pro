@@ -47,7 +47,7 @@ def main():
     if not current_site(previous):
         previous = {}
     if forecasts:
-        wrf = collect_hourly(previous.get("wrf", {}))
+        wrf = collect_hourly(previous.get("wrf", {}), attempts=diagnostics.setdefault("wrf_attempts", []))
         # Recompute time after collection; never present elapsed valid times as future forecasts.
         issued = pd.Timestamp.now(tz="UTC")
         out, matrix = forecast(forecasts, now=issued)

@@ -80,6 +80,7 @@ def collect_sky():
     # Reindex to the union of available source times, including missing hours.
     idx = cloud.index if len(cloud) else pd.DatetimeIndex([],tz=TZ,name="Horário")
     out = pd.DataFrame(index=idx)
+    out.attrs["coverage"] = {m: list(series.dropna().index) for m, series in cloud.items()}
     count = cloud.notna().sum(axis=1)
     out["families"] = count
     out["cloud_cover"] = cloud.mean(axis=1).where(count>=2)
@@ -111,9 +112,12 @@ def save_snapshot():
     start,end = periods(updated)
     expected = pd.date_range(start, end-pd.Timedelta(hours=1), freq="h").tz_convert(TZ)
     future = out.reindex(expected)
-    complete_models = len(models) if len(future) and future["families"].eq(len(models)).all() else 0
+    per_model = {m: int(expected.isin(index).sum()) for m,index in out.attrs["coverage"].items()}
+    complete_models = sum(n == len(expected) for n in per_model.values())
+    consensus = int((future["families"].ge(2) & future["cloud_cover"].between(0,100)).sum())
     diagnostics = {"location":LOCATION,"generated_utc":updated,"models":models,"errors":errors,"valid_hours":valid,
-                   "complete_models":complete_models,
+                   "complete_models":complete_models, "hours_by_model":per_model,
+                   "expected_hours":len(expected), "consensus_hours":consensus,
                    "source_hours":out.loc[out["cloud_cover"].notna(),"source"].value_counts().to_dict()}
     write_json(root/"sky_diagnostics.json", diagnostics)
     if valid:

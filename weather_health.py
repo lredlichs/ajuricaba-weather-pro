@@ -130,6 +130,12 @@ def collection_issues(diag, ledger, sky_diag, now):
         issues.append("Previsão: última tentativa não foi integral")
     if ledger.get("station_health", {}).get("state") != "ok":
         issues.append("L26: medição atrasada, inválida ou sem acumuladores")
-    if sky_diag.get("errors") or set(sky_diag.get("models", [])) != set(GLOBAL_MODELS) or sky_diag.get("complete_models") != 3:
+    # Cloud icons require consensus for every hour. Keep individual gaps visible.
+    hours = sky_diag.get("expected_hours")
+    consensus = (type(hours) is int and 0 < hours <= 168
+                 and sky_diag.get("consensus_hours") == hours)
+    if not consensus and (hours is not None or sky_diag.get("errors")
+                          or set(sky_diag.get("models", [])) != set(GLOBAL_MODELS)
+                          or sky_diag.get("complete_models") != 3):
         issues.append("Nebulosidade: coleta incompleta")
     return list(dict.fromkeys(issues))

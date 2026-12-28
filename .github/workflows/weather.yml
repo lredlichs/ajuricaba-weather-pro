@@ -26,9 +26,19 @@ on:
       - 'check_collection.py'
       - 'tests/**'
       - 'requirements.txt'
+  workflow_call:
+    secrets:
+      WEATHERLINK_API_KEY:
+        required: false
+      WEATHERLINK_API_SECRET:
+        required: false
+    inputs:
+      delay:
+        required: true
+        type: number
   workflow_dispatch:
   workflow_run:
-    workflows: ["Weather collection watchdog"]
+    workflows: ["Weather collection watchdog", "Dashboard validation"]
     branches: [main]
     types: [completed]
   schedule:
@@ -42,14 +52,31 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: weather-data-main
-  cancel-in-progress: false
-
 jobs:
+  timer:
+    if: inputs.delay > 0 && github.ref == 'refs/heads/main'
+    permissions: {}
+    environment:
+      name: wx-timer-${{ inputs.delay }}
+      deployment: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Temporizador concluído"
+
   collect:
+    needs: timer
+    concurrency:
+      group: weather-data-main
+      cancel-in-progress: false
     # Only the trusted default branch is checked out. No upstream artifacts.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      ((inputs.delay > 0 && needs.timer.result == 'success') ||
+       (!inputs.delay && needs.timer.result == 'skipped')) &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.event != 'pull_request'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -58,6 +85,8 @@ jobs:
           ref: main
       - name: Select forecast or L26-only collection
         id: gate
+        env:
+          WEATHER_TIMER: ${{ inputs.delay }}
         run: python3 weather_gate.py
       - uses: actions/setup-python@v5
         if: steps.gate.outputs.due == 'true'

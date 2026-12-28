@@ -97,6 +97,15 @@ def station_due(ledger, now):
         return True
 
 
+def recent_attempt(report, now):
+    """Avoid retry storms when several delayed triggers land together."""
+    try:
+        attempted = datetime.fromisoformat(report["attempted_utc"])
+        return max(window(now, 30), now - timedelta(minutes=10)) <= attempted <= now
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def read_snapshot(name):
     try:
         return json.loads(Path(name).read_text())
@@ -109,11 +118,15 @@ if __name__ == "__main__":
     latest = read_snapshot("data/latest.json")
     diagnostics = read_snapshot("data/diagnostics.json")
     now = datetime.now(timezone.utc)
-    run = should_collect(os.environ["GITHUB_EVENT_NAME"], event.get("schedule"),
+    trigger = "workflow_run" if os.getenv("WEATHER_TIMER") else os.environ["GITHUB_EVENT_NAME"]
+    run = should_collect(trigger, event.get("schedule"),
                          now, latest, diagnostics)
     if not current_site(read_snapshot("data/sky.json")):
         run = True
-    due = run or station_due(read_snapshot("data/rain_accuracy.json"), now)
+    station = station_due(read_snapshot("data/rain_accuracy.json"), now)
+    if run and not station and trigger in ("schedule", "workflow_run") and recent_attempt(diagnostics, now):
+        run = False
+    due = run or station
     print("Schedule:", event.get("schedule"), "local:", now.astimezone(LOCAL).isoformat(),
           "slot:", window(now, 30).isoformat(), "collect:", due, "forecast:", run)
     if not due:
