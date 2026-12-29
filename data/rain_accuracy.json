@@ -1047,10 +1047,10 @@
         },
         "after": {
           "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-          "observed_utc": "2026-12-28T20:43:00+00:00",
-          "rain_today_mm": 1.0,
-          "rain_month_mm": 236.0,
-          "rain_year_mm": 2404.2,
+          "observed_utc": "2026-12-29T02:18:00+00:00",
+          "rain_today_mm": 2.4,
+          "rain_month_mm": 237.4,
+          "rain_year_mm": 2405.6,
           "source": "Estações RS (republicação WeatherLink)",
           "source_url": "https://www.estacoesrs.com/estacoes"
         }
@@ -1107,15 +1107,15 @@
       },
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-        "observed_utc": "2026-12-28T20:43:00+00:00",
-        "rain_today_mm": 1.0,
-        "rain_month_mm": 236.0,
-        "rain_year_mm": 2404.2,
+        "observed_utc": "2026-12-29T02:18:00+00:00",
+        "rain_today_mm": 2.4,
+        "rain_month_mm": 237.4,
+        "rain_year_mm": 2405.6,
         "source": "Estações RS (republicação WeatherLink)",
         "source_url": "https://www.estacoesrs.com/estacoes"
       },
-      "line26_mm": 1.0,
-      "line26_through": "2026-12-28T20:43:00+00:00"
+      "line26_mm": 2.4,
+      "line26_through": "2026-12-29T02:18:00+00:00"
     },
     "2026-12-29": {
       "issued_utc": "2026-12-28T19:29:30.000580+00:00",
@@ -1168,18 +1168,18 @@
       }
     }
   },
-  "updated_utc": "2026-12-28T20:44:59.723926+00:00",
+  "updated_utc": "2026-12-29T02:20:46.336821+00:00",
   "station_health": {
     "state": "ok",
-    "observed_utc": "2026-12-28T20:43:00+00:00",
+    "observed_utc": "2026-12-29T02:18:00+00:00",
     "source": "Estações RS (republicação WeatherLink)",
-    "age_minutes": 2.0,
+    "age_minutes": 2.8,
     "counters_valid": true,
     "accepted": true,
     "archive_authorized": false,
     "recovered_days": 0
   },
-  "last_success_utc": "2026-12-28T20:44:59.723926+00:00",
+  "last_success_utc": "2026-12-29T02:20:46.336821+00:00",
   "collection_state": {
     "L26": "Leitura de hoje"
   }
