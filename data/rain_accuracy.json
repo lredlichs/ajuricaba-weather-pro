@@ -1341,19 +1341,19 @@
       }
     }
   },
-  "updated_utc": "2026-12-31T00:39:38.529619+00:00",
+  "updated_utc": "2026-12-31T03:00:24.834775+00:00",
   "station_health": {
-    "state": "ok",
-    "observed_utc": "2026-12-31T00:37:00+00:00",
+    "state": "missing",
+    "observed_utc": "2026-12-31T02:57:00+00:00",
     "source": "Estações RS (republicação WeatherLink)",
-    "age_minutes": 2.6,
-    "counters_valid": true,
-    "accepted": true,
+    "age_minutes": 3.4,
+    "counters_valid": false,
+    "accepted": false,
     "archive_authorized": false,
     "recovered_days": 0
   },
   "last_success_utc": "2026-12-31T00:39:38.529619+00:00",
   "collection_state": {
-    "L26": "Leitura de hoje"
+    "L26": "Sem leitura de hoje"
   }
 }
