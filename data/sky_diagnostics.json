@@ -7,7 +7,7 @@
     "elevation_estimated": true,
     "source": "https://www.estacoesrs.com/840/detalhes"
   },
-  "generated_utc": "2027-01-01T06:36:57.193068+00:00",
+  "generated_utc": "2027-01-01T10:14:21.187860+00:00",
   "models": [
     "ncep_gfs_global",
     "ecmwf_ifs",
@@ -15,14 +15,14 @@
   ],
   "errors": {},
   "valid_hours": 192,
-  "complete_models": 2,
+  "complete_models": 3,
   "hours_by_model": {
-    "ncep_gfs_global": 164,
-    "ecmwf_ifs": 164,
-    "icon_global": 162
+    "ncep_gfs_global": 160,
+    "ecmwf_ifs": 160,
+    "icon_global": 160
   },
-  "expected_hours": 164,
-  "consensus_hours": 164,
+  "expected_hours": 160,
+  "consensus_hours": 160,
   "source_hours": {
     "Consenso multimodelos": 192
   }
