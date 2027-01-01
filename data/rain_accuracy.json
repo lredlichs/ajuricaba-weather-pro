@@ -1428,7 +1428,7 @@
       },
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-        "observed_utc": "2027-01-01T11:16:00+00:00",
+        "observed_utc": "2027-01-01T15:21:00+00:00",
         "rain_today_mm": 0.0,
         "rain_month_mm": 0.0,
         "rain_year_mm": 0.0,
@@ -1436,21 +1436,71 @@
         "source_url": "https://www.estacoesrs.com/estacoes"
       },
       "line26_mm": 0.0,
-      "line26_through": "2027-01-01T11:16:00+00:00"
+      "line26_through": "2027-01-01T15:21:00+00:00"
+    },
+    "2027-01-02": {
+      "issued_utc": "2027-01-01T15:22:50.795721+00:00",
+      "forecast": {
+        "icon_global": 0.0,
+        "ncep_gfs_global": 0.5,
+        "ecmwf_ifs": 0.6,
+        "cptec_wrf": 3.52
+      },
+      "forecast_source_location": {
+        "station": "SIMAGRORS064-FETAG-LINHA 26",
+        "lat": -28.2585,
+        "lon": -53.6974,
+        "elevation": 345,
+        "elevation_estimated": true,
+        "source": "https://www.estacoesrs.com/840/detalhes"
+      },
+      "forecast_source": {
+        "ncep_gfs_global": {
+          "state": "reported",
+          "latest_published_run_utc": "2027-01-01T06:00:00+00:00",
+          "latest_published_available_utc": "2027-01-01T12:35:45+00:00",
+          "update_interval_seconds": 21600,
+          "exact_forecast_run_verified": false,
+          "metadata_url": "https://api.open-meteo.com/data/ncep_gfs025/static/meta.json",
+          "collected_utc": "2027-01-01T15:22:48.084611+00:00"
+        },
+        "ecmwf_ifs": {
+          "state": "reported",
+          "latest_published_run_utc": "2027-01-01T06:00:00+00:00",
+          "latest_published_available_utc": "2027-01-01T12:06:55+00:00",
+          "update_interval_seconds": 21600,
+          "exact_forecast_run_verified": false,
+          "metadata_url": "https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json",
+          "collected_utc": "2027-01-01T15:22:48.084992+00:00"
+        },
+        "icon_global": {
+          "state": "reported",
+          "latest_published_run_utc": "2027-01-01T06:00:00+00:00",
+          "latest_published_available_utc": "2027-01-01T10:47:04+00:00",
+          "update_interval_seconds": 21600,
+          "exact_forecast_run_verified": false,
+          "metadata_url": "https://api.open-meteo.com/data/dwd_icon/static/meta.json",
+          "collected_utc": "2027-01-01T15:22:48.101636+00:00"
+        }
+      },
+      "forecast_source_wrf": {
+        "run_utc": "2027-01-01T00:00:00+00:00",
+        "collected_utc": "2027-01-01T15:22:48.107975+00:00"
+      }
     }
   },
-  "updated_utc": "2027-01-01T11:18:05.462198+00:00",
+  "updated_utc": "2027-01-01T15:22:47.375140+00:00",
   "station_health": {
     "state": "ok",
-    "observed_utc": "2027-01-01T11:16:00+00:00",
+    "observed_utc": "2027-01-01T15:21:00+00:00",
     "source": "Estações RS (republicação WeatherLink)",
-    "age_minutes": 2.1,
+    "age_minutes": 1.8,
     "counters_valid": true,
     "accepted": true,
     "archive_authorized": false,
     "recovered_days": 0
   },
-  "last_success_utc": "2027-01-01T11:18:05.462198+00:00",
+  "last_success_utc": "2027-01-01T15:22:47.375140+00:00",
   "collection_state": {
     "L26": "Leitura de hoje"
   }
