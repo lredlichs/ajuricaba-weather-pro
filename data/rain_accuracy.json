@@ -1307,7 +1307,7 @@
         },
         "after": {
           "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-          "observed_utc": "2026-12-31T23:50:00+00:00",
+          "observed_utc": "2027-01-01T02:38:00+00:00",
           "rain_today_mm": 0.0,
           "rain_month_mm": 351.2,
           "rain_year_mm": 2519.4,
@@ -1367,7 +1367,7 @@
       },
       "line26_counter_snapshot": {
         "station_uuid": "2fd50acd-d02b-4b69-9214-0fa4de00f703",
-        "observed_utc": "2026-12-31T23:50:00+00:00",
+        "observed_utc": "2027-01-01T02:38:00+00:00",
         "rain_today_mm": 0.0,
         "rain_month_mm": 351.2,
         "rain_year_mm": 2519.4,
@@ -1375,7 +1375,7 @@
         "source_url": "https://www.estacoesrs.com/estacoes"
       },
       "line26_mm": 0.0,
-      "line26_through": "2026-12-31T23:50:00+00:00"
+      "line26_through": "2027-01-01T02:38:00+00:00"
     },
     "2027-01-01": {
       "issued_utc": "2026-12-31T23:52:16.999544+00:00",
@@ -1428,18 +1428,18 @@
       }
     }
   },
-  "updated_utc": "2026-12-31T23:52:12.660564+00:00",
+  "updated_utc": "2027-01-01T02:40:51.121827+00:00",
   "station_health": {
     "state": "ok",
-    "observed_utc": "2026-12-31T23:50:00+00:00",
+    "observed_utc": "2027-01-01T02:38:00+00:00",
     "source": "Estações RS (republicação WeatherLink)",
-    "age_minutes": 2.2,
+    "age_minutes": 2.9,
     "counters_valid": true,
     "accepted": true,
     "archive_authorized": false,
     "recovered_days": 0
   },
-  "last_success_utc": "2026-12-31T23:52:12.660564+00:00",
+  "last_success_utc": "2027-01-01T02:40:51.121827+00:00",
   "collection_state": {
     "L26": "Leitura de hoje"
   }
